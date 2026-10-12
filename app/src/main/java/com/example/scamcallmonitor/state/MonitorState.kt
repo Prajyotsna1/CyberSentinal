@@ -81,6 +81,7 @@ object MonitorStateManager {
 
     private var simulationJob: kotlinx.coroutines.Job? = null
     private val timeFormatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")
+    private var hasAlertedForCurrentCall = false
 
     fun updateShizukuStatus(available: Boolean, granted: Boolean) {
         _state.update {
@@ -94,6 +95,7 @@ object MonitorStateManager {
     fun updateCallStatus(active: Boolean, number: String = "", context: Context? = null) {
         val now = System.currentTimeMillis()
         if (active) {
+            hasAlertedForCurrentCall = false
             _state.update {
                 it.copy(
                     isCallActive = true,
@@ -104,6 +106,13 @@ object MonitorStateManager {
                 )
             }
         } else {
+            hasAlertedForCurrentCall = false
+            try {
+                com.example.scamcallmonitor.alerts.ScamAlertNotificationManager.dismissAlert(
+                    context ?: com.example.scamcallmonitor.ScamCallApplication.instance
+                )
+            } catch (_: Exception) {}
+
             val current = _state.value
             val durationMs = if (current.callStartTimeMs > 0) now - current.callStartTimeMs else 0L
             val minutes = (durationMs / 1000) / 60
@@ -233,7 +242,7 @@ object MonitorStateManager {
                 "LOW"
             }
 
-            current.copy(
+            val updated = current.copy(
                 isScamDetected = isScam || current.isScamDetected || newScore >= 50,
                 scamScore = newScore,
                 scamTactic = if (tactic.isNotBlank()) tactic else current.scamTactic,
@@ -241,6 +250,24 @@ object MonitorStateManager {
                 scamReasons = mergedReasons,
                 urgencyLevel = newUrgency
             )
+
+            if ((updated.isScamDetected || newScore >= 50) && !hasAlertedForCurrentCall) {
+                hasAlertedForCurrentCall = true
+                try {
+                    val appCtx = com.example.scamcallmonitor.ScamCallApplication.instance
+                    com.example.scamcallmonitor.alerts.ScamAlertNotificationManager.triggerScamAlert(
+                        context = appCtx,
+                        scamScore = newScore,
+                        tactic = updated.scamTactic,
+                        explanation = updated.scamExplanation,
+                        phoneNumber = updated.callNumber
+                    )
+                } catch (e: Exception) {
+                    com.example.scamcallmonitor.utils.AppLogger.e("SCAM_ALERT", "Failed to trigger emergency scam alert: ${e.message}")
+                }
+            }
+
+            updated
         }
     }
 

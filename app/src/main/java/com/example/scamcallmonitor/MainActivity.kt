@@ -50,6 +50,8 @@ import com.example.scamcallmonitor.ai.GeminiApiKeyManager
 import com.example.scamcallmonitor.history.ScamHistoryRepository
 import com.example.scamcallmonitor.history.ScamIncident
 import com.example.scamcallmonitor.integrations.shizuku.ShizukuConnectionManager
+import com.example.scamcallmonitor.alerts.ScamAlertNotificationManager
+import com.example.scamcallmonitor.services.call.InCallDetectionService
 import com.example.scamcallmonitor.services.monitor.LiveCallMonitorService
 import com.example.scamcallmonitor.state.*
 import com.example.scamcallmonitor.stt.VoskModelManager
@@ -460,6 +462,67 @@ fun LiveDefenseScreen(
                         fontWeight = FontWeight.Bold,
                         color = CsColors.Warn
                     )
+                }
+            }
+        }
+
+        // --- 2b. EMERGENCY SCAM DETECTED ACTION BANNER ---
+        if (state.isScamDetected && (state.isCallActive || state.isSimulation)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF2E0D0D), RoundedCornerShape(12.dp))
+                    .border(1.5.dp, CsColors.Danger, RoundedCornerShape(12.dp))
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Warning,
+                    contentDescription = null,
+                    tint = CsColors.Danger,
+                    modifier = Modifier.size(26.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "🚨 SCAM DETECTED (${state.scamScore}% RISK)",
+                        color = CsColors.Danger,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = if (state.scamTactic.isNotBlank()) state.scamTactic else "Fraudulent behavior detected",
+                        color = CsColors.TextPrimary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                CyberButton(
+                    onClick = {
+                        InCallDetectionService.disconnectCurrentCall()
+                        ScamAlertNotificationManager.dismissAlert(context)
+                        if (state.isSimulation) {
+                            onClearTranscripts()
+                        }
+                    },
+                    backgroundColor = CsColors.Danger,
+                    borderColor = Color.Red,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text("🔴 CUT CALL", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                CyberButton(
+                    onClick = {
+                        ScamAlertNotificationManager.dismissAlert(context)
+                    },
+                    backgroundColor = Color(0xFF1F1414),
+                    borderColor = CsColors.TextSecondary.copy(alpha = 0.5f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Text("OK", color = CsColors.TextSecondary, fontSize = 11.sp)
                 }
             }
         }

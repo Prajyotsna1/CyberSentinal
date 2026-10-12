@@ -17,6 +17,9 @@
     <!-- Notification display for foreground capture service -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Vibration for emergency scam detection alert -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- Read cellular phone/call states and numbers -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -70,6 +73,11 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Live cellular call audio stream monitoring prototype." />
         </service>
+
+        <!-- BroadcastReceiver: Handles Cut Call and Dismiss actions from Scam Alert Notification -->
+        <receiver
+            android:name=".services.call.ScamCallActionReceiver"
+            android:exported="false" />
 
         <!-- Shizuku Provider -->
         <provider

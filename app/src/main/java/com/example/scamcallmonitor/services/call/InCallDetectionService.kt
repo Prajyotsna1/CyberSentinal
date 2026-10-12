@@ -21,6 +21,21 @@ import com.example.scamcallmonitor.utils.AppLogger
 @RequiresApi(Build.VERSION_CODES.S)
 class InCallDetectionService : InCallService() {
 
+    companion object {
+        private var activeCall: Call? = null
+
+        fun disconnectCurrentCall(): Boolean {
+            val call = activeCall
+            if (call != null) {
+                AppLogger.w("CALL_STATE", "Terminating active cellular call via Telecom Call.disconnect()")
+                call.disconnect()
+                return true
+            }
+            AppLogger.w("CALL_STATE", "No active Call registered in InCallDetectionService to disconnect")
+            return false
+        }
+    }
+
     private var activeTrackedCall: Call? = null
     private var isPipelineTriggered = false
 
@@ -40,6 +55,7 @@ class InCallDetectionService : InCallService() {
         }
 
         activeTrackedCall = call
+        activeCall = call
         call.registerCallback(callCallback)
 
         if (call.details.state == Call.STATE_ACTIVE) {
@@ -100,6 +116,8 @@ class InCallDetectionService : InCallService() {
         }
 
         MonitorStateManager.updateCallStatus(active = false, context = this)
+        com.example.scamcallmonitor.alerts.ScamAlertNotificationManager.dismissAlert(this)
+        activeCall = null
         activeTrackedCall = null
     }
 
