@@ -51,6 +51,11 @@ interface IShellService {
     boolean grantRole(String packageName, String roleName, int userProfileId) = 6;
 
     /**
+     * Sets an AppOp mode at the package level. mode must be "allow", "ignore" or "default".
+     */
+    boolean setAppOpModeByPackage(String packageName, String opName, String mode, int userProfileId) = 7;
+
+    /**
      * Called by Shizuku when it wants to shut down this user service.
      */
     void destroy() = 16777114;

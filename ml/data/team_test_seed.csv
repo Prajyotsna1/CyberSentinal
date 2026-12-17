@@ -1,0 +1,16 @@
+text,label,language,source
+"Sir DTDC se bol raha hoon, parcel ka address galat hai, phone pe aaya code bataiye.",courier,en_hinglish,seed
+"Your shipment is on hold, confirm the verification code to avoid return.",courier,en_hinglish,seed
+"Your bank KYC has expired, share the OTP to keep your account active.",kyc_bank,en_hinglish,seed
+"Sir aapka debit card block ho gaya hai, CVV bataiye toh activate kar dunga.",kyc_bank,en_hinglish,seed
+"This is Delhi Police, a case is registered on your Aadhaar, stay on the video call.",digital_arrest,en_hinglish,seed
+"Aapke naam ka parcel customs mein pakda gaya hai, CBI officer se baat kijiye.",digital_arrest,en_hinglish,seed
+"You won a lucky draw prize of a car, pay the registration charges to claim it.",loan_lottery,en_hinglish,seed
+"Loan sanction ho gaya hai, processing fee bhejiye abhi.",loan_lottery,en_hinglish,seed
+"Part time job, like Instagram posts and earn 3000 daily.",job_task,en_hinglish,seed
+Task complete karne ke liye pehle 5000 recharge karna padega.,job_task,en_hinglish,seed
+"Guaranteed 20 percent monthly returns, invest in our trading platform.",investment,en_hinglish,seed
+Profit withdraw karne se pehle tax amount jama karna hoga.,investment,en_hinglish,seed
+"Hello, delivery boy here, I am at your gate with the Flipkart order.",benign,en_hinglish,seed
+"Papa, I will be late today, don't wait for dinner.",benign,en_hinglish,seed
+"Reminder from your bank, your credit card bill is due next week.",benign,en_hinglish,seed

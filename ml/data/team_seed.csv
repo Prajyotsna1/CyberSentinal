@@ -1,0 +1,89 @@
+text,label,language,source
+"Hello sir, I am calling from Amazon courier delivery helpline.",courier,en_hinglish,seed
+Your parcel could not be delivered because address verification is incomplete.,courier,en_hinglish,seed
+To reschedule for tomorrow please share the 4-digit PIN just sent to your phone.,courier,en_hinglish,seed
+If you do not share the code now the shipment will be cancelled and sent back.,courier,en_hinglish,seed
+"Sir aapka parcel warehouse mein ruka hua hai, address update karna padega.",courier,en_hinglish,seed
+"Delivery ke liye ek OTP aaya hoga, woh bata dijiye please.",courier,en_hinglish,seed
+"This is BlueDart, a small redelivery fee of 25 rupees is pending, click the link we sent.",courier,en_hinglish,seed
+"Your FedEx package contains illegal items, press 1 to talk to the customs officer.",digital_arrest,en_hinglish,seed
+Madam aapka courier return ho jayega agar aaj verification nahi hua.,courier,en_hinglish,seed
+"आपका पार्सल डिलीवर नहीं हो पाया, कृपया मोबाइल पर आया कोड बताइए।",courier,hi,seed
+"We need to confirm your address, just read out the SMS code for verification.",courier,en_hinglish,seed
+"Your India Post parcel is on hold, pay the customs charge through the link to release it.",courier,en_hinglish,seed
+Your SBI account will be blocked today because your KYC is not updated.,kyc_bank,en_hinglish,seed
+"Sir I am calling from HDFC head office, your debit card has been suspended.",kyc_bank,en_hinglish,seed
+To reactivate your account please share the OTP you just received.,kyc_bank,en_hinglish,seed
+Aapka PAN card link nahi hai isliye account freeze ho jayega.,kyc_bank,en_hinglish,seed
+Please download AnyDesk so I can update your KYC from our side.,kyc_bank,en_hinglish,seed
+"Your credit card reward points are expiring, tell me the card number and CVV to redeem.",kyc_bank,en_hinglish,seed
+"Sir aapka ATM card band ho raha hai, card ke peeche ka number bataiye.",kyc_bank,en_hinglish,seed
+"आपका बैंक खाता आज रात बंद हो जाएगा, केवाईसी अपडेट के लिए ओटीपी बताइए।",kyc_bank,hi,seed
+"Your UPI is blocked, enter your PIN on the request I am sending to unblock it.",kyc_bank,en_hinglish,seed
+"This is RBI customer care, your Aadhaar linking failed and your account is on hold.",kyc_bank,en_hinglish,seed
+"Madam ek refund pending hai, payment request aayegi usme UPI PIN daal dijiye.",kyc_bank,en_hinglish,seed
+Your net banking will be deactivated in two hours unless you verify your details now.,kyc_bank,en_hinglish,seed
+"This is Mumbai Police cyber cell, a parcel with drugs was found in your name.",digital_arrest,en_hinglish,seed
+"I am a CBI officer, there is an arrest warrant against you for money laundering.",digital_arrest,en_hinglish,seed
+"You are under digital arrest, do not disconnect this video call or tell anyone.",digital_arrest,en_hinglish,seed
+"Your Aadhaar was used to open accounts for illegal transactions, you must cooperate.",digital_arrest,en_hinglish,seed
+Transfer your savings to the RBI verification account to prove your innocence.,digital_arrest,en_hinglish,seed
+"Sir aapke naam pe FIR darj hai, abhi video call pe aaiye warna police ghar aayegi.",digital_arrest,en_hinglish,seed
+"This is the narcotics department, we have found your passport in a smuggling case.",digital_arrest,en_hinglish,seed
+"Do not inform your family, this is a confidential investigation by the Supreme Court.",digital_arrest,en_hinglish,seed
+"आपके नाम पर मनी लॉन्ड्रिंग का केस है, आप डिजिटल अरेस्ट में हैं।",digital_arrest,hi,seed
+Your SIM card will be blocked in two hours because it was used for harassment complaints.,digital_arrest,en_hinglish,seed
+"Customs has seized a package with fake passports in your name, connect to the officer now.",digital_arrest,en_hinglish,seed
+Pay the security deposit to the government account or you will be taken into custody.,digital_arrest,en_hinglish,seed
+"Congratulations, you have won 25 lakh rupees in the KBC lucky draw.",loan_lottery,en_hinglish,seed
+"To receive your prize money you need to pay a processing fee of 10,000 rupees.",loan_lottery,en_hinglish,seed
+"Your instant personal loan of 5 lakh is approved, just pay the file charges first.",loan_lottery,en_hinglish,seed
+"Sir aapka loan approve ho gaya hai, insurance fee bhejiye toh amount release hoga.",loan_lottery,en_hinglish,seed
+"You have been selected for a free iPhone, pay only the GST to claim it.",loan_lottery,en_hinglish,seed
+"आपने लॉटरी में कार जीती है, रजिस्ट्रेशन फीस जमा करें।",loan_lottery,hi,seed
+"Pre-approved loan with zero documents, share your Aadhaar and OTP to proceed.",loan_lottery,en_hinglish,seed
+"Your number won the Jio anniversary bumper prize, call this number to claim.",loan_lottery,en_hinglish,seed
+"Madam aapka gift voucher nikla hai, delivery charge pay karna hoga.",loan_lottery,en_hinglish,seed
+"We are from the loan app, pay the pending amount or we will send your photos to your contacts.",loan_lottery,en_hinglish,seed
+"Your electricity bill is unpaid and connection will be cut tonight, pay on this number.",loan_lottery,en_hinglish,seed
+"Government scheme mein aapko 50 hazaar milenge, registration ke liye 500 rupay bhejiye.",loan_lottery,en_hinglish,seed
+Earn 5000 rupees daily from home by liking YouTube videos.,job_task,en_hinglish,seed
+"You are selected for a part-time job, just pay the registration fee to start.",job_task,en_hinglish,seed
+Complete simple tasks on Telegram and get commission on each task.,job_task,en_hinglish,seed
+"To unlock your earnings you need to do a prepaid task of 10,000 rupees.",job_task,en_hinglish,seed
+"Sir work from home job hai, sirf hotel reviews dene hain, daily payment milega.",job_task,en_hinglish,seed
+"घर बैठे पैसे कमाएं, बस वीडियो लाइक करें और कमीशन पाएं।",job_task,hi,seed
+"Your Amazon job offer is confirmed, pay the uniform and training deposit.",job_task,en_hinglish,seed
+"Rate these products and earn, your first payment of 150 rupees is already sent.",job_task,en_hinglish,seed
+"Madam aapka task incomplete hai, paisa withdraw karne ke liye aur invest karna padega.",job_task,en_hinglish,seed
+"We are hiring data entry operators, pay the security amount for the laptop.",job_task,en_hinglish,seed
+"Join our merchant group, recharge 2000 and get 2800 back after the task.",job_task,en_hinglish,seed
+"Your resume is shortlisted at a top MNC, pay the interview slot booking charge.",job_task,en_hinglish,seed
+Invest in our crypto scheme and double your money in 30 days.,investment,en_hinglish,seed
+"Join our stock market tips group, guaranteed 300 percent returns.",investment,en_hinglish,seed
+"Our IPO allotment is guaranteed, just transfer the amount to our account today.",investment,en_hinglish,seed
+"Sir ek trading app hai, usme invest karo, roz 10 percent profit milega.",investment,en_hinglish,seed
+This is a limited offer for gold investment with assured monthly income.,investment,en_hinglish,seed
+"शेयर बाजार में गारंटीड मुनाफा, आज ही निवेश करें।",investment,hi,seed
+"Your withdrawal is stuck, pay the tax amount first to release your profits.",investment,en_hinglish,seed
+"Institutional trading account mein invest kijiye, SEBI approved hai, koi risk nahi.",investment,en_hinglish,seed
+"Forex trading with our expert, you only need to deposit 50,000 to start.",investment,en_hinglish,seed
+"Our VIP group members earned lakhs last week, transfer now before slots close.",investment,en_hinglish,seed
+"Invest in this new coin before it lists on the exchange, it will go 10x.",investment,en_hinglish,seed
+Madam aapke profit nikalne ke liye 18 percent service charge pehle dena hoga.,investment,en_hinglish,seed
+"Hi, I am outside your building with the parcel, which floor should I come to?",benign,en_hinglish,seed
+"Sir aapka order aa gaya hai, gate pe hoon, neeche aa jaiye.",benign,en_hinglish,seed
+This is a reminder from your bank that your EMI is due on the 5th.,benign,en_hinglish,seed
+"Hello, I am calling from the clinic to confirm your appointment tomorrow at 11.",benign,en_hinglish,seed
+"Beta ghar kab aa rahe ho, mummy khana bana rahi hai.",benign,en_hinglish,seed
+Can you send me the project report before the meeting today?,benign,en_hinglish,seed
+"Your Swiggy order is ready, I will reach in ten minutes.",benign,en_hinglish,seed
+"Hi, this is Rahul from college, are you coming for the practical tomorrow?",benign,en_hinglish,seed
+"Kal ki meeting 3 baje shift ho gayi hai, sab ko bata dena.",benign,en_hinglish,seed
+"नमस्ते, मैं आपका कूरियर लेकर आया हूँ, घर पर कोई है क्या?",benign,hi,seed
+"Hello sir, your car service is complete, you can pick it up after 5.",benign,en_hinglish,seed
+Did you reach home safely? Call me when you are free.,benign,en_hinglish,seed
+"This is the school, the parent teacher meeting is on Saturday morning.",benign,en_hinglish,seed
+"Never share your OTP with anyone, the bank will never ask for it.",benign,en_hinglish,seed
+"I sent the money for dinner on GPay, check once.",benign,en_hinglish,seed
+"Aapka gas cylinder book ho gaya hai, kal delivery hogi.",benign,en_hinglish,seed

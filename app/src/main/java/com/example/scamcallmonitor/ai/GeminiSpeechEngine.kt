@@ -31,9 +31,18 @@ data class GeminiResult(
 
 class GeminiSpeechEngine(private val context: Context) {
 
+    /** Model that last answered successfully; tried first so a dead model doesn't cost a round-trip per utterance. */
+    @Volatile private var preferredModel: String? = null
+
     companion object {
         // gemini-3.5-flash-lite provides sub-2.5s multimodal audio transcription
         private val CANDIDATE_MODELS = listOf("gemini-3.5-flash-lite", "gemini-flash-latest")
+        /**
+         * Per-phase budget (connect, then read). On timeout the local STT/classifier result is used.
+         * Was 2000ms: on a real call (2026-12-01) uploading ~3.5s of audio + transcription exceeded
+         * that every time, so Gemini never produced a transcript. 6s still bounds the wait.
+         */
+        private const val TIMEOUT_MS = 6000
         private const val API_BASE_PREFIX = "https://generativelanguage.googleapis.com/v1beta/models/"
     }
 
@@ -59,7 +68,8 @@ class GeminiSpeechEngine(private val context: Context) {
                     "2. Accurately transcribe Indian English accents, Indian banking institutions (ICICI Bank, SBI, HDFC, Axis), courier/delivery terms (Flipkart, Amazon, FedEx, delivery PIN, cancellation code), and scam keywords (OTP, CVV, KYC, Aadhaar, PAN card, digital arrest, police). " +
                     "3. If no intelligible speech is heard or only silence/static, output transcript as an empty string. " +
                     "4. Assess if this speaker is attempting any scam or phishing. IMPORTANT: Delivery agents asking for an SMS code or cancellation PIN to reschedule a delivery is a classic scam tactic. Asking for OTPs, codes, passwords, card details, or demanding immediate money transfers are scams. " +
-                    "5. Identify the scam tactic category: e.g., 'Courier Fee & OTP Harvesting', 'Authority Impersonation (Bank KYC)', 'Digital Arrest & Law Enforcement Extortion', 'Account Suspension Threat', or 'Financial Fraud'. " +
+                    "5. If it is a scam, set scam_tactic to EXACTLY one of: 'Courier / Parcel Scam', 'Bank KYC / Account-Block Scam', 'Fake Police / Illegal Parcel Scam', 'Loan / Lottery / Refund Bait', 'Fake Job / Online Task Scam', 'Investment / Trading Scam'. " +
+                    "A FedEx/DHL/courier call saying a parcel has illegal items, or offering to connect you to an officer, customs, police or CBI, is 'Fake Police / Illegal Parcel Scam' (the opening of a digital-arrest scam), NOT 'Courier / Parcel Scam'. 'Courier / Parcel Scam' is only for delivery fees, OTP/PIN or address tricks. If it is not a scam, set scam_tactic to an empty string. " +
                     "6. Provide a concise 1-2 sentence explanation of WHY this is a scam and the psychological manipulation tactic used. " +
                     "Respond with a single JSON object (NOT an array) with keys: " +
                     "\"transcript\" (string), \"is_scam\" (boolean), \"scam_score\" (integer 0-100), \"scam_tactic\" (string), \"scam_reasons\" (array of strings), \"explanation\" (string), \"urgency\" (string: LOW, MEDIUM, or HIGH)."
@@ -97,15 +107,16 @@ class GeminiSpeechEngine(private val context: Context) {
             var responseText: String? = null
             var responseCode = -1
 
-            for (model in CANDIDATE_MODELS) {
+            val modelsToTry = (listOfNotNull(preferredModel) + CANDIDATE_MODELS).distinct()
+            for (model in modelsToTry) {
                 val endpoint = URL("$API_BASE_PREFIX$model:generateContent?key=$apiKey")
                 val conn = (endpoint.openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                     doOutput = true
                     doInput = true
-                    connectTimeout = 8000
-                    readTimeout = 10000
+                    connectTimeout = TIMEOUT_MS
+                    readTimeout = TIMEOUT_MS
                 }
 
                 try {
@@ -117,6 +128,10 @@ class GeminiSpeechEngine(private val context: Context) {
                     responseCode = conn.responseCode
                     val responseStream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
                     responseText = BufferedReader(InputStreamReader(responseStream, "UTF-8")).use { it.readText() }
+                } catch (e: java.net.SocketTimeoutException) {
+                    AppLogger.w("GEMINI_STT", "Model $model exceeded ${TIMEOUT_MS}ms - using on-device result.")
+                    conn.disconnect()
+                    break
                 } catch (e: Exception) {
                     AppLogger.w("GEMINI_STT", "Error calling model $model: ${e.message}")
                 } finally {
@@ -124,6 +139,7 @@ class GeminiSpeechEngine(private val context: Context) {
                 }
 
                 if (responseCode in 200..299) {
+                    preferredModel = model
                     break
                 } else {
                     AppLogger.w("GEMINI_STT", "Model $model returned HTTP $responseCode, trying next...")

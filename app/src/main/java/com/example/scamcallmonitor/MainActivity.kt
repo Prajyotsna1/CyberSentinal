@@ -26,12 +26,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +87,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        AppLanguageState.init(this)
 
         requestRequiredPermissions()
 
@@ -95,7 +98,7 @@ class MainActivity : ComponentActivity() {
         checkShizukuAndPermissions()
 
         setContent {
-            MaterialTheme {
+            SaffronTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = CsColors.Bg
@@ -103,8 +106,35 @@ class MainActivity : ComponentActivity() {
                     val state by MonitorStateManager.state.collectAsState()
                     val scope = rememberCoroutineScope()
                     val context = this@MainActivity
+                    val authState by com.example.scamcallmonitor.cloud.AuthRepository.state.collectAsState()
+                    val alreadyRegistered by com.example.scamcallmonitor.cloud.AuthRepository.alreadyRegistered.collectAsState()
 
-                    CyberSentinelApp(
+                    // Login gate. Scam protection (call monitor, OTP guard) keeps running in the
+                    // background while logged out; only the app screens wait for login.
+                    // Logged out: welcome flow (language + 3 swipes) -> Register / Login.
+                    var welcomeDone by rememberSaveable { mutableStateOf(false) }
+                    var startInRegister by rememberSaveable { mutableStateOf(true) }
+                    val signedOut = authState is com.example.scamcallmonitor.cloud.AuthState.SignedOut
+                    var wasSignedOut by rememberSaveable { mutableStateOf(signedOut) }
+                    LaunchedEffect(signedOut) {
+                        if (signedOut && !wasSignedOut) welcomeDone = false // just logged out: show welcome again
+                        wasSignedOut = signedOut
+                    }
+                    if (signedOut && !welcomeDone) {
+                        com.example.scamcallmonitor.ui.auth.WelcomeFlow(onFinish = { register ->
+                            startInRegister = register
+                            welcomeDone = true
+                        })
+                    } else if (signedOut ||
+                        authState is com.example.scamcallmonitor.cloud.AuthState.NeedsPhone ||
+                        alreadyRegistered != null
+                    ) {
+                        androidx.activity.compose.BackHandler(enabled = signedOut) { welcomeDone = false }
+                        com.example.scamcallmonitor.ui.auth.AuthScreen(
+                            startInRegister = startInRegister,
+                            onBack = { welcomeDone = false }
+                        )
+                    } else CyberSentinelApp(
                         state = state,
                         context = context,
                         onRequestShizukuPermission = {
@@ -114,22 +144,24 @@ class MainActivity : ComponentActivity() {
                                 ShizukuConnectionManager.requestPermission()
                             }
                         },
-                        onGrantAppOps = {
+                        onSetCallAccess = { enable ->
                             scope.launch(Dispatchers.IO) {
                                 try {
                                     val manager = ShizukuConnectionManager(this@MainActivity)
                                     val service = manager.getShellService()
-                                    val success = service.grantAppOpByPackage(
+                                    val success = service.setAppOpModeByPackage(
                                         packageName,
                                         "MANAGE_ONGOING_CALLS",
+                                        if (enable) "allow" else "ignore",
                                         0
                                     )
                                     withContext(Dispatchers.Main) {
-                                        if (success) {
-                                            Toast.makeText(this@MainActivity, "AppOp MANAGE_ONGOING_CALLS granted!", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            Toast.makeText(this@MainActivity, "Failed to grant AppOp via Shizuku.", Toast.LENGTH_SHORT).show()
+                                        val msg = when {
+                                            !success -> "Could not change call access via Shizuku."
+                                            enable -> "Call access granted."
+                                            else -> "Call access turned off. Call detection will stop."
                                         }
+                                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
                                     }
                                 } catch (e: Exception) {
                                     withContext(Dispatchers.Main) {
@@ -140,10 +172,11 @@ class MainActivity : ComponentActivity() {
                         },
                         onSaveNeuralApiKey = { key ->
                             GeminiApiKeyManager.setApiKey(this@MainActivity, key)
+                            GeminiApiKeyManager.setCloudEnabled(this@MainActivity, true) // saving a key = opting in
                             MonitorStateManager.updateGeminiStatus(true)
                             MonitorStateManager.updateSttModelStatus(
                                 isReady = true,
-                                status = "Gemini Cloud STT Active"
+                                status = "Gemini (optional cloud mode) active"
                             )
                             Toast.makeText(this@MainActivity, "Gemini Backend Key Saved!", Toast.LENGTH_SHORT).show()
                         },
@@ -174,7 +207,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 result.onSuccess {
-                                    if (!GeminiApiKeyManager.hasValidKey(this@MainActivity)) {
+                                    if (!GeminiApiKeyManager.isCloudActive(this@MainActivity)) {
                                         MonitorStateManager.updateSttModelStatus(
                                             isReady = true,
                                             status = "Whisper Tiny Ready (Offline)",
@@ -184,7 +217,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Toast.makeText(this@MainActivity, "Offline Whisper Model Ready!", Toast.LENGTH_SHORT).show()
                                 }.onFailure { err ->
-                                    if (!GeminiApiKeyManager.hasValidKey(this@MainActivity)) {
+                                    if (!GeminiApiKeyManager.isCloudActive(this@MainActivity)) {
                                         MonitorStateManager.updateSttModelStatus(
                                             isReady = false,
                                             status = "Download failed: ${err.message}",
@@ -235,13 +268,13 @@ class MainActivity : ComponentActivity() {
         val granted = if (available) ShizukuConnectionManager.hasPermission(this) else false
         MonitorStateManager.updateShizukuStatus(available, granted)
 
-        val hasKey = GeminiApiKeyManager.hasValidKey(this)
+        val hasKey = GeminiApiKeyManager.isCloudActive(this)
         MonitorStateManager.updateGeminiStatus(hasKey)
 
         if (hasKey) {
             MonitorStateManager.updateSttModelStatus(
                 isReady = true,
-                status = "Gemini Cloud STT Active"
+                status = "Gemini (optional cloud mode) active"
             )
         } else {
             val isWhisperReady = WhisperModelManager.isModelReady(this)
@@ -272,6 +305,13 @@ class MainActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
             perms.add(Manifest.permission.READ_CALL_LOG)
         }
+        for (p in listOf(
+            Manifest.permission.RECEIVE_SMS,
+            Manifest.permission.READ_CONTACTS,
+            Manifest.permission.ANSWER_PHONE_CALLS
+        )) {
+            if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) perms.add(p)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_NUMBERS) != PackageManager.PERMISSION_GRANTED) {
                 perms.add(Manifest.permission.READ_PHONE_NUMBERS)
@@ -292,7 +332,7 @@ fun CyberSentinelApp(
     state: UiMonitorState,
     context: Context,
     onRequestShizukuPermission: () -> Unit,
-    onGrantAppOps: () -> Unit,
+    onSetCallAccess: (Boolean) -> Unit,
     onSaveNeuralApiKey: (String) -> Unit,
     onClearNeuralApiKey: () -> Unit,
     onDownloadModel: () -> Unit,
@@ -325,15 +365,17 @@ fun CyberSentinelApp(
                 0 -> LiveDefenseScreen(
                     state = state,
                     context = context,
-                    onClearTranscripts = onClearTranscripts
+                    onClearTranscripts = onClearTranscripts,
+                    onOpenHistory = { selectedTab = 1 }
                 )
                 1 -> ThreatLogScreen(
                     context = context
                 )
-                2 -> SystemCoreScreen(
+                2 -> com.example.scamcallmonitor.ui.awareness.TipsScreen()
+                3 -> SystemCoreScreen(
                     state = state,
                     onRequestShizukuPermission = onRequestShizukuPermission,
-                    onGrantAppOps = onGrantAppOps,
+                    onSetCallAccess = onSetCallAccess,
                     onSaveNeuralApiKey = onSaveNeuralApiKey,
                     onClearNeuralApiKey = onClearNeuralApiKey,
                     onDownloadModel = onDownloadModel,
@@ -357,10 +399,14 @@ fun CyberSentinelApp(
 fun LiveDefenseScreen(
     state: UiMonitorState,
     context: Context,
-    onClearTranscripts: () -> Unit
+    onClearTranscripts: () -> Unit,
+    onOpenHistory: () -> Unit = {}
 ) {
-    var isSimulationsExpanded by remember { mutableStateOf(true) }
+    val s = LocalStrings.current
     val scope = rememberCoroutineScope()
+    var demosExpanded by rememberSaveable { mutableStateOf(false) }
+    // A demo that starts playing closes the list so the conversation is visible.
+    LaunchedEffect(state.isSimulation) { if (state.isSimulation) demosExpanded = false }
 
     Column(
         modifier = Modifier
@@ -369,46 +415,46 @@ fun LiveDefenseScreen(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // --- 1. CLEAN APP HEADER ---
+        // --- 1. HEADER: brand + language switch ---
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = "CyberSentinel",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CsColors.TextPrimary,
-                    letterSpacing = (-0.3).sp
-                )
-                Text(
-                    text = "Autonomous Voice Defense & Threat Analyzer",
-                    fontSize = 11.sp,
-                    color = CsColors.TextSecondary
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Outlined.Shield, contentDescription = null, tint = CsColors.Accent, modifier = Modifier.size(22.dp))
+                Text("CyberSentinel", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            LanguageSwitch()
+        }
 
-            val statusText = when {
-                state.isSimulation -> "DEMO SIM"
-                state.isScamDetected -> "THREAT"
-                state.isCallActive -> "LIVE CALL"
-                else -> "PROTECTED"
-            }
-            val statusColor = when {
-                state.isSimulation -> CsColors.Warn
-                state.isScamDetected -> CsColors.Danger
-                state.isCallActive -> CsColors.Warn
-                else -> CsColors.Safe
-            }
-            CyberBadge(
-                text = statusText,
-                backgroundColor = statusColor.copy(alpha = 0.12f),
-                textColor = statusColor,
-                borderColor = statusColor.copy(alpha = 0.5f)
+        // --- 1b. STATUS HERO: one word the user can read at a glance ---
+        val inCall = state.isCallActive || state.isSimulation
+        val (statusWord, statusSub, statusColor) = when {
+            state.isScamDetected && inCall -> Triple(s.statusScam, s.statusSubScam, CsColors.Danger)
+            state.isSimulation -> Triple(s.statusDemo, s.statusSubCall, CsColors.Warn)
+            state.isCallActive -> Triple(s.statusOnCall, s.statusSubCall, CsColors.TextPrimary)
+            else -> Triple(s.statusProtected, s.statusSubIdle, CsColors.Accent)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = s.statusCaption,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp,
+                color = CsColors.TextSecondary
             )
+            Text(
+                text = statusWord,
+                fontSize = 52.sp,
+                lineHeight = 62.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = statusColor
+            )
+            Text(text = statusSub, fontSize = 15.sp, lineHeight = 21.sp, color = CsColors.TextSecondary)
         }
 
         // --- 2. DEMO MODE BANNER (UPFRONT SIMULATION INDICATOR) ---
@@ -430,14 +476,14 @@ fun LiveDefenseScreen(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Demo Mode · Simulated Call Session",
+                        text = s.demoBanner,
                         color = CsColors.Warn,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp
                     )
                     state.simulationScenarioName?.let {
                         Text(
-                            text = "Scenario: $it",
+                            text = "${s.scenario}: $it",
                             color = CsColors.TextSecondary,
                             fontSize = 11.sp
                         )
@@ -445,7 +491,7 @@ fun LiveDefenseScreen(
                 }
                 CyberButton(
                     onClick = onClearTranscripts,
-                    backgroundColor = Color(0xFF261914),
+                    backgroundColor = CsColors.WarnContainer,
                     borderColor = CsColors.Warn.copy(alpha = 0.6f),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                 ) {
@@ -457,7 +503,7 @@ fun LiveDefenseScreen(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "End Sim",
+                        text = s.endDemo,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = CsColors.Warn
@@ -466,134 +512,109 @@ fun LiveDefenseScreen(
             }
         }
 
-        // --- 2b. EMERGENCY SCAM DETECTED ACTION BANNER ---
-        if (state.isScamDetected && (state.isCallActive || state.isSimulation)) {
-            Row(
+        // --- 2b. EMERGENCY: scam detected on the current call ---
+        if (state.isScamDetected && inCall) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF2E0D0D), RoundedCornerShape(12.dp))
-                    .border(1.5.dp, CsColors.Danger, RoundedCornerShape(12.dp))
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(CsColors.Accent)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Warning,
-                    contentDescription = null,
-                    tint = CsColors.Danger,
-                    modifier = Modifier.size(26.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Warning, contentDescription = null, tint = CsColors.OnAccent, modifier = Modifier.size(18.dp))
+                        Text(s.scamDetected, color = CsColors.OnAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                    Text("${state.scamScore}%", color = CsColors.OnAccent, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+                Text(
+                    text = state.scamTactic.ifBlank { s.threatTitle },
+                    color = CsColors.OnAccent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    lineHeight = 26.sp
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "🚨 SCAM DETECTED (${state.scamScore}% RISK)",
-                        color = CsColors.Danger,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                    Text(
-                        text = if (state.scamTactic.isNotBlank()) state.scamTactic else "Fraudulent behavior detected",
-                        color = CsColors.TextPrimary,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                CyberButton(
-                    onClick = {
-                        InCallDetectionService.disconnectCurrentCall()
-                        ScamAlertNotificationManager.dismissAlert(context)
-                        if (state.isSimulation) {
-                            onClearTranscripts()
-                        }
-                    },
-                    backgroundColor = CsColors.Danger,
-                    borderColor = Color.Red,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text("🔴 CUT CALL", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                CyberButton(
-                    onClick = {
-                        ScamAlertNotificationManager.dismissAlert(context)
-                    },
-                    backgroundColor = Color(0xFF1F1414),
-                    borderColor = CsColors.TextSecondary.copy(alpha = 0.5f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) {
-                    Text("OK", color = CsColors.TextSecondary, fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            if (state.isSimulation) onClearTranscripts()
+                            else com.example.scamcallmonitor.services.call.CallHangUp.endActiveCall(context)
+                            ScamAlertNotificationManager.dismissAlert(context)
+                        },
+                        modifier = Modifier.weight(1f).height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CsColors.Bg, contentColor = CsColors.TextPrimary)
+                    ) {
+                        Icon(Icons.Outlined.CallEnd, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(s.hangUp, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { ScamAlertNotificationManager.dismissAlert(context) },
+                        modifier = Modifier.height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, CsColors.OnAccent),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CsColors.OnAccent)
+                    ) {
+                        Text(s.ok, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
 
-        // --- 3. CALL STATUS CARD (STATE-AWARE COPY) ---
-        val callCardLabel = when {
-            state.isSimulation -> "Simulated call in progress"
-            state.isStreamConnected -> "Monitoring active cellular call"
-            state.isCallActive -> "Call detected · audio hook awaiting stream"
-            else -> "No active call"
-        }
-        val isCallEngaged = state.isCallActive || state.isSimulation
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isCallEngaged) Color(0xFF101726) else CsColors.Surface
-            ),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(
-                1.dp,
-                if (isCallEngaged) CsColors.Accent.copy(alpha = 0.5f) else CsColors.Outline
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // --- 3. CALL CARD: only while a (real or demo) call is on ---
+        if (inCall) {
+            val callCardLabel = when {
+                state.isSimulation -> s.callSimulated
+                state.isStreamConnected -> s.callMonitoring
+                else -> s.callAwaitingAudio
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = CsColors.SurfaceRaised),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, CsColors.Outline)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CyberPulsingOrb(
-                        isActive = isCallEngaged,
-                        activeColor = if (state.isSimulation) CsColors.Warn else CsColors.Accent
-                    )
-                    Column {
-                        Text(
-                            text = callCardLabel,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isCallEngaged) CsColors.Accent else CsColors.TextSecondary
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CyberPulsingOrb(
+                            isActive = true,
+                            activeColor = if (state.isSimulation) CsColors.Warn else CsColors.Accent
                         )
-                        if (isCallEngaged) {
+                        Column {
                             Text(
-                                text = state.callNumber.ifBlank { "Unknown Incoming" },
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CsColors.TextPrimary,
-                                fontFamily = FontFamily.Monospace
+                                text = callCardLabel,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = CsColors.Accent
                             )
-                        } else {
                             Text(
-                                text = "Standing by for incoming calls",
-                                fontSize = 12.sp,
-                                color = CsColors.TextSecondary
+                                text = state.callNumber.ifBlank { s.unknownNumber },
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CsColors.TextPrimary
                             )
                         }
                     }
-                }
-
-                if (isCallEngaged) {
                     Text(
                         text = state.callDurationFormatted,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = CsColors.TextPrimary
+                        color = CsColors.TextSecondary
                     )
                 }
             }
@@ -604,9 +625,9 @@ fun LiveDefenseScreen(
             val sev = Severity.from(state.scamScore)
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = sev.color.copy(alpha = 0.08f)),
+                colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, sev.color.copy(alpha = 0.55f))
+                border = BorderStroke(1.dp, CsColors.Outline)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -622,7 +643,7 @@ fun LiveDefenseScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Voice phishing detected",
+                            text = s.threatTitle,
                             color = sev.color,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleMedium,
@@ -645,7 +666,7 @@ fun LiveDefenseScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "${sev.label} risk",
+                            text = "${s.severity(state.scamScore)} ${s.risk}",
                             color = CsColors.TextSecondary,
                             modifier = Modifier.padding(bottom = 6.dp),
                             fontWeight = FontWeight.Medium
@@ -661,13 +682,13 @@ fun LiveDefenseScreen(
 
                     // Identified Scam Tactic Block
                     LabeledBlock(
-                        label = "Identified tactic",
+                        label = s.scamTypeLabel,
                         body = state.scamTactic.ifBlank { "Authority Impersonation & OTP Harvesting" }
                     )
 
                     // Forensic Explanation Block
                     LabeledBlock(
-                        label = "Why this is a scam",
+                        label = s.whyLabel,
                         body = state.scamExplanation.ifBlank {
                             "The caller applied psychological urgency to coerce the recipient into disclosing one-time security codes. Legitimate institutions never request SMS codes or verification PINs over incoming calls."
                         }
@@ -676,7 +697,7 @@ fun LiveDefenseScreen(
                     // FlowRow Chips (WRAPS gracefully so nothing is cut off)
                     if (state.scamReasons.isNotEmpty()) {
                         Text(
-                            text = "Observed indicators:",
+                            text = s.signsLabel,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = CsColors.TextSecondary
@@ -686,10 +707,17 @@ fun LiveDefenseScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             state.scamReasons.forEach { flag ->
-                                RedFlagChip(text = flag, color = sev.color)
+                                RedFlagChip(text = s.det.sign(flag), color = sev.color)
                             }
                         }
                     }
+
+                    // How the scam developed during this call, step by step.
+                    com.example.scamcallmonitor.ui.ScamTimelineSection(
+                        events = state.timeline,
+                        scamType = state.scamTactic,
+                        isScam = state.isScamDetected
+                    )
 
                     // Protective Action Directive
                     Row(verticalAlignment = Alignment.Top) {
@@ -701,7 +729,7 @@ fun LiveDefenseScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Do not share OTP, PIN, or banking credentials. Terminate the call immediately.",
+                            text = s.protectiveAdvice,
                             color = CsColors.Warn,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -710,266 +738,267 @@ fun LiveDefenseScreen(
                     }
                 }
             }
-        } else {
-            // Idle Defense Card
+        }
+
+        // --- 5. LIVE TRANSCRIPT: only during a call or when there is something to read ---
+        if (inCall || state.transcriptHistory.isNotEmpty() || state.partialTranscript.isNotBlank() || state.isTranscribing) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, CsColors.Outline)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = if (state.isStreamConnected) CsColors.Safe else CsColors.TextSecondary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        val (title, body) = if (state.isStreamConnected)
-                            Pair("Analysing call audio", "Listening for urgency, impersonation and credential requests.")
-                        else
-                            Pair("Standing by", "Analysis starts automatically when call audio is available.")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.GraphicEq,
+                                contentDescription = null,
+                                tint = CsColors.Accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = s.transcriptTitle,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = CsColors.TextPrimary
+                            )
+                        }
 
+                        if (state.transcriptHistory.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(1.dp, CsColors.Outline, RoundedCornerShape(8.dp))
+                                    .clickable { onClearTranscripts() }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteSweep,
+                                    contentDescription = null,
+                                    tint = CsColors.TextSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = s.clear,
+                                    fontSize = 11.sp,
+                                    color = CsColors.TextSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    // Partial Utterance Bubble
+                    if (state.partialTranscript.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(CsColors.SurfaceRaised, RoundedCornerShape(10.dp))
+                                .border(1.dp, CsColors.Accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = "\"${state.partialTranscript}\"",
+                                fontStyle = FontStyle.Italic,
+                                fontSize = 13.sp,
+                                color = CsColors.Accent
+                            )
+                        }
+                    }
+
+                    // Speech captured and waiting on Gemini / Whisper - show activity so lag isn't mistaken for silence.
+                    if (state.isTranscribing) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 1.5.dp,
+                                color = CsColors.Accent
+                            )
+                            Text(s.transcribing, fontSize = 12.sp, color = CsColors.Accent)
+                        }
+                    }
+
+                    // Transcript Dialogue Feed
+                    if (state.transcriptHistory.isEmpty() && state.partialTranscript.isBlank() && !state.isTranscribing) {
                         Text(
-                            text = title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CsColors.TextPrimary
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = body,
+                            text = s.transcriptEmpty,
                             fontSize = 12.sp,
                             color = CsColors.TextSecondary,
                             lineHeight = 16.sp
                         )
+                    } else if (state.transcriptHistory.isNotEmpty()) {
+                        // Own bounded scroll area that follows the newest line; otherwise new lines are
+                        // appended below the fold of the long page and look like they never arrived.
+                        val transcriptScroll = rememberScrollState()
+                        LaunchedEffect(state.transcriptHistory.size) {
+                            transcriptScroll.animateScrollTo(transcriptScroll.maxValue)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp)
+                                .verticalScroll(transcriptScroll),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            state.transcriptHistory.forEach { entry ->
+                                TranscriptLineItem(line = entry, showSpeaker = state.isSimulation)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // --- 5. LIVE SPEECH-TO-TEXT STREAM (SPEAKER LABELS, TIME-STAGGERED BUBBLES) ---
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, CsColors.Outline)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        // --- 6. QUICK CHECK + LAST ALERT: hidden during a real call so the warning stays on top ---
+        if (!(state.isCallActive && !state.isSimulation)) {
+            ScamCheckCard()
+
+            // Re-read when a call / demo ends or a new alert is raised, so a just-saved incident shows up.
+            val lastIncident = remember(state.isScamDetected, state.isCallActive, state.isSimulation) {
+                ScamHistoryRepository.getAll(context).firstOrNull()
+            }
+            lastIncident?.let { LastAlertCard(incident = it, onClick = onOpenHistory) }
+        }
+
+        // --- 7. DEMO SCENARIOS: one collapsed row; hidden during a real call ---
+        if (!(state.isCallActive && !state.isSimulation)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, CsColors.Outline)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.GraphicEq,
-                            contentDescription = null,
-                            tint = CsColors.Accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "Live Transcript",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CsColors.TextPrimary
-                        )
-                    }
-
-                    if (state.transcriptHistory.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(1.dp, CsColors.Outline, RoundedCornerShape(8.dp))
-                                .clickable { onClearTranscripts() }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteSweep,
-                                contentDescription = null,
-                                tint = CsColors.TextSecondary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "Clear",
-                                fontSize = 11.sp,
-                                color = CsColors.TextSecondary
-                            )
-                        }
-                    }
-                }
-
-                // Partial Utterance Bubble
-                if (state.partialTranscript.isNotBlank()) {
-                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF1B2230), RoundedCornerShape(10.dp))
-                            .border(1.dp, CsColors.Accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                            .padding(12.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClickLabel = s.demoTitle) { demosExpanded = !demosExpanded }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "\"${state.partialTranscript}\"",
-                            fontStyle = FontStyle.Italic,
-                            fontSize = 13.sp,
-                            color = CsColors.Accent
+                        Icon(
+                            imageVector = Icons.Outlined.Science,
+                            contentDescription = null,
+                            tint = CsColors.Accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = s.demoTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
+                            Text(text = s.demoSubtitle, fontSize = 13.sp, color = CsColors.TextSecondary)
+                        }
+                        Icon(
+                            imageVector = if (demosExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = CsColors.TextSecondary
                         )
                     }
-                }
 
-                // Transcript Dialogue Feed
-                if (state.transcriptHistory.isEmpty() && state.partialTranscript.isBlank()) {
-                    Text(
-                        text = "Awaiting dialogue. During active calls or simulations, recognized speech will appear here with speaker tags and highlighted keywords.",
-                        fontSize = 12.sp,
-                        color = CsColors.TextSecondary,
-                        lineHeight = 16.sp
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        state.transcriptHistory.forEach { entry ->
-                            TranscriptLineItem(line = entry)
-                        }
-                    }
+                    if (demosExpanded) {
+                    // Scenario 1: Courier
+                    CyberScenarioButton(
+                            icon = Icons.Outlined.LocalShipping,
+                            title = s.demoCourierTitle,
+                            subtitle = s.demoCourierSub,
+                            accentColor = CsColors.Accent,
+                            onClick = {
+                                MonitorStateManager.startSimulationScenario(
+                                    context = context,
+                                    callerNumber = "+91 98201 44521",
+                                    scenarioName = "Courier PIN Phishing",
+                                    tactic = "Courier Impersonation & OTP Harvesting",
+                                    reasons = listOf("Courier Pretexting", "SMS PIN / OTP Demand", "Urgent Cancellation Threat"),
+                                    explanation = "The caller impersonates an e-commerce delivery partner and exploits anxiety over a failed parcel delivery to coerce the victim into reading out a 4-digit verification PIN. Legitimate couriers never demand SMS verification codes over phone calls to reschedule packages.",
+                                    script = listOf(
+                                        Pair(Speaker.CALLER, "Hello sir, I am calling from Amazon courier delivery helpline."),
+                                        Pair(Speaker.USER, "Yes, what is this regarding?"),
+                                        Pair(Speaker.CALLER, "Your parcel could not be delivered because address verification is incomplete."),
+                                        Pair(Speaker.CALLER, "To reschedule delivery for tomorrow morning, please share the 4-digit verification PIN just sent to your phone."),
+                                        Pair(Speaker.USER, "Why do you need a PIN for a delivery?"),
+                                        Pair(Speaker.CALLER, "Sir, without the OTP the shipment will be cancelled and sent back immediately.")
+                                    ),
+                                    score = 92,
+                                    scope = scope
+                                )
+                            }
+                        )
+
+                        // Scenario 2: Bank KYC
+                        CyberScenarioButton(
+                            icon = Icons.Outlined.AccountBalance,
+                            title = s.demoKycTitle,
+                            subtitle = s.demoKycSub,
+                            accentColor = CsColors.Warn,
+                            onClick = {
+                                MonitorStateManager.startSimulationScenario(
+                                    context = context,
+                                    callerNumber = "+91 80492 11045",
+                                    scenarioName = "Bank KYC Suspension",
+                                    tactic = "Bank Authority Impersonation & OTP Harvesting",
+                                    reasons = listOf("Bank Authority Impersonation", "Account Freezing Threat", "Immediate OTP Demand"),
+                                    explanation = "The caller poses as bank fraud prevention personnel, using fear and urgency regarding account suspension to panic the victim into surrendering a one-time banking authentication code.",
+                                    script = listOf(
+                                        Pair(Speaker.CALLER, "Good afternoon, this is ICICI Bank Central Fraud Prevention Department."),
+                                        Pair(Speaker.USER, "Yes, who is calling?"),
+                                        Pair(Speaker.CALLER, "We noticed suspicious unauthorized login attempts on your account."),
+                                        Pair(Speaker.CALLER, "Your account and UPI access will be permanently suspended within 15 minutes unless you complete re-KYC."),
+                                        Pair(Speaker.CALLER, "An emergency verification code has been dispatched to your mobile. Read out the 6 digits to cancel the block.")
+                                    ),
+                                    score = 96,
+                                    scope = scope
+                                )
+                            }
+                        )
+
+                        // Scenario 3: Digital Arrest
+                        CyberScenarioButton(
+                            icon = Icons.Outlined.Gavel,
+                            title = s.demoArrestTitle,
+                            subtitle = s.demoArrestSub,
+                            accentColor = CsColors.Danger,
+                            onClick = {
+                                MonitorStateManager.startSimulationScenario(
+                                    context = context,
+                                    callerNumber = "+91 99880 12345",
+                                    scenarioName = "Digital Arrest Extortion",
+                                    tactic = "Digital Arrest & Police Extortion",
+                                    reasons = listOf("Law Enforcement Impersonation", "Digital Arrest Intimidation", "Direct Fund Transfer Demand"),
+                                    explanation = "A classic 'Digital Arrest' scheme where fraudsters impersonate police officers, isolate the victim using fabricated legal threats, and extort funds under the pretext of verification escrow. Indian law has no provision for Digital Arrest.",
+                                    script = listOf(
+                                        Pair(Speaker.CALLER, "This is Inspector Sharma from Delhi Police Cyber Crime Unit."),
+                                        Pair(Speaker.USER, "Why are you calling me?"),
+                                        Pair(Speaker.CALLER, "A parcel containing illegal passports and contraband in your name was intercepted at Mumbai Customs."),
+                                        Pair(Speaker.CALLER, "You are placed under Digital Arrest. You cannot disconnect this call or contact anyone."),
+                                        Pair(Speaker.CALLER, "Transfer your account balance to RBI verification escrow immediately to clear your record.")
+                                    ),
+                                    score = 98,
+                                    scope = scope
+                                )
+                            }
+                        )
+                    } // if (demosExpanded)
                 }
             }
         }
-
-        // --- 6. DEMO THREAT SCENARIOS (UPFRONT SIMULATOR SUITE) ---
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, CsColors.Outline)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Science,
-                        contentDescription = null,
-                        tint = CsColors.Accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Demo Threat Scenarios",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = CsColors.TextPrimary
-                    )
-                }
-
-                Text(
-                    text = "Select a scenario to simulate a conversation at normal speaking pace:",
-                    fontSize = 11.sp,
-                    color = CsColors.TextSecondary
-                )
-
-                // Scenario 1: Courier
-                CyberScenarioButton(
-                        icon = Icons.Outlined.LocalShipping,
-                        title = "Courier Delivery PIN Phishing",
-                        subtitle = "Impersonates parcel courier demanding SMS PIN to reschedule",
-                        accentColor = CsColors.Accent,
-                        onClick = {
-                            MonitorStateManager.startSimulationScenario(
-                                context = context,
-                                callerNumber = "+91 98201 44521",
-                                scenarioName = "Courier PIN Phishing",
-                                tactic = "Courier Impersonation & OTP Harvesting",
-                                reasons = listOf("Courier Pretexting", "SMS PIN / OTP Demand", "Urgent Cancellation Threat"),
-                                explanation = "The caller impersonates an e-commerce delivery partner and exploits anxiety over a failed parcel delivery to coerce the victim into reading out a 4-digit verification PIN. Legitimate couriers never demand SMS verification codes over phone calls to reschedule packages.",
-                                script = listOf(
-                                    Pair(Speaker.CALLER, "Hello sir, I am calling from Amazon courier delivery helpline."),
-                                    Pair(Speaker.USER, "Yes, what is this regarding?"),
-                                    Pair(Speaker.CALLER, "Your parcel could not be delivered because address verification is incomplete."),
-                                    Pair(Speaker.CALLER, "To reschedule delivery for tomorrow morning, please share the 4-digit verification PIN just sent to your phone."),
-                                    Pair(Speaker.USER, "Why do you need a PIN for a delivery?"),
-                                    Pair(Speaker.CALLER, "Sir, without the OTP the shipment will be cancelled and sent back immediately.")
-                                ),
-                                score = 92,
-                                scope = scope
-                            )
-                        }
-                    )
-
-                    // Scenario 2: Bank KYC
-                    CyberScenarioButton(
-                        icon = Icons.Outlined.AccountBalance,
-                        title = "Bank KYC Account Suspension",
-                        subtitle = "Manufactures urgency threatening account freeze without immediate OTP",
-                        accentColor = CsColors.Warn,
-                        onClick = {
-                            MonitorStateManager.startSimulationScenario(
-                                context = context,
-                                callerNumber = "+91 80492 11045",
-                                scenarioName = "Bank KYC Suspension",
-                                tactic = "Bank Authority Impersonation & OTP Harvesting",
-                                reasons = listOf("Bank Authority Impersonation", "Account Freezing Threat", "Immediate OTP Demand"),
-                                explanation = "The caller poses as bank fraud prevention personnel, using fear and urgency regarding account suspension to panic the victim into surrendering a one-time banking authentication code.",
-                                script = listOf(
-                                    Pair(Speaker.CALLER, "Good afternoon, this is ICICI Bank Central Fraud Prevention Department."),
-                                    Pair(Speaker.USER, "Yes, who is calling?"),
-                                    Pair(Speaker.CALLER, "We noticed suspicious unauthorized login attempts on your account."),
-                                    Pair(Speaker.CALLER, "Your account and UPI access will be permanently suspended within 15 minutes unless you complete re-KYC."),
-                                    Pair(Speaker.CALLER, "An emergency verification code has been dispatched to your mobile. Read out the 6 digits to cancel the block.")
-                                ),
-                                score = 96,
-                                scope = scope
-                            )
-                        }
-                    )
-
-                    // Scenario 3: Digital Arrest
-                    CyberScenarioButton(
-                        icon = Icons.Outlined.Gavel,
-                        title = "Digital Arrest Extortion",
-                        subtitle = "Fake police officer isolates victim demanding funds under legal threat",
-                        accentColor = CsColors.Danger,
-                        onClick = {
-                            MonitorStateManager.startSimulationScenario(
-                                context = context,
-                                callerNumber = "+91 99880 12345",
-                                scenarioName = "Digital Arrest Extortion",
-                                tactic = "Digital Arrest & Police Extortion",
-                                reasons = listOf("Law Enforcement Impersonation", "Digital Arrest Intimidation", "Direct Fund Transfer Demand"),
-                                explanation = "A classic 'Digital Arrest' scheme where fraudsters impersonate police officers, isolate the victim using fabricated legal threats, and extort funds under the pretext of verification escrow. Indian law has no provision for Digital Arrest.",
-                                script = listOf(
-                                    Pair(Speaker.CALLER, "This is Inspector Sharma from Delhi Police Cyber Crime Unit."),
-                                    Pair(Speaker.USER, "Why are you calling me?"),
-                                    Pair(Speaker.CALLER, "A parcel containing illegal passports and contraband in your name was intercepted at Mumbai Customs."),
-                                    Pair(Speaker.CALLER, "You are placed under Digital Arrest. You cannot disconnect this call or contact anyone."),
-                                    Pair(Speaker.CALLER, "Transfer your account balance to RBI verification escrow immediately to clear your record.")
-                                ),
-                                score = 98,
-                                scope = scope
-                            )
-                        }
-                    )
-                }
-            }
 
         Spacer(modifier = Modifier.height(16.dp))
     }
@@ -984,293 +1013,7 @@ fun LiveDefenseScreen(
  */
 @Composable
 fun ThreatLogScreen(context: Context) {
-    var incidents by remember { mutableStateOf(ScamHistoryRepository.getAll(context)) }
-    var selectedIncidentForDetail by remember { mutableStateOf<ScamIncident?>(null) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // --- HEADER ---
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = "Incident Threat Log",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CsColors.TextPrimary,
-                    letterSpacing = (-0.3).sp
-                )
-                Text(
-                    text = "${incidents.size} Recorded Fraud & Phishing Interceptions",
-                    fontSize = 11.sp,
-                    color = CsColors.TextSecondary
-                )
-            }
-
-            if (incidents.isNotEmpty()) {
-                CyberButton(
-                    onClick = {
-                        ScamHistoryRepository.clear(context)
-                        incidents = emptyList()
-                    },
-                    backgroundColor = Color(0xFF261215),
-                    borderColor = CsColors.Danger.copy(alpha = 0.4f),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteSweep,
-                        contentDescription = null,
-                        tint = CsColors.Danger,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("Clear All", fontSize = 11.sp, color = CsColors.Danger)
-                }
-            }
-        }
-
-        if (incidents.isEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, CsColors.Outline)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp, horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = CsColors.TextSecondary,
-                        modifier = Modifier.size(36.dp)
-                    )
-                    Text(
-                        text = "No Threat Incidents Recorded",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = CsColors.TextPrimary
-                    )
-                    Text(
-                        text = "Detected fraudulent calls will automatically be archived here with duration, caller number, and tactical breakdown.",
-                        fontSize = 12.sp,
-                        color = CsColors.TextSecondary,
-                        lineHeight = 16.sp
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    CyberButton(
-                        onClick = {
-                            incidents = ScamHistoryRepository.seedDefaultsIfEmpty(context)
-                        },
-                        backgroundColor = Color(0xFF142233),
-                        borderColor = CsColors.Accent.copy(alpha = 0.5f)
-                    ) {
-                        Text("Seed Sample Threat Incidents", fontSize = 12.sp, color = CsColors.Accent)
-                    }
-                }
-            }
-        } else {
-            // Incidents List (Tappable for full detail modal)
-            incidents.forEach { incident ->
-                val sev = Severity.from(incident.scamScore)
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { selectedIncidentForDetail = incident },
-                    colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, if (incident.scamScore >= 80) sev.color.copy(alpha = 0.5f) else CsColors.Outline)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Header Row: Date & Score Badge
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = incident.dateTimeFormatted,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = CsColors.TextSecondary,
-                                fontWeight = FontWeight.Medium
-                            )
-                            CyberBadge(
-                                text = "${incident.scamScore}% RISK · ${incident.urgencyLevel}",
-                                backgroundColor = sev.color.copy(alpha = 0.12f),
-                                textColor = sev.color,
-                                borderColor = sev.color.copy(alpha = 0.5f)
-                            )
-                        }
-
-                        // Caller & Duration
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Phone,
-                                    contentDescription = null,
-                                    tint = CsColors.TextSecondary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = incident.phoneNumber,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CsColors.TextPrimary,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Timer,
-                                    contentDescription = null,
-                                    tint = CsColors.Accent,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Text(
-                                    text = incident.durationFormatted,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = CsColors.Accent,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                        }
-
-                        // Scam Tactic / Type
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFF1B1B26), RoundedCornerShape(8.dp))
-                                .border(1.dp, CsColors.Outline, RoundedCornerShape(8.dp))
-                                .padding(8.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "SCAM CATEGORY / TACTIC:",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CsColors.TextSecondary
-                                )
-                                Text(
-                                    text = incident.scamType,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CsColors.TextPrimary
-                                )
-                            }
-                        }
-
-                        // Explanation
-                        Text(
-                            text = incident.explanation,
-                            fontSize = 12.sp,
-                            color = CsColors.TextSecondary,
-                            lineHeight = 16.sp,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        // Wrapping Tactics Chips
-                        if (incident.tacticsUsed.isNotEmpty()) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                incident.tacticsUsed.forEach { tag ->
-                                    RedFlagChip(text = tag, color = sev.color)
-                                }
-                            }
-                        }
-
-                        // High-contrast Quote Snippet
-                        if (incident.transcriptSnippet.isNotBlank()) {
-                            TranscriptQuote(text = incident.transcriptSnippet)
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-    }
-
-    // Modal dialog when tapping an incident card
-    selectedIncidentForDetail?.let { incident ->
-        val sev = Severity.from(incident.scamScore)
-        Dialog(onDismissRequest = { selectedIncidentForDetail = null }) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF141922),
-                border = BorderStroke(1.dp, sev.color.copy(alpha = 0.7f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF141922))
-                        .padding(18.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.GppMaybe, null, tint = sev.color, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Incident Audit Detail", fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
-                        }
-                        Text("${incident.scamScore}%", color = sev.color, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                    }
-
-                    LabeledBlock("Caller & Timestamp", "${incident.phoneNumber} · ${incident.dateTimeFormatted} (${incident.durationFormatted})")
-                    LabeledBlock("Identified Tactic", incident.scamType)
-                    LabeledBlock("Forensic Explanation", incident.explanation)
-
-                    if (incident.transcriptSnippet.isNotBlank()) {
-                        LabeledBlock("Transcript Snippet", "“${incident.transcriptSnippet}”")
-                    }
-
-                    CyberButton(
-                        onClick = { selectedIncidentForDetail = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        backgroundColor = Color(0xFF1B2230),
-                        borderColor = CsColors.Outline
-                    ) {
-                        Text("Close", color = CsColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
+    com.example.scamcallmonitor.ui.history.HistoryScreen(context)
 }
 
 /**
@@ -1283,7 +1026,7 @@ fun ThreatLogScreen(context: Context) {
 fun SystemCoreScreen(
     state: UiMonitorState,
     onRequestShizukuPermission: () -> Unit,
-    onGrantAppOps: () -> Unit,
+    onSetCallAccess: (Boolean) -> Unit,
     onSaveNeuralApiKey: (String) -> Unit,
     onClearNeuralApiKey: () -> Unit,
     onDownloadModel: () -> Unit,
@@ -1291,365 +1034,16 @@ fun SystemCoreScreen(
     onStartManualCapture: () -> Unit,
     onStopManualCapture: () -> Unit
 ) {
-    var isDiagnosticsExpanded by remember { mutableStateOf(!state.isShizukuPermissionGranted) }
-    var apiKeyInput by remember { mutableStateOf("") }
-    var isEditingKey by remember { mutableStateOf(!state.isGeminiEnabled) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // --- 1. HEADER ---
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = "System Core & Diagnostics",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CsColors.TextPrimary,
-                    letterSpacing = (-0.3).sp
-                )
-                Text(
-                    text = "Telephony Subsystem & Inference Architecture",
-                    fontSize = 11.sp,
-                    color = CsColors.TextSecondary
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            CyberBadge(
-                text = "ENGINEERING",
-                backgroundColor = Color(0xFF142033),
-                textColor = CsColors.Accent,
-                borderColor = CsColors.Accent.copy(alpha = 0.5f)
-            )
-        }
-
-        // --- 2. PRIMARY TELEPHONY & PIPELINE STATUS CARD ---
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, CsColors.Outline)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StatusRow(
-                    label = "Shizuku IPC Bridge",
-                    statusText = when {
-                        !state.isShizukuAvailable -> "NOT RUNNING"
-                        state.isShizukuPermissionGranted -> "CONNECTED (GRANTED)"
-                        else -> "PERMISSION REQUIRED"
-                    },
-                    statusColor = when {
-                        !state.isShizukuAvailable -> CsColors.Danger
-                        state.isShizukuPermissionGranted -> CsColors.Safe
-                        else -> CsColors.Warn
-                    }
-                )
-
-                // Honest state-aware copy for cellular call hook
-                val callHookStatus = when {
-                    state.isSimulation -> "SIMULATED SESSION"
-                    state.isCallActive && state.isStreamConnected -> "ACTIVE (${state.callNumber})"
-                    state.isCallActive -> "CALL DETECTED · AWAITING AUDIO"
-                    else -> "INACTIVE"
-                }
-                StatusRow(
-                    label = "Cellular Call Hook",
-                    statusText = callHookStatus,
-                    statusColor = if (state.isCallActive || state.isSimulation) CsColors.Safe else CsColors.TextSecondary
-                )
-
-                StatusRow(
-                    label = "Audio Stream Channel",
-                    statusText = if (state.isStreamConnected) "CONNECTED (${state.activeCodec})" else "DISCONNECTED",
-                    statusColor = if (state.isStreamConnected) CsColors.Accent else CsColors.TextSecondary
-                )
-
-                StatusRow(
-                    label = "Inference Backend",
-                    statusText = if (state.isGeminiEnabled) "GOOGLE GEMINI (CLOUD)" else "WHISPER TINY (OFFLINE)",
-                    statusColor = if (state.isGeminiEnabled) CsColors.Accent else CsColors.Warn
-                )
-            }
-        }
-
-        // --- 3. INFERENCE BACKEND CARD (HONEST DEFENSIVE FRAMING) ---
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, CsColors.Outline)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Outlined.CloudQueue, null, tint = CsColors.Accent, modifier = Modifier.size(18.dp))
-                        Text(
-                            text = "Inference Backend: Google Gemini (Cloud)",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CsColors.TextPrimary
-                        )
-                    }
-                    CyberBadge(
-                        text = if (state.isGeminiEnabled) "READY" else "NO KEY",
-                        backgroundColor = if (state.isGeminiEnabled) CsColors.Safe.copy(alpha = 0.12f) else Color(0xFF20222B),
-                        textColor = if (state.isGeminiEnabled) CsColors.Safe else CsColors.TextSecondary,
-                        borderColor = if (state.isGeminiEnabled) CsColors.Safe.copy(alpha = 0.5f) else CsColors.Outline
-                    )
-                }
-
-                Text(
-                    text = "Multimodal cloud LLM utilized for zero-shot acoustic speech transcription, Indian colloquialisms, and conversational fraud classification.",
-                    fontSize = 12.sp,
-                    color = CsColors.TextSecondary,
-                    lineHeight = 16.sp
-                )
-
-                if (state.isGeminiEnabled && !isEditingKey) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFF111722), RoundedCornerShape(8.dp))
-                                .border(1.dp, CsColors.Outline, RoundedCornerShape(8.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = "GEMINI KEY: ••••••••••••••••",
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                color = CsColors.Safe
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CyberButton(
-                                onClick = { isEditingKey = true },
-                                backgroundColor = Color(0xFF172030),
-                                borderColor = CsColors.Outline,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
-                            ) {
-                                Text("Change Key", fontSize = 11.sp, color = CsColors.Accent)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            CyberButton(
-                                onClick = onClearNeuralApiKey,
-                                backgroundColor = Color(0xFF2C1318),
-                                borderColor = CsColors.Danger.copy(alpha = 0.4f),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
-                            ) {
-                                Text("Remove Key", fontSize = 11.sp, color = CsColors.Danger)
-                            }
-                        }
-                    }
-                } else {
-                    OutlinedTextField(
-                        value = apiKeyInput,
-                        onValueChange = { apiKeyInput = it },
-                        label = { Text("Gemini API Key", fontSize = 12.sp) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = CsColors.Accent,
-                            unfocusedBorderColor = CsColors.Outline,
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedContainerColor = Color(0xFF111722),
-                            unfocusedContainerColor = Color(0xFF0F141E)
-                        )
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (state.isGeminiEnabled) {
-                            CyberButton(
-                                onClick = { isEditingKey = false },
-                                backgroundColor = Color(0xFF1C1E26),
-                                borderColor = CsColors.Outline,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Text("Cancel", fontSize = 12.sp, color = CsColors.TextSecondary)
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        CyberButton(
-                            onClick = {
-                                if (apiKeyInput.isNotBlank()) {
-                                    onSaveNeuralApiKey(apiKeyInput.trim())
-                                    isEditingKey = false
-                                    apiKeyInput = ""
-                                }
-                            },
-                            backgroundColor = CsColors.Accent.copy(alpha = 0.15f),
-                            borderColor = CsColors.Accent,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text("Save Key", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CsColors.Accent)
-                        }
-                    }
-                }
-            }
-        }
-
-        // --- 4. SYSTEM & DIAGNOSTICS CARD ---
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, CsColors.Outline)
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Outlined.Build, null, tint = CsColors.TextSecondary, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = "Telephony Permissions & Telemetry",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CsColors.TextSecondary
-                        )
-                    }
-
-                    CyberButton(
-                        onClick = { isDiagnosticsExpanded = !isDiagnosticsExpanded },
-                        backgroundColor = Color(0xFF181B26),
-                        borderColor = CsColors.Outline,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
-                    ) {
-                        Text(
-                            text = if (isDiagnosticsExpanded) "Hide" else "Show",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CsColors.Accent
-                        )
-                    }
-                }
-
-                if (isDiagnosticsExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!state.isShizukuPermissionGranted) {
-                            CyberButton(
-                                onClick = onRequestShizukuPermission,
-                                modifier = Modifier.fillMaxWidth(),
-                                backgroundColor = Color(0xFF142B38),
-                                borderColor = CsColors.Accent.copy(alpha = 0.6f)
-                            ) {
-                                Text("Request Shizuku Permission", fontWeight = FontWeight.Bold, color = CsColors.Accent)
-                            }
-                        }
-
-                        CyberButton(
-                            onClick = onGrantAppOps,
-                            modifier = Modifier.fillMaxWidth(),
-                            backgroundColor = Color(0xFF1A1F2D),
-                            borderColor = CsColors.Outline
-                        ) {
-                            Text("Grant Telecom Call AppOp via Shizuku", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CsColors.Accent)
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CyberButton(
-                                onClick = onStartManualCapture,
-                                modifier = Modifier.weight(1f),
-                                backgroundColor = Color(0xFF112C1E),
-                                borderColor = Color(0xFF1B5E3C)
-                            ) {
-                                Text("Test Start Stream", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CsColors.Safe)
-                            }
-                            CyberButton(
-                                onClick = onStopManualCapture,
-                                modifier = Modifier.weight(1f),
-                                backgroundColor = Color(0xFF321316),
-                                borderColor = CsColors.Danger.copy(alpha = 0.4f)
-                            ) {
-                                Text("Test Stop Stream", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = CsColors.Danger)
-                            }
-                        }
-
-                        // Stream Telemetry
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFF0F1118), RoundedCornerShape(8.dp))
-                                .border(1.dp, CsColors.Outline, RoundedCornerShape(8.dp))
-                                .padding(10.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "STREAM TELEMETRY:",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    color = CsColors.TextSecondary
-                                )
-                                Text(
-                                    text = "Packets: ${state.totalPacketsReceived} | Bytes: ${state.totalBytesReceived} | Codec: ${state.activeCodec}",
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
-                                    color = CsColors.TextPrimary
-                                )
-                                if (state.lastPacket != null) {
-                                    val p = state.lastPacket
-                                    Text(
-                                        text = "Last: #${p.sequenceNumber} · ${p.sizeBytes}B · delta: ${p.deltaMs}ms",
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.sp,
-                                        color = CsColors.Accent
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-    }
+    com.example.scamcallmonitor.ui.settings.SettingsScreen(
+        state = state,
+        onRequestShizukuPermission = onRequestShizukuPermission,
+        onSetCallAccess = onSetCallAccess,
+        onSaveNeuralApiKey = onSaveNeuralApiKey,
+        onClearNeuralApiKey = onClearNeuralApiKey,
+        onDownloadModel = onDownloadModel,
+        onStartManualCapture = onStartManualCapture,
+        onStopManualCapture = onStopManualCapture
+    )
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -1683,30 +1077,43 @@ fun LabeledBlock(label: String, body: String) {
 
 @Composable
 fun RedFlagChip(text: String, color: Color) {
-    Text(
-        text = text,
-        color = color,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Medium,
+    // Neutral label with a small severity dot: the score already carries the alarm colour,
+    // so a wall of red chips would only add noise.
+    Row(
         modifier = Modifier
-            .border(1.dp, color.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-            .background(color.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp)
-    )
+            .background(CsColors.SurfaceRaised, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(6.dp).background(color, CircleShape))
+        Text(
+            text = text,
+            color = CsColors.TextPrimary,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
 }
 
 @Composable
-fun TranscriptLineItem(line: TranscriptEntry) {
+/**
+ * @param showSpeaker real call audio mixes both sides, so the speaker is unknown there; only demo
+ * scripts know who is talking. Labelling everything "Caller" would put the user's words in the
+ * caller's mouth.
+ */
+fun TranscriptLineItem(line: TranscriptEntry, showSpeaker: Boolean = true) {
+    val s = LocalStrings.current
     val isCaller = line.speaker == Speaker.CALLER
     Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isCaller) Alignment.Start else Alignment.End
+        horizontalAlignment = if (isCaller || !showSpeaker) Alignment.Start else Alignment.End
     ) {
         Text(
-            text = "${if (isCaller) "Caller" else "You"} · ${line.timestampFormatted}",
-            color = CsColors.TextSecondary,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
+            text = if (showSpeaker) "${if (isCaller) s.speakerCaller else s.speakerYou} · ${line.timestampFormatted}" else line.timestampFormatted,
+            color = CsColors.TextMuted,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         )
         Spacer(Modifier.height(4.dp))
@@ -1714,13 +1121,8 @@ fun TranscriptLineItem(line: TranscriptEntry) {
             modifier = Modifier
                 .widthIn(max = 300.dp)
                 .background(
-                    if (isCaller) CsColors.Danger.copy(alpha = 0.10f) else Color(0xFF1B2230),
-                    RoundedCornerShape(12.dp)
-                )
-                .border(
-                    1.dp,
-                    if (isCaller) CsColors.Danger.copy(alpha = 0.35f) else CsColors.Outline,
-                    RoundedCornerShape(12.dp)
+                    if (isCaller || !showSpeaker) CsColors.SurfaceRaised else CsColors.AccentContainer,
+                    RoundedCornerShape(16.dp)
                 )
                 .padding(12.dp)
         ) {
@@ -1741,7 +1143,7 @@ fun TranscriptQuote(text: String) {
         lineHeight = 17.sp,
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF10131B), RoundedCornerShape(10.dp))
+            .background(CsColors.Bg, RoundedCornerShape(10.dp))
             .border(1.dp, CsColors.Outline, RoundedCornerShape(10.dp))
             .padding(10.dp)
     )
@@ -1759,7 +1161,7 @@ fun CyberScenarioButton(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF121620))
+            .background(CsColors.Bg)
             .border(1.dp, CsColors.Outline, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(12.dp)
@@ -1817,9 +1219,9 @@ fun HighlightedTranscriptText(text: String) {
             if (keywords.contains(cleanWord)) {
                 pushStyle(
                     SpanStyle(
-                        background = Color(0xFF382312),
+                        background = CsColors.WarnContainer,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFFB74D)
+                        color = CsColors.Warn
                     )
                 )
                 append(word)

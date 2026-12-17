@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -46,21 +48,55 @@ import androidx.compose.ui.unit.sp
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.vector.ImageVector
 
+/**
+ * Saffron design tokens - the ONLY colours screens may use (no inline hex in screens).
+ * Warm near-black ground, one saffron brand accent, and severity colours that differ in
+ * lightness as well as hue. All text pairs meet WCAG 4.5:1 on their surfaces.
+ */
 object CsColors {
-    val Bg = Color(0xFF0B0E13)
-    val Surface = Color(0xFF141922)
-    val Outline = Color(0xFF2A3140)
-    val TextPrimary = Color(0xFFE8EAED)
-    val TextSecondary = Color(0xFFA6ADBB) // raised contrast vs old grey
-    val Accent = Color(0xFF22D3EE)        // the only non-severity accent
-    val Safe = Color(0xFF22C55E)
-    val Warn = Color(0xFFF59E0B)
-    val Danger = Color(0xFFEF4444)
+    // Surfaces (back to front)
+    val Bg = Color(0xFF14110F)
+    val Surface = Color(0xFF1E1A17)
+    val SurfaceRaised = Color(0xFF28221D)
+    val Outline = Color(0xFF3A332D)
+    val Divider = Color(0xFF2C2621)
+
+    // Text
+    val TextPrimary = Color(0xFFFFF7ED)
+    val TextSecondary = Color(0xFFD6CEC4)
+    val TextMuted = Color(0xFFA89E92)
+
+    // Brand accent (saffron) and the text that sits on it
+    val Accent = Color(0xFFF59E0B)
+    val OnAccent = Color(0xFF14110F)
+    val AccentContainer = Color(0xFF3A2A0E)
+
+    // Severity
+    val Safe = Color(0xFF4ADE80)
+    val SafeContainer = Color(0xFF15291C)
+    val Warn = Color(0xFFFB923C)
+    val WarnContainer = Color(0xFF3A2412)
+    val Danger = Color(0xFFF87171)
+    val DangerStrong = Color(0xFFDC2626)
+    val OnDanger = Color(0xFFFFFFFF)
+    val DangerContainer = Color(0xFF3A1714)
+
+    // Scam-type hues (History folder cards: soft corner glow + edge). Each passes 4.5:1 on Surface
+    // for the tab label; they differ in lightness as well as hue.
+    val CatFakePolice = Color(0xFFF2555A)
+    val CatCourier = Color(0xFFF5A524)
+    val CatBankKyc = Color(0xFF5B9BFF)
+    val CatLoanLottery = Color(0xFFB79CFF)
+    val CatJobTask = Color(0xFF2DD4BF)
+    val CatInvestment = Color(0xFFF472B6)
+    val CatOtpDuringCall = Color(0xFF38D4F0)
+    val CatOther = Color(0xFFB4B4BC)
 }
 
 enum class Severity(val label: String, val color: Color) {
@@ -82,22 +118,23 @@ enum class Severity(val label: String, val color: Color) {
 object CyberColors {
     val Background = CsColors.Bg
     val SurfaceCard = CsColors.Surface
-    val SurfaceElevated = Color(0xFF1B222E)
+    val SurfaceElevated = CsColors.SurfaceRaised
     val BorderSubtle = CsColors.Outline
-    val BorderActive = Color(0xFF384358)
+    val BorderActive = CsColors.Accent.copy(alpha = 0.6f)
 
+    // Legacy names kept for existing call sites; all map onto the Saffron tokens.
     val CyanAccent = CsColors.Accent
     val GreenSafe = CsColors.Safe
     val RedThreat = CsColors.Danger
-    val RedThreatBg = Color(0xFF261014)
-    val RedThreatBorder = Color(0xFF5E2028)
+    val RedThreatBg = CsColors.DangerContainer
+    val RedThreatBorder = CsColors.Danger.copy(alpha = 0.5f)
     val AmberWarning = CsColors.Warn
-    val PurpleGemini = Color(0xFFB388FF)
-    val BlueStream = Color(0xFF38BDF8)
+    val PurpleGemini = CsColors.Accent
+    val BlueStream = CsColors.Accent
 
     val TextPrimary = CsColors.TextPrimary
     val TextSecondary = CsColors.TextSecondary
-    val TextMuted = Color(0xFF717B90)
+    val TextMuted = CsColors.TextMuted
 }
 
 /**
@@ -147,8 +184,8 @@ fun CyberButton(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (enabled) backgroundColor else Color(0xFF181A22))
-            .border(borderWidth, if (enabled) borderColor else Color(0xFF22242D), shape)
+            .background(if (enabled) backgroundColor else CsColors.Surface)
+            .border(borderWidth, if (enabled) borderColor else CsColors.Divider, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(contentPadding),
         contentAlignment = Alignment.Center
@@ -233,7 +270,7 @@ fun CyberThreatMeter(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFF1A1C24))
+                .background(CsColors.Outline)
                 .border(1.dp, CyberColors.BorderSubtle, RoundedCornerShape(4.dp))
         ) {
             val fraction = (score / 100f).coerceIn(0f, 1f)
@@ -289,13 +326,13 @@ fun CyberPulsingOrb(
         Box(
             modifier = Modifier
                 .size(8.dp)
-                .background(if (isActive) activeColor else Color(0xFF555A6E), CircleShape)
+                .background(if (isActive) activeColor else CsColors.TextMuted, CircleShape)
         )
     }
 }
 
 /**
- * Minimalist Cybersec Bottom Navigation Bar.
+ * Bottom navigation: icon over label, saffron for the selected tab. Labels follow the app language.
  */
 @Composable
 fun CyberBottomBar(
@@ -303,80 +340,46 @@ fun CyberBottomBar(
     onTabSelected: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(CsColors.Bg)
-            .border(BorderStroke(1.dp, CsColors.Outline))
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-    ) {
+    val s = LocalStrings.current
+    Column(modifier = modifier.fillMaxWidth().background(CsColors.Bg)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(CsColors.Divider))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(68.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CyberNavItem(
-                icon = Icons.Outlined.Shield,
-                title = "Live Defense",
-                isSelected = selectedTab == 0,
-                onClick = { onTabSelected(0) }
-            )
-            CyberNavItem(
-                icon = Icons.Outlined.History,
-                title = "Threat Log",
-                isSelected = selectedTab == 1,
-                onClick = { onTabSelected(1) }
-            )
-            CyberNavItem(
-                icon = Icons.Outlined.Settings,
-                title = "System Core",
-                isSelected = selectedTab == 2,
-                onClick = { onTabSelected(2) }
-            )
+            CyberNavItem(Icons.Outlined.Shield, s.navHome, selectedTab == 0) { onTabSelected(0) }
+            CyberNavItem(Icons.Outlined.History, s.navHistory, selectedTab == 1) { onTabSelected(1) }
+            CyberNavItem(Icons.Outlined.Lightbulb, s.navTips, selectedTab == 2) { onTabSelected(2) }
+            CyberNavItem(Icons.Outlined.Settings, s.navSystem, selectedTab == 3) { onTabSelected(3) }
         }
     }
 }
 
 @Composable
-fun CyberNavItem(
+fun RowScope.CyberNavItem(
     icon: ImageVector,
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val tint = if (isSelected) CsColors.Accent else CsColors.TextSecondary
-    Box(
+    val tint = if (isSelected) CsColors.Accent else CsColors.TextMuted
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (isSelected) Color(0xFF142233) else Color.Transparent)
-            .border(
-                1.dp,
-                if (isSelected) CsColors.Accent.copy(alpha = 0.5f) else Color.Transparent,
-                RoundedCornerShape(8.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center
+            .weight(1f)
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = title,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = tint,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = title,
+            fontSize = 12.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = tint,
+            maxLines = 1
+        )
     }
 }
-

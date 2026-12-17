@@ -19,5 +19,9 @@ class ScamCallApplication : Application() {
         instance = this
         AppLogger.i("APPLICATION", "ScamCallApplication started.")
         com.example.scamcallmonitor.alerts.ScamAlertNotificationManager.createNotificationChannel(this)
+        // Login state (Firebase) + background cloud backup if already signed in. No-op without google-services.json.
+        com.example.scamcallmonitor.cloud.AuthRepository.init(this)
+        // Load our on-device classifier off the main thread (JSON parse takes a few hundred ms).
+        Thread({ com.example.scamcallmonitor.detection.ScamClassifierHolder.loadFromAssets(this) }, "classifier-load").start()
     }
 }

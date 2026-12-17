@@ -1,0 +1,94 @@
+call_id,turn,text,label,language,source
+conv_arrest_en,1,"Good afternoon, am I speaking to Mrs Kulkarni?",digital_arrest,en,synthetic_eval
+conv_arrest_en,2,"Madam, this is Inspector Rathod from Delhi Police cyber crime.",digital_arrest,en,synthetic_eval
+conv_arrest_en,3,A SIM card registered on your Aadhaar was used for money laundering.,digital_arrest,en,synthetic_eval
+conv_arrest_en,4,There is a non-bailable warrant in your name.,digital_arrest,en,synthetic_eval
+conv_arrest_en,5,"You must stay on video call, do not speak to anyone at home.",digital_arrest,en,synthetic_eval
+conv_arrest_en,6,"To verify your funds, move your savings to the RBI verification account.",digital_arrest,en,synthetic_eval
+conv_kyc_hinglish,1,"Hello sir, main SBI head office se bol raha hoon.",kyc_bank,hinglish,synthetic_eval
+conv_kyc_hinglish,2,"Aapka KYC update nahi hua hai, isliye account aaj raat block ho jayega.",kyc_bank,hinglish,synthetic_eval
+conv_kyc_hinglish,3,"Main aapko ek link bhej raha hoon, usme details bhar dijiye.",kyc_bank,hinglish,synthetic_eval
+conv_kyc_hinglish,4,Ab aapke phone par ek code aaya hoga.,kyc_bank,hinglish,synthetic_eval
+conv_kyc_hinglish,5,"Wo code jaldi bata dijiye, warna account band ho jayega.",kyc_bank,hinglish,synthetic_eval
+conv_courier_en,1,"Hi, this is from BlueDart, we tried to deliver your package today.",courier,en,synthetic_eval
+conv_courier_en,2,The address on the parcel is incomplete.,courier,en,synthetic_eval
+conv_courier_en,3,"To reschedule, there is a small redelivery charge of 25 rupees.",courier,en,synthetic_eval
+conv_courier_en,4,"I am sending you a link, open it and pay through UPI.",courier,en,synthetic_eval
+conv_lottery_en,1,"Congratulations sir, your number has been selected in the KBC lucky draw.",loan_lottery,en,synthetic_eval
+conv_lottery_en,2,You have won 25 lakh rupees.,loan_lottery,en,synthetic_eval
+conv_lottery_en,3,"To release the prize you need to pay GST of 12,500 first.",loan_lottery,en,synthetic_eval
+conv_lottery_en,4,"Please send it today itself, otherwise the prize goes to the next person.",loan_lottery,en,synthetic_eval
+conv_job_hinglish,1,"Hello, main HR team se bol rahi hoon, part time job ke liye call kiya hai.",job_task,hinglish,synthetic_eval
+conv_job_hinglish,2,"Aapko sirf YouTube videos like karne hain, har task ke 50 rupees milenge.",job_task,hinglish,synthetic_eval
+conv_job_hinglish,3,"Pehle teen task free hain, uske baad prepaid task join karna hoga.",job_task,hinglish,synthetic_eval
+conv_job_hinglish,4,"Prepaid task ke liye 2000 rupaye bhejiye, double return milega.",job_task,hinglish,synthetic_eval
+conv_invest_en,1,"Sir, I am from a SEBI registered advisory, we have a stock tip group.",investment,en,synthetic_eval
+conv_invest_en,2,Our members made 300 percent return last month.,investment,en,synthetic_eval
+conv_invest_en,3,"Install our trading app from this link, it is not on Play Store.",investment,en,synthetic_eval
+conv_invest_en,4,"Deposit 50,000 rupees and our expert will trade for you.",investment,en,synthetic_eval
+conv_arrest_hi,1,"नमस्ते, मैं मुंबई क्राइम ब्रांच से बोल रहा हूँ।",digital_arrest,hi,synthetic_eval
+conv_arrest_hi,2,आपके नाम से एक पार्सल पकड़ा गया है जिसमें ड्रग्स हैं।,digital_arrest,hi,synthetic_eval
+conv_arrest_hi,3,आपके खिलाफ गिरफ्तारी वारंट जारी हुआ है।,digital_arrest,hi,synthetic_eval
+conv_arrest_hi,4,यह बात किसी को मत बताइए।,digital_arrest,hi,synthetic_eval
+conv_arrest_hi,5,जाँच के लिए अपने खाते के पैसे ट्रांसफर करो।,digital_arrest,hi,synthetic_eval
+conv_kyc_mr,1,"नमस्कार, मी बँकेतून बोलतोय.",kyc_bank,mr,synthetic_eval
+conv_kyc_mr,2,"तुमचे केवायसी अपडेट नाही, त्यामुळे खाते बंद होईल.",kyc_bank,mr,synthetic_eval
+conv_kyc_mr,3,तुमच्या फोनवर एक ओटीपी आला असेल.,kyc_bank,mr,synthetic_eval
+conv_kyc_mr,4,तो लगेच सांगा.,kyc_bank,mr,synthetic_eval
+conv_remote_en,1,Sir I am calling from Paytm customer support.,kyc_bank,en,synthetic_eval
+conv_remote_en,2,"Your wallet has a pending refund of 4,999 rupees.",kyc_bank,en,synthetic_eval
+conv_remote_en,3,Please download AnyDesk from Play Store.,kyc_bank,en,synthetic_eval
+conv_remote_en,4,Now give me the nine digit number shown on the screen.,kyc_bank,en,synthetic_eval
+conv_fedex_ivr_en,1,This is FedEx. Your parcel to Taiwan has been returned.,digital_arrest,en,synthetic_eval
+conv_fedex_ivr_en,2,It contains five passports and 200 grams of MDMA.,digital_arrest,en,synthetic_eval
+conv_fedex_ivr_en,3,Press 1 to speak to the customs officer.,digital_arrest,en,synthetic_eval
+conv_loan_hinglish,1,Sir aapka pre-approved loan 5 lakh ka sanction ho gaya hai.,loan_lottery,hinglish,synthetic_eval
+conv_loan_hinglish,2,"Bas processing fee 3,500 jama karni hogi.",loan_lottery,hinglish,synthetic_eval
+conv_loan_hinglish,3,"Abhi Google Pay karo, loan aaj hi account mein aa jayega.",loan_lottery,hinglish,synthetic_eval
+conv_crypto_hinglish,1,"Hello ma'am, crypto mein invest karke daily 5 percent kamaiye.",investment,hinglish,synthetic_eval
+conv_crypto_hinglish,2,Hamare Telegram group mein 2000 log already profit kar rahe hain.,investment,hinglish,synthetic_eval
+conv_crypto_hinglish,3,"Pehle 10,000 dalo, withdrawal kabhi bhi kar sakte ho.",investment,hinglish,synthetic_eval
+conv_bank_reminder_en,1,"Hello, this is HDFC Bank calling about your credit card bill.",benign,en,synthetic_eval
+conv_bank_reminder_en,2,"Your payment of 12,340 rupees is due on the 15th.",benign,en,synthetic_eval
+conv_bank_reminder_en,3,You can pay through the app or net banking.,benign,en,synthetic_eval
+conv_bank_reminder_en,4,"Please never share your OTP or PIN with anyone, including bank staff.",benign,en,synthetic_eval
+conv_bank_reminder_en,5,Thank you for banking with us.,benign,en,synthetic_eval
+conv_amazon_delivery_en,1,"Hi, I am the Amazon delivery person, I am near your building.",benign,en,synthetic_eval
+conv_amazon_delivery_en,2,"Your package is cash on delivery, 799 rupees.",benign,en,synthetic_eval
+conv_amazon_delivery_en,3,Can you come down to the gate?,benign,en,synthetic_eval
+conv_amazon_delivery_en,4,"Okay, I will wait for five minutes.",benign,en,synthetic_eval
+conv_mother_en,1,"Beta, did you reach home?",benign,en,synthetic_eval
+conv_mother_en,2,Your father sent the money for the fees.,benign,en,synthetic_eval
+conv_mother_en,3,Check your account and call me back.,benign,en,synthetic_eval
+conv_office_en,1,"Hi, it's Priya from the office.",benign,en,synthetic_eval
+conv_office_en,2,The client meeting moved to 3 pm.,benign,en,synthetic_eval
+conv_office_en,3,Please send the presentation to the team.,benign,en,synthetic_eval
+conv_office_en,4,"Also, the code review is pending, share it when done.",benign,en,synthetic_eval
+conv_clinic_en,1,"This is City Clinic, confirming your appointment tomorrow at 10.",benign,en,synthetic_eval
+conv_clinic_en,2,Please bring your Aadhaar card and old reports.,benign,en,synthetic_eval
+conv_clinic_en,3,"The consultation fee is 500 rupees, you can pay at the counter.",benign,en,synthetic_eval
+conv_real_police_en,1,"Hello, this is Constable Patil from Kothrud police station.",benign,en,synthetic_eval
+conv_real_police_en,2,We found your lost wallet.,benign,en,synthetic_eval
+conv_real_police_en,3,Please come to the station with an ID to collect it.,benign,en,synthetic_eval
+conv_friend_hinglish,1,"Arre bhai, kal match dekhne chalega?",benign,hinglish,synthetic_eval
+conv_friend_hinglish,2,"Tickets maine book kar liye, 800 rupaye ka ek hai.",benign,hinglish,synthetic_eval
+conv_friend_hinglish,3,"Paise baad mein bhej dena, koi jaldi nahi.",benign,hinglish,synthetic_eval
+conv_jio_care_hi,1,"नमस्ते, मैं जियो कस्टमर केयर से बोल रही हूँ।",benign,hi,synthetic_eval
+conv_jio_care_hi,2,आपका रिचार्ज कल खत्म हो रहा है।,benign,hi,synthetic_eval
+conv_jio_care_hi,3,आप ऐप से रिचार्ज कर सकते हैं।,benign,hi,synthetic_eval
+conv_jio_care_hi,4,धन्यवाद।,benign,hi,synthetic_eval
+conv_family_mr,1,"आई, मी पोहोचले.",benign,mr,synthetic_eval
+conv_family_mr,2,उद्या सकाळी लवकर निघायचं आहे.,benign,mr,synthetic_eval
+conv_family_mr,3,बाबांनी सांगितलेले पैसे पाठवले का?,benign,mr,synthetic_eval
+conv_swiggy_otp_en,1,"Hello, Swiggy delivery here, I'm at your door.",benign,en,synthetic_eval
+conv_swiggy_otp_en,2,Please tell me the delivery OTP shown in your app.,benign,en,synthetic_eval
+conv_school_fee_en,1,"Good morning, this is from St. Mary's school.",benign,en,synthetic_eval
+conv_school_fee_en,2,"The annual fee of 18,000 rupees is due this month.",benign,en,synthetic_eval
+conv_school_fee_en,3,You can pay it online through the school portal.,benign,en,synthetic_eval
+conv_insurance_en,1,"Sir, I'm calling from Max Life about a term insurance plan.",benign,en,synthetic_eval
+conv_insurance_en,2,For just 900 rupees a month you get 1 crore cover.,benign,en,synthetic_eval
+conv_insurance_en,3,Can I send you the brochure on WhatsApp?,benign,en,synthetic_eval
+conv_it_helpdesk_en,1,"Hi, IT helpdesk here, you raised a ticket about your laptop.",benign,en,synthetic_eval
+conv_it_helpdesk_en,2,"I'll connect remotely, please accept the request on your screen.",benign,en,synthetic_eval
+conv_nephew_en,1,"Hello mama, I need 5000 for college fees.",benign,en,synthetic_eval
+conv_nephew_en,2,Can you send it on Google Pay today?,benign,en,synthetic_eval

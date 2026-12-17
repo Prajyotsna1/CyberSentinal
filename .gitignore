@@ -55,3 +55,6 @@ ref_repo/
 # OS-specific files
 .DS_Store
 Thumbs.db
+
+# Firebase project config (download from the Firebase console)
+app/google-services.json

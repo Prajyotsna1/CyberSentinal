@@ -30,15 +30,24 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- OTP-during-call trap: read incoming SMS to spot one-time codes while a call is active -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- Skip the OTP trap when the caller is a saved contact -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- Floating scam warning drawn over the system dialer during a call -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Fallback hang-up via TelecomManager.endCall() when InCallService is not bound -->
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+
     <!-- Required for Telecom InCallService non-UI binding on Android 12+ -->
     <uses-permission android:name="android.permission.MANAGE_ONGOING_CALLS" />
 
     <application
         android:name=".ScamCallApplication"
         android:allowBackup="true"
-        android:icon="@android:drawable/ic_btn_speak_now"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@android:drawable/ic_btn_speak_now"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.ScamCallMonitor">
 
@@ -78,6 +87,16 @@
         <receiver
             android:name=".services.call.ScamCallActionReceiver"
             android:exported="false" />
+
+        <!-- OTP-during-call trap: fires on every incoming SMS, acts only if a call is in progress -->
+        <receiver
+            android:name=".detection.OtpCallTrapReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Shizuku Provider -->
         <provider

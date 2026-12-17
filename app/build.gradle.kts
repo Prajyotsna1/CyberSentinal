@@ -1,4 +1,5 @@
 import java.net.URI
+import java.util.Properties
 import java.security.MessageDigest
 
 plugins {
@@ -6,6 +7,42 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.parcelize)
 }
+
+// --- Firebase config -------------------------------------------------------------------------
+// Instead of the google-services Gradle plugin, read app/google-services.json here and emit the same
+// string resources the plugin would (FirebaseApp auto-initialises from them). Without the file the
+// app still builds and runs exactly as before: login is skipped and cloud backup stays off.
+val googleServicesJson = file("google-services.json")
+val firebaseValues: Map<String, String> = if (googleServicesJson.exists()) {
+    @Suppress("UNCHECKED_CAST")
+    val root = groovy.json.JsonSlurper().parse(googleServicesJson) as Map<String, Any?>
+    val projectInfo = root["project_info"] as Map<String, Any?>
+    val clients = root["client"] as List<Map<String, Any?>>
+    val client = clients.firstOrNull {
+        val info = (it["client_info"] as Map<String, Any?>)["android_client_info"] as Map<String, Any?>
+        info["package_name"] == "com.example.scamcallmonitor"
+    } ?: throw GradleException("google-services.json has no Android app with package com.example.scamcallmonitor")
+    val apiKey = ((client["api_key"] as List<Map<String, Any?>>).first()["current_key"]).toString()
+    val oauthClients = (client["oauth_client"] as? List<Map<String, Any?>>).orEmpty() +
+        ((((client["services"] as? Map<String, Any?>)?.get("appinvite_service") as? Map<String, Any?>)
+            ?.get("other_platform_oauth_client")) as? List<Map<String, Any?>>).orEmpty()
+    // Fallback: newer Firebase consoles may leave the web client out of the json; then put
+    // google.webClientId=...apps.googleusercontent.com in local.properties (Auth -> Google -> Web SDK configuration).
+    val localWebClientId = rootProject.file("local.properties").takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }.getProperty("google.webClientId")
+    }?.trim().orEmpty()
+    val webClientId = oauthClients.firstOrNull { it["client_type"].toString() == "3" }?.get("client_id")?.toString()
+        ?: localWebClientId
+    mapOf(
+        "google_app_id" to (client["client_info"] as Map<String, Any?>)["mobilesdk_app_id"].toString(),
+        "gcm_defaultSenderId" to projectInfo["project_number"].toString(),
+        "google_api_key" to apiKey,
+        "google_crash_reporting_api_key" to apiKey,
+        "project_id" to projectInfo["project_id"].toString(),
+        "google_storage_bucket" to (projectInfo["storage_bucket"] ?: "").toString(),
+        "default_web_client_id" to webClientId,
+    )
+} else emptyMap()
 
 val scrcpyVersion = "4.0"
 val scrcpyServerUrl = "https://github.com/Genymobile/scrcpy/releases/download/v$scrcpyVersion/scrcpy-server-v$scrcpyVersion"
@@ -80,12 +117,15 @@ android {
         applicationId = "com.example.scamcallmonitor"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
 
         buildConfigField("String", "SCRCPY_VERSION", "\"$scrcpyVersion\"")
         buildConfigField("String", "SCRCPY_SERVER_SHA256", "\"$scrcpyServerSha256\"")
         buildConfigField("String", "SCRCPY_SERVER_ASSET_NAME", "\"$scrcpyServerAssetName\"")
+        buildConfigField("boolean", "FIREBASE_CONFIGURED", firebaseValues.isNotEmpty().toString())
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${firebaseValues["default_web_client_id"] ?: ""}\"")
+        firebaseValues.forEach { (name, value) -> resValue("string", name, value) }
 
         ndk {
             abiFilters.add("arm64-v8a")
@@ -130,6 +170,7 @@ android {
         compose = true
         aidl = true
         buildConfig = true
+        resValues = true
     }
 }
 
@@ -137,6 +178,15 @@ kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
+}
+
+// ShippedModelTest reads the bundled model file directly: re-run unit tests whenever it changes,
+// otherwise Gradle treats them as up-to-date after a retrain.
+tasks.withType<Test>().configureEach {
+    inputs.file(layout.projectDirectory.file("src/main/assets/scam_model.json"))
+        .withPropertyName("shippedScamModel")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .optional()
 }
 
 androidComponents {
@@ -170,10 +220,24 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    // Firebase (login + cloud database) and Google sign-in
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+    implementation(libs.kotlinx.coroutines.play.services)
+
     // Shizuku
     implementation(libs.shizukuApi)
     implementation(libs.shizukuProvider)
 
     // Speech-to-Text (Vosk On-Device STT)
     implementation(libs.vosk.android)
+
+    // Unit tests (offline scorer + OTP detector)
+    testImplementation(libs.junit)
+    // Real org.json for JVM tests (android.jar only has stubs)
+    testImplementation(libs.org.json)
 }

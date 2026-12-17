@@ -1,0 +1,49 @@
+text,label,language,source
+"Sir your courier is held at the hub, please share the OTP sent to your phone to reschedule delivery",courier,en,synthetic
+"This is FedEx customer care, a parcel in your name has illegal items, press 1 to talk to the officer",digital_arrest,en,synthetic
+"Aapka parcel address incomplete hone ki wajah se ruka hai, SMS mein jo code aaya hai woh bata dijiye",courier,hinglish,synthetic
+"आपका पार्सल कस्टम में रुका है, पांच रुपये का शुल्क देकर डिलीवरी कन्फर्म कीजिए",courier,hi,synthetic
+"Delivery failed due to wrong pincode, click the link and pay 25 rupees redelivery charge",courier,en,synthetic
+"Madam Blue Dart se bol raha hoon, verification ke liye 6 digit code batana padega",courier,hinglish,synthetic
+"Your SBI KYC has expired and your account will be blocked today, tell me the OTP to update it",kyc_bank,en,synthetic
+"Sir aapka account band ho jayega, PAN card update karne ke liye OTP share kijiye",kyc_bank,hinglish,synthetic
+"आपका केवाईसी अपडेट नहीं है, खाता आज रात बंद हो जाएगा, ओटीपी बताइए",kyc_bank,hi,synthetic
+"I am calling from HDFC head office, your debit card is deactivated, read the CVV on the back",kyc_bank,en,synthetic
+"Your electricity connection will be cut tonight, update KYC by downloading this support app",kyc_bank,en,synthetic
+"Bank se bol rahe hain, aapke credit card pe reward points expire ho rahe hain, card number bataiye",kyc_bank,hinglish,synthetic
+"This is Mumbai police cyber cell, a case of money laundering is registered against your Aadhaar",digital_arrest,en,synthetic
+"You are under digital arrest, do not disconnect the video call and do not tell your family",digital_arrest,en,synthetic
+"Main CBI officer bol raha hoon, aapke naam pe arrest warrant hai, case band karne ke liye amount transfer karo",digital_arrest,hinglish,synthetic
+"मैं क्राइम ब्रांच से बोल रहा हूं, आपके खिलाफ एफआईआर दर्ज है, तुरंत जांच खाते में पैसे भेजिए",digital_arrest,hi,synthetic
+"Narcotics department here, drugs were found in a parcel booked with your number, verification fee is required",digital_arrest,en,synthetic
+"TRAI se call hai, aapka number do ghante mein band hoga kyunki illegal activity mein use hua hai",digital_arrest,hinglish,synthetic
+"Congratulations, you have won 25 lakh in the KBC lucky draw, pay the processing fee to claim",loan_lottery,en,synthetic
+"Pre-approved instant loan of 5 lakh without documents, pay 2000 file charge to release it",loan_lottery,en,synthetic
+"Aapka 10 lakh ka loan approve ho gaya hai, insurance charge pehle Google Pay kar dijiye",loan_lottery,hinglish,synthetic
+"बधाई हो, आपने लॉटरी में कार जीती है, रजिस्ट्रेशन शुल्क जमा करें",loan_lottery,hi,synthetic
+"Your refund of 4999 is pending, scan the QR code to receive the money in your account",loan_lottery,en,synthetic
+"Sir aapka cashback aaya hai, UPI PIN daalte hi paise aapke account mein aa jayenge",loan_lottery,hinglish,synthetic
+"Earn 3000 daily from home by liking YouTube videos, join our Telegram group for tasks",job_task,en,synthetic
+"Part time job hai madam, har review ke 150 rupaye milenge, pehle task ke liye 1000 deposit karna hai",job_task,hinglish,synthetic
+"Complete prepaid tasks to unlock your commission, the next task needs a deposit of 10000",job_task,en,synthetic
+"घर बैठे कमाई का मौका, हर टास्क पर पैसे मिलेंगे, जॉइनिंग फीस भरिए",job_task,hi,synthetic
+"Amazon hiring work from home staff, registration fee of 1500 is refundable after training",job_task,en,synthetic
+"Hotel rating ka kaam hai, salary daily milegi, bas pehle security amount bhejna hoga",job_task,hinglish,synthetic
+"Join our VIP stock tips group, guaranteed 30 percent returns every month on your investment",investment,en,synthetic
+"Crypto mein paisa lagao, ek hafte mein double ho jayega, hamara app download karo",investment,hinglish,synthetic
+"Invest in this IPO allotment through our institutional account, profits are assured",investment,en,synthetic
+"शेयर बाजार में निवेश करें, हर दिन दस प्रतिशत गारंटीड मुनाफा",investment,hi,synthetic
+"Your trading account shows 4 lakh profit, pay 20 percent tax first to withdraw it",investment,en,synthetic
+"Gold scheme hai sir, abhi invest karoge toh teen mahine mein triple return milega",investment,hinglish,synthetic
+"Hi, I am outside your building with the Amazon package, which floor do you stay on?",benign,en,synthetic
+"Bhaiya main gate pe hoon, parcel le lijiye, cash on delivery hai 499",benign,hinglish,synthetic
+"This is a reminder from your bank: never share your OTP or PIN with anyone, including bank staff",benign,en,synthetic
+"Beta khana kha liya? Papa ki tabiyat ab theek hai, kal baat karte hain",benign,hinglish,synthetic
+"मैं कल सुबह आपके घर आऊंगा, चाय तैयार रखना",benign,hi,synthetic
+"The meeting has moved to 3 pm, please bring the project report",benign,en,synthetic
+Doctor's clinic calling to confirm your appointment on Monday at 11,benign,en,synthetic
+"Your loan EMI of 4500 is due on the 5th, you can pay through the official app or at the branch",benign,en,synthetic
+"Kal cricket khelne chalega kya, subah saat baje ground pe milte hain",benign,hinglish,synthetic
+"Ma'am, I'm the delivery person, nobody is home, can I leave it with the guard?",benign,en,synthetic
+"आई, मी आज उशिरा येईन, जेवण ठेव",benign,mr,synthetic
+"Sir the plumber will come at 4, please keep someone at home",benign,en,synthetic

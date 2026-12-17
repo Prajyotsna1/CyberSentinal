@@ -24,7 +24,9 @@ data class ScamIncident(
     val urgencyLevel: String,
     val explanation: String,
     val tacticsUsed: List<String>,
-    val transcriptSnippet: String = ""
+    val transcriptSnippet: String = "",
+    /** How the scam developed during the call; empty for records saved before this existed. */
+    val timeline: List<com.example.scamcallmonitor.detection.TimelineEvent> = emptyList()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -40,6 +42,7 @@ data class ScamIncident(
         val tacticsArray = JSONArray()
         tacticsUsed.forEach { tacticsArray.put(it) }
         put("tacticsUsed", tacticsArray)
+        if (timeline.isNotEmpty()) put("timeline", com.example.scamcallmonitor.detection.ScamTimeline.toJson(timeline))
     }
 
     companion object {
@@ -62,7 +65,8 @@ data class ScamIncident(
                 urgencyLevel = json.optString("urgencyLevel", "HIGH"),
                 explanation = json.optString("explanation", "Detected fraudulent social engineering pattern."),
                 tacticsUsed = tactics,
-                transcriptSnippet = json.optString("transcriptSnippet", "")
+                transcriptSnippet = json.optString("transcriptSnippet", ""),
+                timeline = com.example.scamcallmonitor.detection.ScamTimeline.fromJson(json.optJSONArray("timeline"))
             )
         }
     }
@@ -100,16 +104,33 @@ object ScamHistoryRepository {
         current.add(0, incident)
 
         persist(context, current)
+        com.example.scamcallmonitor.cloud.CloudSync.onSaved(incident)
     }
 
     fun delete(context: Context, id: String) {
         val current = getAll(context).filter { it.id != id }
         persist(context, current)
+        com.example.scamcallmonitor.cloud.CloudSync.onDeleted(id)
     }
 
     fun clear(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_INCIDENTS, "[]").apply()
+        com.example.scamcallmonitor.cloud.CloudSync.onCleared()
+    }
+
+    /**
+     * Adds cloud records that are not on this phone yet. Never removes or overwrites a local record.
+     * @return how many were added.
+     */
+    @Synchronized
+    fun mergeFromCloud(context: Context, cloud: List<ScamIncident>): Int {
+        val current = getAll(context)
+        val known = current.mapTo(HashSet()) { it.id }
+        val missing = cloud.filter { it.id !in known }
+        if (missing.isEmpty()) return 0
+        persist(context, (current + missing).sortedByDescending { it.timestampMs })
+        return missing.size
     }
 
     private fun persist(context: Context, incidents: List<ScamIncident>) {

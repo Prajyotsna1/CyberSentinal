@@ -11,6 +11,12 @@ androidxAppcompat = "1.7.1"
 kotlin = "2.3.21"
 composeBom = "2026.06.01"
 
+# Firebase (Auth + Firestore) and Google sign-in via Credential Manager
+firebaseBom = "34.4.0"
+credentials = "1.5.0"
+googleid = "1.1.1"
+coroutinesPlayServices = "1.10.2"
+
 # Shizuku
 shizuku-api = "13.1.5"
 shizuku-provider = "13.1.5"
@@ -41,8 +47,21 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 shizukuApi = { module = "dev.rikka.shizuku:api", version.ref = "shizuku-api" }
 shizukuProvider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku-provider" }
 
+# Firebase + Google sign-in
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-auth = { module = "com.google.firebase:firebase-auth" }
+firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
+googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
+
 # Speech-to-Text (On-Device Offline)
 vosk-android = { module = "com.alphacephei:vosk-android", version = "0.3.75" }
+
+# Testing
+junit = { module = "junit:junit", version = "4.13.2" }
+org-json = { module = "org.json:json", version = "20240303" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

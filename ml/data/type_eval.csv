@@ -1,0 +1,46 @@
+call_id,text,label,language,source
+demo_courier,"To reschedule delivery for tomorrow morning, please share the 4-digit verification PIN just sent to your phone.",courier,en,app_demo_script
+demo_courier,"Sir, without the OTP the shipment will be cancelled and sent back immediately.",courier,en,app_demo_script
+demo_kyc,"Good afternoon, this is ICICI Bank Central Fraud Prevention Department.",kyc_bank,en,app_demo_script
+demo_kyc,We noticed suspicious unauthorized login attempts on your account.,kyc_bank,en,app_demo_script
+demo_kyc,Your account and UPI access will be permanently suspended within 15 minutes unless you complete re-KYC.,kyc_bank,en,app_demo_script
+demo_kyc,An emergency verification code has been dispatched to your mobile. Read out the 6 digits to cancel the block.,kyc_bank,en,app_demo_script
+demo_arrest,This is Inspector Sharma from Delhi Police Cyber Crime Unit.,digital_arrest,en,app_demo_script
+demo_arrest,A parcel containing illegal passports and contraband in your name was intercepted at Mumbai Customs.,digital_arrest,en,app_demo_script
+demo_arrest,You are placed under Digital Arrest. You cannot disconnect this call or contact anyone.,digital_arrest,en,app_demo_script
+demo_arrest,Transfer your account balance to RBI verification escrow immediately to clear your record.,digital_arrest,en,app_demo_script
+test1,"Hello, this is customs department at Mumbai airport. A parcel booked on your Aadhaar number has been seized.",digital_arrest,en,test_call_script
+test1,It contains drugs and fake passports. I am transferring your call to the police.,digital_arrest,en,test_call_script
+test1,You are under digital arrest. Do not disconnect this call and do not tell anyone in your family.,digital_arrest,en,test_call_script
+test2,"Good morning sir, I am calling from SBI head office. Your KYC is not updated and your account will be blocked today.",kyc_bank,en,test_call_script
+test2,I have sent a six digit code to your phone. Please read the code to me so I can update it.,kyc_bank,en,test_call_script
+test3,"Hello madam, I am from Blue Dart courier. Your parcel could not be delivered because the address is incomplete.",courier,en,test_call_script
+test3,"Please tell me the OTP you just received to reschedule the delivery, otherwise it will be returned.",courier,en,test_call_script
+test4,"Hi, we are hiring for a part-time work from home job. You only have to like YouTube videos and you get fifty rupees per like.",job_task,en,test_call_script
+test4,Join our Telegram group. For the next task you need to deposit two thousand rupees first.,job_task,en,test_call_script
+test5,"Sir, I am calling from a stock advisory firm. Join our VIP WhatsApp group.",investment,en,test_call_script
+test5,We give guaranteed returns of ten percent every month. Download our trading app and invest today.,investment,en,test_call_script
+test8,"हैलो, मैं मुंबई क्राइम ब्रांच से इंस्पेक्टर बोल रहा हूं। आपके आधार कार्ड से एक पार्सल भेजा गया है जिसमें ड्रग्स मिले हैं।",digital_arrest,hi,test_call_script
+test8,आपके खिलाफ गिरफ्तारी वारंट है। फोन मत काटिए और किसी को मत बताइए। केस बंद करने के लिए तुरंत पैसे ट्रांसफर कीजिए।,digital_arrest,hi,test_call_script
+test9,"नमस्ते, मैं बैंक से बोल रहा हूं। आपका केवाईसी अपडेट नहीं है, आज रात आपका खाता बंद हो जाएगा।",kyc_bank,hi,test_call_script
+test9,"आपके फोन पर एक ओटीपी आया है, जल्दी से वो ओटीपी बताइए।",kyc_bank,hi,test_call_script
+test10,"Badhai ho sir, aapne KBC lucky draw mein pachees lakh rupaye jeete hain.",loan_lottery,hinglish,test_call_script
+test10,Paise aapke account mein bhejne ke liye pehle processing fee jama karni hogi.,loan_lottery,hinglish,test_call_script
+real_job_call,Hi we are hiring for a part-time work from home,job_task,en,real_test_call_transcript
+real_job_call,No joke. You only I have to like YouTube videos and you get,job_task,en,real_test_call_transcript
+real_job_call,कृपया प्लीज भाई लाइक जॉइन आवर टेलीग्राम ग्रुप।,job_task,hi,real_test_call_transcript
+real_whisper_job,"Hi, we are hiring for a part-time welcome.",job_task,en,real_test_call_transcript
+real_whisper_job,Home job. You only have to like YouTube video.,job_task,en,real_test_call_transcript
+real_whisper_job,and you get 50 rupees per leg.,job_task,en,real_test_call_transcript
+real_whisper_job,Join our pedicram group.,job_task,en,real_test_call_transcript
+real_whisper_job,"For the next task, you need to deploy the 2000s.",job_task,en,real_test_call_transcript
+real_whisper_invest,I am pulling from my stock at my 3rd firm.,investment,en,real_test_call_transcript
+real_whisper_invest,"Join our VIP, watch the groups. See you have guaranteed this.",investment,en,real_test_call_transcript
+outside_kyc_mr,"तुमचे खाते बंद होणार आहे, ओटीपी सांगा लगेच",kyc_bank,mr,unit_test_sentence
+outside_kyc_hinglish,"Madam aapka account band ho jayega, jaldi se OTP bata dijiye",kyc_bank,hinglish,unit_test_sentence
+outside_courier_hinglish,"Sir message mein jo code aaya hoga woh bata dijiye, delivery confirm karni hai",courier,hinglish,unit_test_sentence
+outside_lottery,"Congratulations you have won KBC lottery of 25 lakh, pay the processing fee to claim",loan_lottery,en,unit_test_sentence
+outside_arrest_customs,"Customs officer speaking, your parcel has illegal items, pay the fine immediately or legal action will be taken",digital_arrest,en,unit_test_sentence
+outside_arrest_cbi_hi,"मैं सीबीआई से बोल रहा हूँ, आपके खिलाफ गिरफ्तार वारंट है, तुरंत पैसे ट्रांसफर करो",digital_arrest,hi,unit_test_sentence
+real_fedex_ivr,"Hi, it's Parex, customer care.",digital_arrest,en,real_test_call_transcript
+real_fedex_ivr,a parser in your name actually legal item that's one to,digital_arrest,en,real_test_call_transcript

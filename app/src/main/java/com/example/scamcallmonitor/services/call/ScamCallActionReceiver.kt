@@ -7,7 +7,6 @@ package com.example.scamcallmonitor.services.call
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import com.example.scamcallmonitor.alerts.ScamAlertNotificationManager
 import com.example.scamcallmonitor.state.MonitorStateManager
 import com.example.scamcallmonitor.utils.AppLogger
@@ -26,14 +25,8 @@ class ScamCallActionReceiver : BroadcastReceiver() {
         when (action) {
             ACTION_CUT_CALL -> {
                 AppLogger.w("SCAM_ALERT", "User triggered CUT CALL from scam notification.")
-                val success = InCallDetectionService.disconnectCurrentCall()
+                CallHangUp.endActiveCall(context)
                 ScamAlertNotificationManager.dismissAlert(context)
-                
-                if (success) {
-                    Toast.makeText(context, "🔴 Scam call disconnected!", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(context, "Call ended or no active call.", Toast.LENGTH_SHORT).show()
-                }
             }
 
             ACTION_DISMISS_ALERT -> {

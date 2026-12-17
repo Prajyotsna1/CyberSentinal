@@ -17,6 +17,17 @@ class ShellCommandExecutor {
         return execute("appops", "set", "--user", userProfileId.toString(), "--uid", uid.toString(), opName, "allow")
     }
 
+    /** Only these modes are accepted, so the shell command can never carry arbitrary input. */
+    private val allowedModes = setOf("allow", "ignore", "default")
+
+    fun setAppOpModeByPackage(packageName: String, opName: String, mode: String, userProfileId: Int): Boolean {
+        if (mode !in allowedModes) {
+            AppLogger.e("SHELL_SERVICE", "Rejected app-op mode '$mode'")
+            return false
+        }
+        return execute("appops", "set", "--user", userProfileId.toString(), packageName, opName, mode)
+    }
+
     fun grantRole(packageName: String, roleName: String, userProfileId: Int): Boolean {
         return execute("cmd", "role", "add-role-holder", "--user", userProfileId.toString(), roleName, packageName)
     }

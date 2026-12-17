@@ -77,6 +77,12 @@ class InCallDetectionService : InCallService() {
         val stateStr = callStateToString(state)
         AppLogger.i("CALL_STATE", "Call state changed to $stateStr ($state)")
 
+        // Nothing is monitored or recorded until the user has logged in.
+        if (!com.example.scamcallmonitor.cloud.AuthRepository.isProtectionActive() && state != Call.STATE_DISCONNECTED) {
+            AppLogger.i("CALL_STATE", "Not logged in: call is not monitored.")
+            return
+        }
+
         val rawNumber = call.details.handle?.schemeSpecificPart
             ?: call.details.callerDisplayName?.takeIf { it.isNotBlank() }
             ?: call.details.gatewayInfo?.originalAddress?.schemeSpecificPart

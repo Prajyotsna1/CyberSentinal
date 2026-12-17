@@ -50,13 +50,21 @@ object ScamAlertNotificationManager {
         scamScore: Int,
         tactic: String,
         explanation: String,
-        phoneNumber: String = ""
+        phoneNumber: String = "",
+        showOverlay: Boolean = true,
+        spokenMessage: SpokenMessage? = SpokenMessage.SCAM_CALL
     ) {
         AppLogger.w("SCAM_ALERT", "Triggering Emergency Scam Alert! Score=$scamScore% Tactic='$tactic'")
         createNotificationChannel(context)
 
         // 1. Trigger immediate hardware vibration
         triggerVibration(context)
+
+        // 1b. Floating card over the dialer + spoken warning (user is in the phone app, not ours)
+        if (showOverlay) {
+            ScamOverlayManager.showScamAlert(context, scamScore, tactic, phoneNumber)
+        }
+        spokenMessage?.let { SpokenAlertManager.speak(context, it) }
 
         // 2. Intent to open MainActivity on notification click
         val contentIntent = Intent(context, MainActivity::class.java).apply {
@@ -132,6 +140,8 @@ object ScamAlertNotificationManager {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(NOTIFICATION_ID)
         stopVibration(context)
+        ScamOverlayManager.dismiss(context)
+        SpokenAlertManager.stop()
         AppLogger.i("SCAM_ALERT", "Scam alert notification dismissed.")
     }
 

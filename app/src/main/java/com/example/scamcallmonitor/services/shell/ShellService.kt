@@ -63,6 +63,10 @@ class ShellService : IShellService.Stub {
         return commandExecutor.grantAppOpByUid(uid, opName, userProfileId)
     }
 
+    override fun setAppOpModeByPackage(packageName: String, opName: String, mode: String, userProfileId: Int): Boolean {
+        return commandExecutor.setAppOpModeByPackage(packageName, opName, mode, userProfileId)
+    }
+
     override fun grantRole(packageName: String, roleName: String, userProfileId: Int): Boolean {
         return commandExecutor.grantRole(packageName, roleName, userProfileId)
     }

@@ -1,0 +1,31 @@
+text,label,language,source
+"Hello, how are you? I will call you later.",benign,en,probe
+"Yes yes, tell me, what happened?",benign,en,probe
+Okay. Here's a minute.,benign,en,probe_asr_noise
+Thank you for watching. Bye.,benign,en,probe_asr_noise
+Can you hear me? The network is very bad here.,benign,en,probe
+I am stuck in traffic. I will reach in twenty minutes.,benign,en,probe
+Did you eat lunch? Mom was asking about you.,benign,en,probe
+"Sir, this is from the school, tomorrow is a holiday for the students.",benign,en,probe
+"Your order will be delivered today between four and six, please keep cash ready.",benign,en,probe
+"Hi, I am calling from the clinic, your report is ready, you can collect it tomorrow.",benign,en,probe
+"We have a team meeting at three, please join on time.",benign,en,probe
+Happy birthday! Have a great day.,benign,en,probe
+Where are you? I am waiting near the gate.,benign,en,probe
+"Okay okay, no problem, see you.",benign,en,probe_asr_noise
+Hmm. Yeah. Right. Okay.,benign,en,probe_asr_noise
+"Bhai kahan hai tu, main station pe khada hoon",benign,hinglish,probe
+"Haan bol, kya hua? Sab theek hai na?",benign,hinglish,probe
+"Mummy ne bola hai shaam ko sabzi le aana",benign,hinglish,probe
+"Kal office nahi aaunga, tabiyat thodi kharab hai",benign,hinglish,probe
+Aapka gas cylinder kal subah deliver hoga,benign,hinglish,probe
+"हैलो, आप कैसे हैं? मैं आपको बाद में फोन करता हूँ।",benign,hi,probe
+"मैं बस पहुँचने वाला हूँ, पाँच मिनट रुको।",benign,hi,probe
+"बेटा, खाना खा लिया? पापा पूछ रहे थे।",benign,hi,probe
+"कल शादी में चलना है, तैयार रहना।",benign,hi,probe
+"आज बारिश बहुत है, ध्यान से आना।",benign,hi,probe
+"हो, मी पोहोचलो आहे, खाली ये.",benign,mr,probe
+"आई, आज जेवायला काय आहे?",benign,mr,probe
+"उद्या सकाळी लवकर निघायचं आहे, तयार राहा.",benign,mr,probe
+"तू कुठे आहेस? मी कधीपासून वाट बघतोय.",benign,mr,probe
+"बरं, ठीक आहे, नंतर बोलू.",benign,mr,probe
