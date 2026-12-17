@@ -58,3 +58,8 @@ Thumbs.db
 
 # Firebase project config (download from the Firebase console)
 app/google-services.json
+
+# AI tool skills (installed locally, not project code)
+.claude/
+.agents/
+skills-lock.json
