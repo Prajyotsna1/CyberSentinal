@@ -8,10 +8,9 @@
 
 package com.example.scamcallmonitor.ui.awareness
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import com.example.scamcallmonitor.ui.help.HelpDestination
+import com.example.scamcallmonitor.ui.help.help
+import androidx.compose.foundation.layout.heightIn
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -60,17 +59,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scamcallmonitor.ui.AppLanguageState
+import com.example.scamcallmonitor.ui.AppStrings
 import com.example.scamcallmonitor.ui.CsColors
 import com.example.scamcallmonitor.ui.LocalStrings
 import com.example.scamcallmonitor.ui.history.FolderSurface
 import com.example.scamcallmonitor.ui.history.hue
 import com.example.scamcallmonitor.ui.label
+import com.example.scamcallmonitor.ui.practice.PracticeEntry
 import java.time.LocalDate
 
 @Composable
-fun TipsScreen() {
+fun TipsScreen(onPractice: () -> Unit) {
     val s = LocalStrings.current
     val context = LocalContext.current
+    fun open(destination: HelpDestination) {
+        if (!destination.open(context)) {
+            val message = if (destination == HelpDestination.DIAL) s.help.noDialler
+                else s.help.noBrowser + " " + destination.address
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
     val language by AppLanguageState.language.collectAsState()
     val rules = remember(language) { AwarenessContent.rules(language) }
     val guides = remember(language) { AwarenessContent.guides(language) }
@@ -87,6 +95,8 @@ fun TipsScreen() {
             Text(s.tipsTitle, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
             Text(s.tipsSubtitle, fontSize = 13.sp, color = CsColors.TextSecondary)
         }
+
+        PracticeEntry(onPractice)
 
         // --- Tip of the day (rotates daily through the rules) ---
         val tip = rules[LocalDate.now().dayOfYear % rules.size]
@@ -105,7 +115,18 @@ fun TipsScreen() {
             Text(tip, fontSize = 20.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold, color = CsColors.OnAccent)
         }
 
-        // --- Latest scam news (Google News, app language, last 7 days) ---
+        // These are the two old sample topics, never incidents or saved checks.
+        Section(when (s) {
+            AppStrings.HI -> "उदाहरण"
+            AppStrings.MR -> "उदाहरणे"
+            AppStrings.HINGLISH -> "Misaalein"
+            else -> "Sample scenarios"
+        }) {
+            Sample(s.demoCourierTitle, s.demoCourierSub, s.help.delivery)
+            Sample(s.demoKycTitle, s.demoKycSub, s.help.bankSteps)
+        }
+
+        // --- Bundled safety bulletins ---
         LatestNewsSection()
 
         // --- Golden rules ---
@@ -201,16 +222,16 @@ fun TipsScreen() {
         Section(s.getHelp) {
             Text(s.getHelpSub, fontSize = 14.sp, lineHeight = 20.sp, color = CsColors.TextSecondary)
             Button(
-                onClick = { open(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:1930"))) },
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                onClick = { open(HelpDestination.DIAL) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = CsColors.Accent, contentColor = CsColors.OnAccent)
             ) { HelpLabel(Icons.Outlined.Call, s.reportCall1930) }
             HelpButton(Icons.Outlined.Language, s.reportOnline) {
-                open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://cybercrime.gov.in")))
+                open(HelpDestination.CYBERCRIME)
             }
             HelpButton(Icons.Outlined.ReportProblem, s.reportChakshu) {
-                open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://sancharsaathi.gov.in")))
+                open(HelpDestination.SANCHAR_SAATHI)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -236,7 +257,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun HelpButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(52.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, CsColors.Outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = CsColors.TextPrimary)
@@ -247,13 +268,15 @@ private fun HelpButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 private fun HelpLabel(icon: ImageVector, label: String) {
     Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
     Spacer(Modifier.width(10.dp))
-    Text(label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+    Text(label, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
 }
 
-private fun open(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        Toast.makeText(context, e.message ?: "No app can open this", Toast.LENGTH_SHORT).show()
+@Composable
+private fun Sample(title: String, scenario: String, response: String) {
+    Column(Modifier.fillMaxWidth().background(CsColors.Surface, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, color = CsColors.Accent, fontWeight = FontWeight.Bold)
+        Text(scenario, color = CsColors.TextPrimary)
+        Text(response, color = CsColors.TextSecondary)
     }
 }

@@ -1,0 +1,28 @@
+sample,native_state,speakers,reference_positions,edits_38,edits_39,unreadable_38,unreadable_39
+original,Bihar,3,70,18,18,0,0
+original,Chandigarh,3,36,5,5,0,0
+original,Chhattisgarh,3,44,6,6,0,0
+original,Delhi,3,51,12,12,0,0
+original,Haryana,3,35,4,4,0,0
+original,Himachal Pradesh,3,51,6,6,0,0
+original,Jammu and Kashmir,3,24,5,5,0,0
+original,Jharkhand,3,38,8,8,0,0
+original,Madhya Pradesh,3,32,6,6,0,0
+original,Maharashtra,3,28,5,5,0,0
+original,Punjab,3,51,4,4,0,0
+original,Rajasthan,3,46,5,5,0,0
+original,Uttar Pradesh,3,55,14,14,0,0
+original,Uttarakhand,3,32,6,6,0,0
+additional,Bihar,4,58,6,5,0,0
+additional,Chandigarh,3,29,7,7,1,1
+additional,Chhattisgarh,2,41,5,5,0,0
+additional,Delhi,4,51,7,7,0,0
+additional,Haryana,4,41,12,12,0,0
+additional,Himachal Pradesh,4,43,11,11,0,0
+additional,Jharkhand,3,34,5,5,0,0
+additional,Madhya Pradesh,3,38,4,4,0,0
+additional,Maharashtra,3,31,2,2,0,0
+additional,Punjab,3,47,6,6,0,0
+additional,Rajasthan,3,73,11,11,0,0
+additional,Uttar Pradesh,3,63,4,4,0,0
+additional,Uttarakhand,3,67,10,10,0,0

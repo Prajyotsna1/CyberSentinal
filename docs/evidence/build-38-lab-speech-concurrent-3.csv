@@ -1,0 +1,3 @@
+fixture_id,pack_version,decision,tap_to_display_ms
+DEMAND,1.9.5-dev-tiny,DANGER,846
+ADVICE,1.9.5-dev-tiny,NO_CLEAR_WARNING,815

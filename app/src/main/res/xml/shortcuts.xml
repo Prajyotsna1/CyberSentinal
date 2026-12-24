@@ -1,0 +1,9 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="help_now"
+        android:shortcutShortLabel="@string/help_now"
+        android:icon="@mipmap/ic_launcher">
+        <intent android:action="com.example.scamcallmonitor.HELP_NOW"
+            android:targetPackage="com.example.scamcallmonitor"
+            android:targetClass="com.example.scamcallmonitor.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -1,5 +1,5 @@
 /*
- * CyberSentinel: scam-awareness content for the Tips tab (English / Hindi / Marathi).
+ * CyberSentinel: scam-awareness content for the Tips tab (English / Hindi / Marathi / Roman Hinglish).
  *
  * Kept as data, separate from the screen, so the team can review or extend the advice without
  * touching layout code. Categories match the classifier and Call logs (same colours and names),
@@ -22,6 +22,13 @@ data class ScamGuide(
 object AwarenessContent {
 
     fun rules(lang: AlertLanguage): List<String> = when (lang) {
+        AlertLanguage.HINGLISH -> listOf(
+            "OTP, PIN, CVV ya password kisi ko na bataayein, bank ke naam par call karne waale ko bhi nahi.",
+            "Video call par arrest ki dhamki mile to call kaat dein.",
+            "Inaam ya refund lene ke liye pehle paise bhejne ko kahein to ruk jaayein.",
+            "Caller ke kehne par koi app install ya screen share na karein.",
+            "Shaq ho to call kaat dein. Apne card par likhe number par khud call karein."
+        )
         AlertLanguage.ENGLISH -> listOf(
             "Never share an OTP, PIN, CVV or password — not even with \"bank staff\".",
             "Police, CBI or customs never arrest anyone on a phone or video call.",
@@ -46,12 +53,56 @@ object AwarenessContent {
     }
 
     fun guides(lang: AlertLanguage): List<ScamGuide> = when (lang) {
+        AlertLanguage.HINGLISH -> listOf(
+            ScamGuide(
+                IncidentCategory.FAKE_POLICE, "Nakli police aur digital arrest",
+                "Koi kehta hai ki aapke naam ke parcel mein gairkaanooni saamaan hai. Phir police ke naam par daraakar paise maangta hai.",
+                listOf("Arrest ki dhamki", "Video call par rehne aur baat chhupaane ka dabaav", "Paise doosre account mein bhejne ki maang"),
+                "Call kaat dein. Paise na bhejein. Paise chale gaye hain to turant 1930 par call karein aur bank ko bataayein."
+            ),
+            ScamGuide(
+                IncidentCategory.COURIER, "Parcel ke naam par dhokha",
+                "Caller kehta hai ki delivery ruk gayi hai. Woh link par address bharne ya chhoti fee dene ko kehta hai.",
+                listOf("Phone par OTP ya PIN maangna", "Dobara delivery ke liye payment link", "Aisa parcel jo aapne mangaaya hi nahi"),
+                "Caller ko code na bataayein. Shopping app khud kholkar apna order dekhein."
+            ),
+            ScamGuide(
+                IncidentCategory.BANK_KYC, "KYC aur account band hone ki dhamki",
+                "Bank ke naam par koi kehta hai ki KYC poori nahi hai. Woh OTP maangta hai ya app install karwaata hai.",
+                listOf("Aaj hi account band karne ki dhamki", "OTP, CVV ya PIN ki maang", "KYC ke liye anjaan link"),
+                "Call kaat dein. KYC ke liye apne bank ki app khud kholein ya branch jaayein."
+            ),
+            ScamGuide(
+                IncidentCategory.LOAN_LOTTERY, "Lottery, loan ya refund ka laalach",
+                "Paise dene ka vaada karke pehle tax, fee ya UPI PIN maanga jaata hai.",
+                listOf("Bina apply kiye loan ya inaam", "Pehle fee dene ka dabaav", "Paise lene ke liye PIN daalne ko kehna"),
+                "Paise lene ke liye UPI PIN ki zaroorat nahi hai. Payment screen band karein."
+            ),
+            ScamGuide(
+                IncidentCategory.JOB_TASK, "Nakli naukri aur online task",
+                "Video like karne ke thode paise milte hain. Phir agle task ke liye badi rakam jama karne ko kehte hain.",
+                listOf("Bina maange job offer", "Rating dene ke paise", "Agla task kholne ke liye deposit"),
+                "Paise jama na karein. Group chhod dein aur company se seedhe jaanch karein."
+            ),
+            ScamGuide(
+                IncidentCategory.INVESTMENT, "Trading mein pakke munaafe ka vaada",
+                "Nakli app mein bada munaafa dikhta hai. Paise nikaalne ke liye alag se tax ya fee maangi jaati hai.",
+                listOf("Pakka munaafa", "Chat mein bheji trading app", "Paise nikaalne se pehle aur payment"),
+                "Ruk jaayein. Broker ka registration SEBI se alag se check karein."
+            ),
+            ScamGuide(
+                IncidentCategory.OTP_DURING_CALL, "Call ke dauraan OTP aana",
+                "Caller aapke account mein login ki koshish karke OTP bhijwa sakta hai. Phir woh aapse code padhne ko kehta hai.",
+                listOf("Bina maange OTP", "Verification ya cancellation ka bahaana", "Jaldi code bataane ka dabaav"),
+                "Code na bataayein. Call kaatkar apni app mein activity dekhein. CyberSentinel aapke SMS nahi padhta."
+            )
+        )
         AlertLanguage.ENGLISH -> listOf(
             ScamGuide(
                 IncidentCategory.FAKE_POLICE, "Fake police / digital arrest",
                 "Starts as a FedEx or courier message about a parcel with drugs or fake passports in your name. Then a fake police, CBI or customs officer threatens arrest and asks for money to \"clear your name\".",
                 listOf("A parcel with illegal items in your name", "Told to stay on a video call and tell no one", "Asked to move money to a \"safe\" or \"RBI\" account"),
-                "Hang up. There is no \"digital arrest\" in Indian law. Call 1930."
+                "Hang up. Don’t transfer money. If you lost money, dial 1930 and contact your bank immediately."
             ),
             ScamGuide(
                 IncidentCategory.COURIER, "Courier / delivery scam",
@@ -87,7 +138,7 @@ object AwarenessContent {
                 IncidentCategory.OTP_DURING_CALL, "An OTP arrives during a call",
                 "While talking to you, the scammer triggers a real OTP from your bank, UPI or WhatsApp, then asks you to read it out. That code lets them into your account.",
                 listOf("An OTP SMS arrives while a stranger is on the line", "The code is for \"verification\" or \"cancellation\"", "Pressure to read it out quickly"),
-                "Never read out a code during a call. CyberSentinel warns you when this happens."
+                "Never read out a code during a call. Hang up and check the account in your own app. CyberSentinel does not read your SMS."
             )
         )
         AlertLanguage.HINDI -> listOf(
@@ -95,7 +146,7 @@ object AwarenessContent {
                 IncidentCategory.FAKE_POLICE, "नकली पुलिस / डिजिटल अरेस्ट",
                 "FedEx या कूरियर संदेश से शुरू होता है कि आपके नाम के पार्सल में ड्रग्स या नकली पासपोर्ट हैं। फिर नकली पुलिस, CBI या कस्टम अधिकारी गिरफ्तारी की धमकी देकर \"नाम साफ़ करने\" के पैसे माँगते हैं।",
                 listOf("आपके नाम के पार्सल में गैरकानूनी सामान", "वीडियो कॉल पर बने रहने और किसी को न बताने को कहना", "\"सुरक्षित\" या \"RBI\" खाते में पैसे भेजने को कहना"),
-                "फ़ोन काटें। भारतीय कानून में \"डिजिटल अरेस्ट\" जैसा कुछ नहीं है। 1930 पर कॉल करें।"
+                "फ़ोन काटें। पैसे न भेजें। पैसे गए हैं तो तुरंत 1930 पर कॉल करें और बैंक को बताएँ।"
             ),
             ScamGuide(
                 IncidentCategory.COURIER, "कूरियर / डिलीवरी धोखा",
@@ -131,7 +182,7 @@ object AwarenessContent {
                 IncidentCategory.OTP_DURING_CALL, "कॉल के दौरान OTP आना",
                 "धोखेबाज़ आपसे बात करते हुए आपके बैंक, UPI या WhatsApp से असली OTP भिजवाता है, फिर उसे पढ़कर सुनाने को कहता है। उसी कोड से वह आपके खाते में घुस जाता है।",
                 listOf("किसी अनजान से बात करते समय OTP SMS आना", "कोड \"वेरिफिकेशन\" या \"कैंसिल\" करने के लिए बताया जाना", "जल्दी पढ़कर बताने का दबाव"),
-                "कॉल पर कभी कोड न पढ़ें। ऐसा होने पर CyberSentinel आपको चेतावनी देता है।"
+                "कॉल पर कभी कोड न पढ़ें। फ़ोन काटें और अपने ऐप में खाते की गतिविधि देखें। CyberSentinel आपके SMS नहीं पढ़ता।"
             )
         )
         AlertLanguage.MARATHI -> listOf(
@@ -139,7 +190,7 @@ object AwarenessContent {
                 IncidentCategory.FAKE_POLICE, "बनावट पोलीस / डिजिटल अरेस्ट",
                 "FedEx किंवा कुरिअरच्या संदेशाने सुरू होते की तुमच्या नावाच्या पार्सलमध्ये ड्रग्स किंवा बनावट पासपोर्ट आहेत. मग बनावट पोलीस, CBI किंवा कस्टम अधिकारी अटकेची धमकी देऊन \"नाव साफ करण्यासाठी\" पैसे मागतात.",
                 listOf("तुमच्या नावाच्या पार्सलमध्ये बेकायदेशीर वस्तू", "व्हिडिओ कॉलवर राहण्यास आणि कोणालाही न सांगण्यास सांगणे", "\"सुरक्षित\" किंवा \"RBI\" खात्यात पैसे पाठवण्यास सांगणे"),
-                "फोन कट करा. भारतीय कायद्यात \"डिजिटल अरेस्ट\" असे काही नाही. 1930 वर कॉल करा."
+                "फोन कट करा. पैसे पाठवू नका. पैसे गेले असतील तर लगेच 1930 वर फोन करा आणि बँकेला कळवा."
             ),
             ScamGuide(
                 IncidentCategory.COURIER, "कुरिअर / डिलिव्हरी फसवणूक",
@@ -175,7 +226,7 @@ object AwarenessContent {
                 IncidentCategory.OTP_DURING_CALL, "कॉलदरम्यान OTP येणे",
                 "फसवणूक करणारा तुमच्याशी बोलताना तुमच्या बँक, UPI किंवा WhatsApp वरून खरा OTP पाठवायला लावतो, मग तो वाचून दाखवायला सांगतो. त्याच कोडने तो तुमच्या खात्यात शिरतो.",
                 listOf("अनोळखी व्यक्तीशी बोलताना OTP SMS येणे", "कोड \"व्हेरिफिकेशन\" किंवा \"रद्द\" करण्यासाठी असल्याचे सांगणे", "पटकन वाचून सांगण्याचा दबाव"),
-                "कॉलवर कधीही कोड वाचू नका. असे झाल्यास CyberSentinel तुम्हाला इशारा देते."
+                "कॉलवर कधीही कोड वाचू नका. फोन ठेवा आणि स्वतःच्या ॲपमध्ये खात्याचे व्यवहार तपासा. CyberSentinel तुमचे SMS वाचत नाही."
             )
         )
     }

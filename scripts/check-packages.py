@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Inspect offline APKs and bundles or the isolated Phone and Pilot device APKs."""
+import argparse
+import hashlib
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "app/build/outputs"
+APP = "com.example.scamcallmonitor"
+SERVICE = APP + ".screening.IncomingScreeningService"
+PHONE = APP + ".phone.PhoneService"
+PILOT = APP + ".pilot.PeerService"
+TELECOM = "androidx.core.telecom.internal.JetpackConnectionService"
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+NATIVE = {"libandroidx.graphics.path.so", "libcs_media.so", "libjpeg.so", "libleptonica.so",
+          "libonnxruntime.so", "libonnxruntime4j_jni.so", "libpngx.so", "libtesseract.so"}
+
+
+def require(passed, message):
+    if not passed:
+        raise SystemExit(message)
+
+
+def run(*args):
+    return subprocess.check_output(args, cwd=ROOT, text=True)
+
+
+def manifest(path, archive):
+    with tempfile.TemporaryDirectory() as tmp:
+        apk = path
+        if path.suffix == ".aab":
+            # Convert the actual bundle resources, independent of any intermediate manifest.
+            require([n for n in archive.namelist() if n.endswith("/manifest/AndroidManifest.xml")]
+                    == ["base/manifest/AndroidManifest.xml"], "Unexpected bundle module")
+            proto = Path(tmp) / "resources.zip"
+            with ZipFile(proto, "w") as data:
+                for name in archive.namelist():
+                    if name.startswith("base/res/") or name == "base/resources.pb":
+                        data.writestr(name[5:], archive.read(name))
+                data.writestr("AndroidManifest.xml", archive.read("base/manifest/AndroidManifest.xml"))
+            apk = Path(tmp) / "resources.apk"
+            run("aapt2", "convert", "--output-format", "binary", "-o", apk, proto)
+        return ET.fromstring(run("apkanalyzer", "manifest", "print", apk))
+
+
+def check_manifest(root, track, debug, device=False):
+    package = APP if track == "standard" else APP + "." + track
+    if device:
+        package += ".device"
+    require(root.get("package") == package, "Wrong application ID")
+    if device:
+        require(root.get(ANDROID+"versionCode") == "47", "Stale device test APK")
+    elif track == "pilot":
+        require(root.get(ANDROID+"versionCode") == "48", "Stale shadow preview APK")
+    permissions = {p.get(ANDROID+"name") for p in root if p.tag.startswith("uses-permission")}
+    allowed = {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+    if track == "lab":
+        allowed.add("android.permission.READ_PHONE_STATE")
+    if device:
+        extras = {"READ_PHONE_STATE", "CALL_PHONE", "USE_FULL_SCREEN_INTENT"} if track == "phone" else {
+            "INTERNET", "ACCESS_NETWORK_STATE", "RECORD_AUDIO", "FOREGROUND_SERVICE",
+            "FOREGROUND_SERVICE_MICROPHONE", "FOREGROUND_SERVICE_PHONE_CALL", "BLUETOOTH_CONNECT",
+            "MANAGE_OWN_CALLS", "MODIFY_AUDIO_SETTINGS"}
+        allowed.update("android.permission." + name for name in extras | {"POST_NOTIFICATIONS"})
+    require(permissions == allowed, f"Unexpected permissions: {permissions ^ allowed}")
+    app = root.find("application")
+    require(app.get(ANDROID+"allowBackup") == "false" and app.get(ANDROID+"dataExtractionRules"),
+            "Backup policy missing")
+    exports = {APP + ".MainActivity": None,
+               "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP"}
+    if debug:
+        exports.update({"androidx.activity.ComponentActivity": None,
+                        "androidx.compose.ui.tooling.PreviewActivity": None})
+    expected_services = {}
+    if device and track == "phone":
+        exports[APP + ".phone.DialActivity"] = None
+        exports[PHONE] = "android.permission.BIND_INCALL_SERVICE"
+        expected_services[PHONE] = ["android.telecom.InCallService"]
+    elif device and track == "pilot":
+        exports[TELECOM] = "android.permission.BIND_TELECOM_CONNECTION_SERVICE"
+        exports["androidx.core.telecom.internal.MuteStateReceiver"] = None
+        expected_services[TELECOM] = ["android.telecom.ConnectionService"]
+        expected_services[PILOT] = []
+        require(app.get(ANDROID + "usesCleartextTraffic") == "false", "Pilot permits cleartext")
+    elif track == "connected":
+        exports[SERVICE] = "android.permission.BIND_SCREENING_SERVICE"
+        expected_services[SERVICE] = ["android.telecom.CallScreeningService"]
+    actual = {c.get(ANDROID+"name"): c.get(ANDROID+"permission") for c in app
+              if c.get(ANDROID+"exported") == "true"}
+    require(actual == exports, f"Unexpected exported components or bind permissions: {actual}")
+    services = {s.get(ANDROID+"name"): [x.get(ANDROID+"name") for x in s.findall("intent-filter/action")]
+                for s in app.findall("service")}
+    require(services == expected_services, f"Unexpected services or actions: {services}")
+    require(b"TelemetryInitializer" not in ET.tostring(root), "Unexpected telemetry")
+    dial = [c.get(ANDROID+"name") for c in app for action in c.findall("intent-filter/action")
+            if action.get(ANDROID+"name") == "android.intent.action.DIAL"]
+    require(dial == ([APP + ".phone.DialActivity"] * 2 if device and track == "phone" else []),
+            "Wrong dialler registration")
+
+
+def inspect(path, track, debug, device=False):
+    print("Checking", path.name, flush=True)
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        check_manifest(manifest(path, archive), track, debug, device)
+        libs = {name for name in names if name.endswith(".so")}
+        prefix = "base/" if path.suffix == ".aab" else ""
+        for name, digest in {
+            "indic-words.dat": "7b2e8deadb902270ba400881280b753180ccf00b9912bfbf68d2d7b536f4a711",
+            "indic-words.txt": "25aab27b0fbf43e1a0acda18d1cc8e5b84b08f12953e00edd767095954f39fe4",
+            "indic-check.dat": "359390d6a538cd9e4171a4759e6dd881251e35a1a07d28f2ddc9d327377ba0dc",
+            "indic-check.txt": "c7d3edc680c6d56f3bbfb0e8bc8c7c72d679bae0290cd608bc2fbd6ca0eec467",
+            "indic-words-8k.dat": "99b0d46e47de5def188cf36d82b61c8ea8efbb85aebeb0e72284db0040fe40af",
+            "indic-check-8k.dat": "787d5c0b16caca956b1fd22779f51635cb8f28b48e8ba56a6433eec1360dcd3c",
+        }.items():
+            require(hashlib.sha256(archive.read(prefix + "assets/" + name)).hexdigest() == digest,
+                    f"Unexpected acoustic model or vocabulary: {name}")
+        voice = device and track == "pilot"
+        native = NATIVE | ({"libjingle_peerconnection_so.so"} if voice else set())
+        require(libs == {prefix + "lib/arm64-v8a/" + name for name in native},
+                f"Unexpected native library set: {libs}")
+        media = archive.read(prefix + "lib/arm64-v8a/libcs_media.so")
+        require((b"PeerService_protectDiagnostics" in media) == voice, "Wrong Pilot diagnostic filter")
+        for item in ("pilot-host.pem", "pilot-origin.txt"):
+            asset = prefix + "assets/" + item
+            require((asset in names) == voice, "Wrong Pilot host assets")
+            if voice:
+                require(archive.read(asset) == (ROOT / "out/pilot-link/public" / item).read_bytes(),
+                        "Stale Pilot host configuration")
+        for name in names:
+            if name.startswith(prefix + "assets/"):
+                with archive.open(name) as asset:
+                    require(not name.endswith(".key") and b"PRIVATE KEY-----" not in asset.read(128),
+                            "Unexpected key material")
+        require(not any(re.search(r"shizuku|scrcpy|firebase|shellservice|\.jar$", n, re.I) for n in names),
+                "Unexpected bridge, code or online asset")
+        screening = False
+        accounts = False
+        device_classes = set()
+        isolated = set()
+        shadow = False
+        policy = False
+        for clip in ("near", "far", "advice", "demand"):
+            require((prefix + f"assets/{clip}.wav" in names) == (track == "pilot"),
+                    "Wrong pilot audio assets")
+            require((prefix + f"assets/exercise/{clip}.wav" in names) == (track == "lab"),
+                    "Wrong Lab audio assets")
+        for name in names:
+            if not name.endswith(".dex"):
+                continue
+            content = archive.read(name)
+            shadow |= b"Lcom/example/scamcallmonitor/pilot/shadow/" in content
+            policy |= b"Lcom/example/scamcallmonitor/pilot/shadow/ShadowPolicy;" in content
+            for marker in (b"rikka/shizuku", b"scrcpy", b"/IShellService;", b"/ShellService;",
+                           b"/LiveCallMonitorService;", b"/InCallDetectionService;", b"com/google/firebase/",
+                           b"demo-cybersentinel", b"identitytoolkit.googleapis.com", b"/AccountEmulatorTest;",
+                           b"/EmulatorAccount;", b"/AccountViewModel;", b"Use a test account",
+                           b"Lfixture/TestLine;", b"/TestVoice;", b"/PeerDeviceTest;", b"/ModemTest;",
+                           b"/ConfirmationRehearsal;", b"/ConfirmationRehearsalTest;", b"/ShadowPolicyTest;",
+                           b"/ShadowFlowTest;", b"/ShadowLifecycleTest;"):
+                require(marker not in content, f"Unexpected {marker} in {name}")
+            screening |= SERVICE.replace(".", "/").encode() in content
+            for marker in [PHONE, PILOT, "org.webrtc.PeerConnection"]:
+                if ("L" + marker.replace(".", "/") + ";").encode() in content:
+                    device_classes.add(marker)
+            accounts |= b"com/example/scamcallmonitor/accounts/" in content
+            for feature in ("phone", "pilot", "lab"):
+                if f"Lcom/example/scamcallmonitor/{feature}/".encode() in content:
+                    isolated.add(feature)
+        require(screening == (track == "connected"), "Wrong screening implementation")
+        require(shadow == policy == (track == "pilot" and not device), "Wrong shadow policy boundary")
+        expected_classes = {PILOT, "org.webrtc.PeerConnection"} if voice else ({PHONE} if device else set())
+        require(device_classes == expected_classes, f"Wrong device code: {device_classes}")
+        require(accounts == (track == "connected"), "Wrong account code boundary")
+        require(isolated == ({track} if track in ("phone", "pilot", "lab") else set()),
+                f"Unexpected call features in {track}: {isolated}")
+    if path.suffix == ".apk":
+        run("zipalign", "-c", "-P", "16", "4", path)
+        if debug:
+            run("apksigner", "verify", path)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("debug", "release"))
+    parser.add_argument("--device-calls", action="store_true")
+    args = parser.parse_args()
+    debug = args.mode == "debug"
+    tracks = ["standard", "connected", "lab"]
+    output = OUTPUT
+    if args.device_calls:
+        require(debug, "Device calls are debug only")
+        output = ROOT / "app/build/deviceCalls/outputs"
+        tracks = ["phone", "pilot"]
+    elif debug:
+        tracks.extend(["phone", "pilot"])
+    for track in tracks:
+        variant = track + args.mode.title()
+        suffix = track.title() + args.mode.title()
+        tasks = [":app:assemble" + suffix]
+        if not debug:
+            tasks.append(":app:bundle" + suffix)
+        gradle = ["./gradlew", "--offline", "--max-workers=2"]
+        if args.device_calls:
+            gradle.append("-PdeviceCalls=true")
+        graph = run(*gradle, *tasks, "--dry-run")
+        deps = run(*gradle, ":app:dependencies", "--configuration", variant + "RuntimeClasspath")
+        require(not re.search(r"shizuku|scrcpy|firebase|FAILED", graph + deps, re.I),
+                f"Forbidden or missing dependency in {variant}")
+        subprocess.run(gradle + tasks, cwd=ROOT, check=True)
+        path = f"app-{track}-" + ("debug.apk" if debug else "release-unsigned.apk")
+        apk = output / "apk" / track / args.mode / path
+        inspect(apk, track, debug, args.device_calls)
+        if args.device_calls:
+            # Gradle may clean a previous variant's outputs when the device flag changes.
+            saved = ROOT / "out/m47/apks"
+            saved.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(apk, saved / path)
+        if not debug:
+            inspect(OUTPUT / "bundle" / variant / f"app-{track}-release.aab", track, debug)
+    print("Package checks passed for", args.mode)
+
+
+if __name__ == "__main__":
+    main()

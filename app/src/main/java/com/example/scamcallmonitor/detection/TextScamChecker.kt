@@ -20,6 +20,7 @@ data class TextCheckResult(
 )
 
 object TextScamChecker {
+    const val MAX_CHARS = 20_000
     /** Same floor MonitorStateManager uses before it shows anything at all. */
     const val SUSPICIOUS_FLOOR = 25
 

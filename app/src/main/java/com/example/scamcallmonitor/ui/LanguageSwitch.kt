@@ -1,5 +1,5 @@
 /*
- * CyberSentinel: हिं / EN / मरा segmented language switch.
+ * CyberSentinel: हिं / EN / मरा / Hing segmented language switch.
  */
 
 package com.example.scamcallmonitor.ui
@@ -7,7 +7,7 @@ package com.example.scamcallmonitor.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -30,15 +30,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scamcallmonitor.alerts.AlertLanguage
 
-private val SWITCH_ORDER = listOf(AlertLanguage.HINDI, AlertLanguage.ENGLISH, AlertLanguage.MARATHI)
+private val SWITCH_ORDER = listOf(AlertLanguage.HINDI, AlertLanguage.ENGLISH, AlertLanguage.MARATHI, AlertLanguage.HINGLISH)
 
 @Composable
 fun LanguageSwitch(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val current by AppLanguageState.language.collectAsState()
-    val pill = RoundedCornerShape(50)
+    val pill = RoundedCornerShape(25.dp)
 
-    Row(
+    FlowRow(
         modifier = modifier
             .clip(pill)
             .background(CsColors.SurfaceRaised)
@@ -59,8 +59,8 @@ fun LanguageSwitch(modifier: Modifier = Modifier) {
                         onClick = { AppLanguageState.set(context, lang) }
                     )
                     .semantics { contentDescription = lang.displayName }
-                    .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
-                    .padding(horizontal = 10.dp),
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .padding(horizontal = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

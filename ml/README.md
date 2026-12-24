@@ -63,3 +63,40 @@ python train_scam_classifier.py --train data/dataset.csv --out ../app/build/ml_s
 cp ../app/build/ml_seed_out/model.json ../app/src/test/resources/scam_model_fixture.json
 cd .. && ./gradlew :app:testDebugUnitTest --tests "*ScamClassifierParityTest*"
 ```
+
+## Offline speech word recognizer
+
+Build 36 adds a separate acoustic model for short Hindi, Marathi and mixed Hindi-English recordings. It has 251 Devanagari words and an unknown class. It cannot transcribe arbitrary conversations. A compatible speech pack is still required. On files of 1–30 seconds, the fallback runs after a failed Whisper script or repetition check or a low-confidence specialist result. It offers a partial draft that the user must check and confirm. No risk scores or expected sentences are inputs to the recognizer.
+
+### Reproduce the development procedure
+
+From the repository root, use a separate Python 3.12 environment with `espeakng-loader==0.2.4`, `numpy==2.5.5`, `scipy==1.18.1` and `torch==2.16.0`. The recorded run used Apple MPS. CPU training is also supported. Rebuild into a temporary directory to leave the reviewed APK assets and test recordings intact.
+
+```sh
+work=$(mktemp -d)
+mkdir "$work/assets"
+python ml/train_speech_words.py generate "$work"
+python ml/train_speech_words.py train "$work"
+python ml/train_speech_words.py export "$work" --assets "$work/assets"
+python ml/generate_speech_checks.py "$work/checks"
+```
+
+The training generator synthesizes ten randomly selected words per utterance, with a random pause, different voice settings, speaking rates and additive noise. It uses word timing events from eSpeak NG. Nine parts supply 9,000 training sequences. A separate part of 1,000 sequences checks frame classification. The original and additional regression recordings are kept outside training. The same synthesizer and vocabulary occur on both sides, so this check measures neither independent speaker performance nor word error rate. No recordings from users, microphone or calls are used.
+
+The native implementation in [word_reader.cpp](../app/src/main/cpp/media/word_reader.cpp) consumes little-endian float32 data, starting with the 512-point Hann window and 48 triangular mel filters. Seven dilated temporal convolutions have folded batch normalization. The final layer scores word classes every 20 ms. Each layer stores biases followed by weights in tap, input, output order. [IndicWords.kt](../app/src/main/java/com/example/scamcallmonitor/media/IndicWords.kt) requires at least five consecutive frames per word, mean score 0.85 per accepted run, 65% frame coverage, mean accepted score 0.92 and four distinct words. These thresholds are development heuristics. They are uncalibrated on human speech.
+
+### Build 42 verification models
+
+Use the same environment, a fresh work directory per model and the same generate, train and export commands above. Append the flags in this table to all three commands. Leave the test recordings out of training.
+
+| Flags | Output | Synthetic training and validation utterances |
+| --- | --- | --- |
+| `--verifier` | `indic-check.dat` and `indic-check.txt` | 14,400 and 1,600 |
+| `--narrow` | `indic-words-8k.dat` and the original word list | 8,100 and 900 |
+| `--verifier --narrow` | `indic-check-8k.dat` and the verifier word list | 9,000 and 1,000 |
+
+The 8 kHz training path alternates pair averaging with filtered downsampling and reproduces the Android decoder’s 16 kHz sample clock. Both narrow vocabularies must match their full-band counterparts byte for byte. Package only the two shared word lists. Verify the six digests in both package inspection scripts.
+
+The verifier adds 53 words covering travel, everyday speech, banking and refusals. Its nine dilated layers see a longer context. It retains inflected words through the next boundary and excludes sustained quiet frames from word labels. The development recordings informed vocabulary and decoding choices but were never training inputs. Both networks share a synthesis engine and can make correlated mistakes. The [Build 42 checks](../docs/M2_M3_BUILD42.md) are regression tests only. Do not use them for independent qualification.
+
+The eight additional recordings use the voice settings and text in [generate_speech_checks.py](generate_speech_checks.py). Synthesis noise and hardware arithmetic can vary between runs. Use the checked-in recordings and weights for repeatable comparisons. When replacing a model, review both the vocabulary and weight layout, update their package digests in [check-standard.sh](../scripts/check-standard.sh), then rerun the [media checks](../docs/MEDIA_EVALUATION.md).

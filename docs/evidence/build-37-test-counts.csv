@@ -1,0 +1,96 @@
+build,variant,environment,suite,passed
+37,Standard,JVM,com.example.scamcallmonitor.alerts.OwnWarningFilterTest,2
+37,Standard,JVM,com.example.scamcallmonitor.cloud.AuthValidationTest,5
+37,Standard,JVM,com.example.scamcallmonitor.detection.ConversationContextAnalyzerTest,12
+37,Standard,JVM,com.example.scamcallmonitor.detection.EvidenceSnippetTest,3
+37,Standard,JVM,com.example.scamcallmonitor.detection.OfflineScamScorerTest,4
+37,Standard,JVM,com.example.scamcallmonitor.detection.OtpDetectorTest,6
+37,Standard,JVM,com.example.scamcallmonitor.detection.ScamClassifierParityTest,3
+37,Standard,JVM,com.example.scamcallmonitor.detection.ScamTimelineTest,5
+37,Standard,JVM,com.example.scamcallmonitor.detection.ShippedModelTest,2
+37,Standard,JVM,com.example.scamcallmonitor.detection.TextScamCheckerTest,4
+37,Standard,JVM,com.example.scamcallmonitor.detection.UpiRequestTest,4
+37,Standard,JVM,com.example.scamcallmonitor.detection.check.ActionPolicyTest,1
+37,Standard,JVM,com.example.scamcallmonitor.detection.check.CoreEvaluationTest,2
+37,Standard,JVM,com.example.scamcallmonitor.detection.check.DecisionTest,17
+37,Standard,JVM,com.example.scamcallmonitor.detection.check.LanguageRegressionTest,10
+37,Standard,JVM,com.example.scamcallmonitor.history.CheckSummaryTest,3
+37,Standard,JVM,com.example.scamcallmonitor.history.IncidentFiltersTest,2
+37,Standard,JVM,com.example.scamcallmonitor.history.IncidentInsightsTest,4
+37,Standard,JVM,com.example.scamcallmonitor.media.IndicDecoderTest,3
+37,Standard,JVM,com.example.scamcallmonitor.media.ReviewTest,9
+37,Standard,JVM,com.example.scamcallmonitor.media.ScreenshotTest,3
+37,Standard,JVM,com.example.scamcallmonitor.news.ScamNewsFeedTest,4
+37,Standard,JVM,com.example.scamcallmonitor.state.TestMonitorTest,6
+37,Standard,JVM,com.example.scamcallmonitor.ui.AppStringsTest,3
+37,Standard,JVM,com.example.scamcallmonitor.ui.DemoScriptTest,1
+37,Standard,JVM,com.example.scamcallmonitor.ui.PracticeTest,1
+37,Standard,API 36,com.example.scamcallmonitor.CheckInTest,4
+37,Standard,API 36,com.example.scamcallmonitor.CheckerAccessibilityTest,2
+37,Standard,API 36,com.example.scamcallmonitor.DataControlsTest,1
+37,Standard,API 36,com.example.scamcallmonitor.HelpNowTest,7
+37,Standard,API 36,com.example.scamcallmonitor.HomeCheckTest,5
+37,Standard,API 36,com.example.scamcallmonitor.LocalHistoryTest,11
+37,Standard,API 36,com.example.scamcallmonitor.PickerTest,5
+37,Standard,API 36,com.example.scamcallmonitor.PracticeAccessibilityTest,2
+37,Standard,API 36,com.example.scamcallmonitor.PracticeFlowTest,2
+37,Standard,API 36,com.example.scamcallmonitor.PreviewPrivacyTest,3
+37,Standard,API 36,com.example.scamcallmonitor.QrTest,2
+37,Standard,API 36,com.example.scamcallmonitor.SetupAndDemoTest,4
+37,Standard,API 36,com.example.scamcallmonitor.ShareIntakeTest,6
+37,Standard,API 36,com.example.scamcallmonitor.media.AudioFileTest,2
+37,Standard,API 36,com.example.scamcallmonitor.media.IndicWordsTest,3
+37,Standard,API 36,com.example.scamcallmonitor.media.OcrPackTest,1
+37,Standard,API 36,com.example.scamcallmonitor.media.ReportTest,2
+37,Standard,API 36,com.example.scamcallmonitor.media.ReviewFlowTest,4
+37,Standard,API 36,com.example.scamcallmonitor.media.ScreenshotFlowTest,6
+37,Standard,API 36,com.example.scamcallmonitor.media.VoiceEvaluationTest,1
+37,Lab,JVM,com.example.scamcallmonitor.alerts.OwnWarningFilterTest,2
+37,Lab,JVM,com.example.scamcallmonitor.cloud.AuthValidationTest,5
+37,Lab,JVM,com.example.scamcallmonitor.detection.ConversationContextAnalyzerTest,12
+37,Lab,JVM,com.example.scamcallmonitor.detection.EvidenceSnippetTest,3
+37,Lab,JVM,com.example.scamcallmonitor.detection.OfflineScamScorerTest,4
+37,Lab,JVM,com.example.scamcallmonitor.detection.OtpDetectorTest,6
+37,Lab,JVM,com.example.scamcallmonitor.detection.ScamClassifierParityTest,3
+37,Lab,JVM,com.example.scamcallmonitor.detection.ScamTimelineTest,5
+37,Lab,JVM,com.example.scamcallmonitor.detection.ShippedModelTest,2
+37,Lab,JVM,com.example.scamcallmonitor.detection.TextScamCheckerTest,4
+37,Lab,JVM,com.example.scamcallmonitor.detection.UpiRequestTest,4
+37,Lab,JVM,com.example.scamcallmonitor.detection.check.ActionPolicyTest,1
+37,Lab,JVM,com.example.scamcallmonitor.detection.check.CoreEvaluationTest,2
+37,Lab,JVM,com.example.scamcallmonitor.detection.check.DecisionTest,17
+37,Lab,JVM,com.example.scamcallmonitor.detection.check.LanguageRegressionTest,10
+37,Lab,JVM,com.example.scamcallmonitor.history.CheckSummaryTest,3
+37,Lab,JVM,com.example.scamcallmonitor.history.IncidentFiltersTest,2
+37,Lab,JVM,com.example.scamcallmonitor.history.IncidentInsightsTest,4
+37,Lab,JVM,com.example.scamcallmonitor.lab.CallExerciseTest,14
+37,Lab,JVM,com.example.scamcallmonitor.media.IndicDecoderTest,3
+37,Lab,JVM,com.example.scamcallmonitor.media.ReviewTest,9
+37,Lab,JVM,com.example.scamcallmonitor.media.ScreenshotTest,3
+37,Lab,JVM,com.example.scamcallmonitor.news.ScamNewsFeedTest,4
+37,Lab,JVM,com.example.scamcallmonitor.state.TestMonitorTest,6
+37,Lab,JVM,com.example.scamcallmonitor.ui.AppStringsTest,3
+37,Lab,JVM,com.example.scamcallmonitor.ui.DemoScriptTest,1
+37,Lab,JVM,com.example.scamcallmonitor.ui.PracticeTest,1
+37,Lab,API 36,com.example.scamcallmonitor.CheckInTest,4
+37,Lab,API 36,com.example.scamcallmonitor.CheckerAccessibilityTest,2
+37,Lab,API 36,com.example.scamcallmonitor.DataControlsTest,1
+37,Lab,API 36,com.example.scamcallmonitor.HelpNowTest,7
+37,Lab,API 36,com.example.scamcallmonitor.HomeCheckTest,5
+37,Lab,API 36,com.example.scamcallmonitor.LocalHistoryTest,11
+37,Lab,API 36,com.example.scamcallmonitor.PickerTest,5
+37,Lab,API 36,com.example.scamcallmonitor.PracticeAccessibilityTest,2
+37,Lab,API 36,com.example.scamcallmonitor.PracticeFlowTest,2
+37,Lab,API 36,com.example.scamcallmonitor.PreviewPrivacyTest,3
+37,Lab,API 36,com.example.scamcallmonitor.QrTest,2
+37,Lab,API 36,com.example.scamcallmonitor.SetupAndDemoTest,4
+37,Lab,API 36,com.example.scamcallmonitor.ShareIntakeTest,6
+37,Lab,API 36,com.example.scamcallmonitor.lab.ExerciseAccessibilityTest,1
+37,Lab,API 36,com.example.scamcallmonitor.lab.ExerciseFlowTest,5
+37,Lab,API 36,com.example.scamcallmonitor.media.AudioFileTest,2
+37,Lab,API 36,com.example.scamcallmonitor.media.IndicWordsTest,3
+37,Lab,API 36,com.example.scamcallmonitor.media.OcrPackTest,1
+37,Lab,API 36,com.example.scamcallmonitor.media.ReportTest,2
+37,Lab,API 36,com.example.scamcallmonitor.media.ReviewFlowTest,4
+37,Lab,API 36,com.example.scamcallmonitor.media.ScreenshotFlowTest,6
+37,Lab,API 36,com.example.scamcallmonitor.media.VoiceEvaluationTest,1

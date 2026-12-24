@@ -1,0 +1,12 @@
+sample,fixture_id,reference_characters,english_terms,mixed_edits,mixed_matches,english_edits,english_matches,original_edits,original_matches
+additional,fresh_09,61,4,58,2,58,2,53,0
+additional,fresh_16,108,4,22,3,14,4,43,0
+original,dev_04,104,3,13,3,35,3,21,0
+original,dev_09,92,4,35,4,50,4,60,0
+original,dev_15,113,3,25,3,39,3,37,0
+original,dev_16,126,1,5,1,47,1,12,0
+original,fresh_04,151,5,32,5,50,5,40,0
+original,fresh_05,108,4,29,4,29,4,30,0
+original,fresh_08,96,1,20,1,25,1,30,0
+original,fresh_09,78,6,51,6,51,6,73,0
+original,fresh_12,156,5,36,3,36,3,49,0

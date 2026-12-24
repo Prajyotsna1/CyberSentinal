@@ -1,0 +1,5 @@
+fixture_id,pack_version,decision,compact_latency_ms,bundled_latency_ms
+1,1.32.0-hindi,DANGER,1321,1401
+2,1.32.0-hindi,NO_CLEAR_WARNING,633,1071
+3,1.32.0-hindi,NO_CLEAR_WARNING,540,926
+4,1.32.0-hindi,UNABLE,84,0

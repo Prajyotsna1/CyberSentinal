@@ -1,0 +1,13 @@
+fixture_id,decision,matched_terms,reference_terms
+request_0,DANGER,2,2
+protect_0,NO_CLEAR_WARNING,2,2
+work_0,NO_CLEAR_WARNING,4,4
+request_1,DANGER,2,2
+protect_1,NO_CLEAR_WARNING,2,2
+work_1,NO_CLEAR_WARNING,4,4
+request_2,DANGER,2,2
+protect_2,NO_CLEAR_WARNING,2,2
+work_2,NO_CLEAR_WARNING,3,4
+request_3,DANGER,2,2
+protect_3,UNABLE,1,2
+work_3,NO_CLEAR_WARNING,3,4

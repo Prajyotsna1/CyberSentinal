@@ -10,7 +10,6 @@
  *     so independent signals reinforce each other but the score saturates below 100.
  *   - A few high-risk combinations (e.g. courier story + OTP request) add a bonus.
  *
- * Gemini remains the "enhanced mode" when online; this engine is the always-available baseline.
  * Pure Kotlin (no Android APIs) so it is unit-testable on the JVM.
  */
 

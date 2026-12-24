@@ -12,7 +12,6 @@
 package com.example.scamcallmonitor.detection
 
 import android.content.Context
-import com.example.scamcallmonitor.utils.AppLogger
 import org.json.JSONObject
 import kotlin.math.exp
 import kotlin.math.ln
@@ -208,19 +207,10 @@ object ScamClassifierHolder {
     fun loadFromAssets(context: Context) {
         if (classifier != null) return
         try {
-            val start = System.currentTimeMillis()
             val json = context.assets.open(ASSET_NAME).bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val model = ScamClassifier.fromJson(json)
-            classifier = model
-            AppLogger.i(
-                "SCAM_CLASSIFIER",
-                "Loaded on-device classifier: ${model.labels.size} classes, ${model.featureCount} features " +
-                    "in ${System.currentTimeMillis() - start}ms"
-            )
-        } catch (e: java.io.FileNotFoundException) {
-            AppLogger.w("SCAM_CLASSIFIER", "No $ASSET_NAME in assets - using keyword rules only. Run ml/train_scam_classifier.py --install")
-        } catch (e: Exception) {
-            AppLogger.e("SCAM_CLASSIFIER", "Failed to load $ASSET_NAME: ${e.message}", e)
+            classifier = ScamClassifier.fromJson(json)
+        } catch (_: Exception) {
+            // Optional supporting signal. The local rules still work without it.
         }
     }
 }

@@ -1,0 +1,81 @@
+build,variant,environment,suite,passed
+47,Phone,JVM,com.example.scamcallmonitor.alerts.OwnWarningFilterTest,2
+47,Phone,JVM,com.example.scamcallmonitor.cloud.AuthValidationTest,5
+47,Phone,JVM,com.example.scamcallmonitor.detection.ConversationContextAnalyzerTest,12
+47,Phone,JVM,com.example.scamcallmonitor.detection.EvidenceSnippetTest,3
+47,Phone,JVM,com.example.scamcallmonitor.detection.OfflineScamScorerTest,4
+47,Phone,JVM,com.example.scamcallmonitor.detection.OtpDetectorTest,6
+47,Phone,JVM,com.example.scamcallmonitor.detection.ScamClassifierParityTest,3
+47,Phone,JVM,com.example.scamcallmonitor.detection.ScamTimelineTest,5
+47,Phone,JVM,com.example.scamcallmonitor.detection.ShippedModelTest,2
+47,Phone,JVM,com.example.scamcallmonitor.detection.TextScamCheckerTest,4
+47,Phone,JVM,com.example.scamcallmonitor.detection.UpiRequestTest,4
+47,Phone,JVM,com.example.scamcallmonitor.detection.check.ActionPolicyTest,1
+47,Phone,JVM,com.example.scamcallmonitor.detection.check.CoreEvaluationTest,3
+47,Phone,JVM,com.example.scamcallmonitor.detection.check.DecisionTest,17
+47,Phone,JVM,com.example.scamcallmonitor.detection.check.LanguageRegressionTest,10
+47,Phone,JVM,com.example.scamcallmonitor.history.CheckSummaryTest,3
+47,Phone,JVM,com.example.scamcallmonitor.history.IncidentFiltersTest,2
+47,Phone,JVM,com.example.scamcallmonitor.history.IncidentInsightsTest,4
+47,Phone,JVM,com.example.scamcallmonitor.media.CriticalMeaningTest,5
+47,Phone,JVM,com.example.scamcallmonitor.media.HinglishTest,13
+47,Phone,JVM,com.example.scamcallmonitor.media.IndicDecoderTest,3
+47,Phone,JVM,com.example.scamcallmonitor.media.NarrowBandTest,3
+47,Phone,JVM,com.example.scamcallmonitor.media.NegationCheckTest,7
+47,Phone,JVM,com.example.scamcallmonitor.media.ReviewTest,11
+47,Phone,JVM,com.example.scamcallmonitor.media.ScreenshotTest,3
+47,Phone,JVM,com.example.scamcallmonitor.news.ScamNewsFeedTest,4
+47,Phone,JVM,com.example.scamcallmonitor.phone.PhoneCallsTest,11
+47,Phone,JVM,com.example.scamcallmonitor.state.TestMonitorTest,6
+47,Phone,JVM,com.example.scamcallmonitor.ui.AppStringsTest,3
+47,Phone,JVM,com.example.scamcallmonitor.ui.DemoScriptTest,1
+47,Phone,JVM,com.example.scamcallmonitor.ui.PracticeTest,1
+47,Pilot,JVM,com.example.scamcallmonitor.alerts.OwnWarningFilterTest,2
+47,Pilot,JVM,com.example.scamcallmonitor.cloud.AuthValidationTest,5
+47,Pilot,JVM,com.example.scamcallmonitor.detection.ConversationContextAnalyzerTest,12
+47,Pilot,JVM,com.example.scamcallmonitor.detection.EvidenceSnippetTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.detection.OfflineScamScorerTest,4
+47,Pilot,JVM,com.example.scamcallmonitor.detection.OtpDetectorTest,6
+47,Pilot,JVM,com.example.scamcallmonitor.detection.ScamClassifierParityTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.detection.ScamTimelineTest,5
+47,Pilot,JVM,com.example.scamcallmonitor.detection.ShippedModelTest,2
+47,Pilot,JVM,com.example.scamcallmonitor.detection.TextScamCheckerTest,4
+47,Pilot,JVM,com.example.scamcallmonitor.detection.UpiRequestTest,4
+47,Pilot,JVM,com.example.scamcallmonitor.detection.check.ActionPolicyTest,1
+47,Pilot,JVM,com.example.scamcallmonitor.detection.check.CoreEvaluationTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.detection.check.DecisionTest,17
+47,Pilot,JVM,com.example.scamcallmonitor.detection.check.LanguageRegressionTest,10
+47,Pilot,JVM,com.example.scamcallmonitor.history.CheckSummaryTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.history.IncidentFiltersTest,2
+47,Pilot,JVM,com.example.scamcallmonitor.history.IncidentInsightsTest,4
+47,Pilot,JVM,com.example.scamcallmonitor.media.CriticalMeaningTest,5
+47,Pilot,JVM,com.example.scamcallmonitor.media.HinglishTest,13
+47,Pilot,JVM,com.example.scamcallmonitor.media.IndicDecoderTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.media.NarrowBandTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.media.NegationCheckTest,7
+47,Pilot,JVM,com.example.scamcallmonitor.media.ReviewTest,11
+47,Pilot,JVM,com.example.scamcallmonitor.media.ScreenshotTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.news.ScamNewsFeedTest,4
+47,Pilot,JVM,com.example.scamcallmonitor.pilot.PilotCallTest,11
+47,Pilot,JVM,com.example.scamcallmonitor.state.TestMonitorTest,6
+47,Pilot,JVM,com.example.scamcallmonitor.ui.AppStringsTest,3
+47,Pilot,JVM,com.example.scamcallmonitor.ui.DemoScriptTest,1
+47,Pilot,JVM,com.example.scamcallmonitor.ui.PracticeTest,1
+47,Phone,API 36 emulator,ModemTest and role handoff,1
+47,Phone,API 31 emulator,ModemTest and role handoff,1
+47,Phone,API 36 emulator,DialDeviceTest + PreviewPrivacyTest + PhoneFlowTest,6
+47,Pilot,API 36 emulator,PilotValidationTest,3
+47,Pilot,API 36 + 31 emulators,WebRTC pair / advice,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / background,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / call,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / consent,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / death,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / decline,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / hindi,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / hinglish,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / hold,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / marathi,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / mismatch,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / mute,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / route,1
+47,Pilot,API 36 + 31 emulators,WebRTC pair / transfer,1

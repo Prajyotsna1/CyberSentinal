@@ -1,0 +1,71 @@
+build,variant,environment,run,suite,passed,failed
+48,Pilot,JVM,unit,com.example.scamcallmonitor.alerts.OwnWarningFilterTest,2,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.cloud.AuthValidationTest,5,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.ConversationContextAnalyzerTest,12,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.EvidenceSnippetTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.OfflineScamScorerTest,4,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.OtpDetectorTest,6,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.ScamClassifierParityTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.ScamTimelineTest,5,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.ShippedModelTest,2,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.TextScamCheckerTest,4,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.UpiRequestTest,4,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.check.ActionPolicyTest,1,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.check.CoreEvaluationTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.check.DecisionTest,17,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.detection.check.LanguageRegressionTest,10,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.history.CheckSummaryTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.history.IncidentFiltersTest,2,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.history.IncidentInsightsTest,4,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.CriticalMeaningTest,5,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.HinglishTest,13,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.IndicDecoderTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.NarrowBandTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.NegationCheckTest,7,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.ReviewTest,11,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.media.ScreenshotTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.news.ScamNewsFeedTest,4,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.pilot.PilotCallTest,11,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.pilot.shadow.ConfirmationRehearsalTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.pilot.shadow.ShadowPolicyTest,14,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.state.TestMonitorTest,6,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.ui.AppStringsTest,3,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.ui.DemoScriptTest,1,0
+48,Pilot,JVM,unit,com.example.scamcallmonitor.ui.PracticeTest,1,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.CheckInTest,4,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.CheckerAccessibilityTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.DataControlsTest,1,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.HelpNowTest,8,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.HomeCheckTest,5,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.LocalHistoryTest,11,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.PickerTest,5,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.PracticeAccessibilityTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.PracticeFlowTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.PreviewPrivacyTest,3,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.QrTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.SetupAndDemoTest,4,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.ShareIntakeTest,6,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.AudioFileTest,3,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.HinglishEvaluationTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.IndicWordsTest,6,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.OcrPackTest,1,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.ReportTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.ReviewFlowTest,6,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.ScreenshotFlowTest,5,1
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.media.VoiceEvaluationTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.pilot.PilotFlowTest,2,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.pilot.shadow.ShadowFlowTest,6,0
+48,Pilot,API 36 emulator,full,com.example.scamcallmonitor.pilot.shadow.ShadowLifecycleTest,1,0
+48,Pilot,API 36 emulator,reboot,ScreenshotFlowTest large localized review,0,1
+48,Pilot,API 36 emulator,focused,ScreenshotFlowTest large localized review,1,0
+48,Pilot,API 36 emulator,focused,ScreenshotFlowTest,6,0
+48,Pilot,API 36 emulator,interruptions,recreate,1,0
+48,Pilot,API 36 emulator,interruptions,screen,1,0
+48,Pilot,API 36 emulator,interruptions,death,1,0
+48,Pilot,API 36 emulator,interruptions,restart,1,0
+48,Host,Python,evaluation,test-evaluation.py,22,0
+48,Pilot,API 36 emulator,combined,com.example.scamcallmonitor.PreviewPrivacyTest,3,0
+48,Pilot,API 36 emulator,combined,com.example.scamcallmonitor.media.ScreenshotFlowTest,6,0
+48,Pilot,API 36 emulator,combined,com.example.scamcallmonitor.pilot.PilotFlowTest,2,0
+48,Pilot,API 36 emulator,combined,com.example.scamcallmonitor.pilot.shadow.ShadowFlowTest,6,0
+48,Pilot,API 36 emulator,combined,com.example.scamcallmonitor.pilot.shadow.ShadowLifecycleTest,1,0

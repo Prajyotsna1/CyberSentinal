@@ -1,17 +1,9 @@
-/*
- * CyberSentinel: app UI language (Hindi / English / Marathi).
- *
- * One setting drives both the on-screen text and the spoken warning (SpokenAlertManager), so the
- * user never ends up reading one language and hearing another. Strings are a typed table: a missing
- * translation is a compile error, not a blank label. The technical System Core screen stays English.
- */
-
 package com.example.scamcallmonitor.ui
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.scamcallmonitor.alerts.AlertLanguage
-import com.example.scamcallmonitor.alerts.SpokenAlertManager
 import com.example.scamcallmonitor.detection.OfflineScamScorer.Category
 import com.example.scamcallmonitor.detection.TimelineSeverity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,19 +11,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object AppLanguageState {
+    // Preserve the existing selection on a compatible upgrade without loading the speech engine.
+    private const val KEY = "spoken_alert_language"
+    private fun prefs(context: Context) = context.getSharedPreferences("cybersentinel_alert_prefs", Context.MODE_PRIVATE)
+    private fun getLanguage(context: Context) = AlertLanguage.fromCode(prefs(context).getString(KEY, null))
+
     private val _language = MutableStateFlow(AlertLanguage.HINDI)
     val language: StateFlow<AlertLanguage> = _language.asStateFlow()
 
     fun init(context: Context) {
-        _language.value = SpokenAlertManager.getLanguage(context)
+        _language.value = getLanguage(context)
     }
 
     fun set(context: Context, lang: AlertLanguage) {
-        SpokenAlertManager.setLanguage(context, lang)
+        prefs(context).edit { putString(KEY, lang.code) }
         _language.value = lang
     }
 
-    fun strings(context: Context): AppStrings = AppStrings.forLanguage(SpokenAlertManager.getLanguage(context))
+    fun strings(context: Context): AppStrings = AppStrings.forLanguage(getLanguage(context))
 }
 
 val LocalStrings = staticCompositionLocalOf { AppStrings.EN }
@@ -42,6 +39,7 @@ val AlertLanguage.shortLabel: String
         AlertLanguage.HINDI -> "हिं"
         AlertLanguage.ENGLISH -> "EN"
         AlertLanguage.MARATHI -> "मरा"
+        AlertLanguage.HINGLISH -> "Hing"
     }
 
 data class AppStrings(
@@ -52,7 +50,7 @@ data class AppStrings(
     val languageLabel: String,
     // Status hero
     val statusCaption: String,
-    val statusProtected: String,
+    val statusIdle: String,
     val statusOnCall: String,
     val statusScam: String,
     val statusDemo: String,
@@ -101,6 +99,7 @@ data class AppStrings(
     val checkSubtitle: String,
     val checkHint: String,
     val checkButton: String,
+    val payment: PaymentStrings,
     val checkVerdictScam: String,
     val checkVerdictSuspicious: String,
     val checkVerdictSafe: String,
@@ -343,15 +342,16 @@ data class AppStrings(
         fun forLanguage(lang: AlertLanguage) = when (lang) {
             AlertLanguage.HINDI -> HI
             AlertLanguage.MARATHI -> MR
+            AlertLanguage.HINGLISH -> HINGLISH
             AlertLanguage.ENGLISH -> EN
         }
 
         val EN = AppStrings(
             navHome = "Home", navHistory = "Call logs", navSystem = "System",
             languageLabel = "Language",
-            statusCaption = "STATUS", statusProtected = "Protected", statusOnCall = "On a call",
+            statusCaption = "STATUS", statusIdle = "Standby", statusOnCall = "On a call",
             statusScam = "Scam call", statusDemo = "Demo",
-            statusSubIdle = "Calls and OTP messages are being watched.",
+            statusSubIdle = "Check a message below or review setup in System.",
             statusSubCall = "Listening to this call for scam signs.",
             statusSubScam = "This call shows signs of fraud. Hang up.",
             demoBanner = "Demo mode · simulated call", scenario = "Scenario", endDemo = "End demo",
@@ -365,7 +365,7 @@ data class AppStrings(
             protectiveAdvice = "Do not share any OTP, PIN or bank details. Hang up now.",
             analysingTitle = "Checking this call",
             analysingBody = "Listening for pressure, fake officials and requests for codes.",
-            standbyTitle = "Ready", standbyBody = "Checking starts automatically when a call begins.",
+            standbyTitle = "Ready", standbyBody = "Live checks require call access and a speech model.",
             transcriptTitle = "Live transcript", clear = "Clear", transcribing = "Transcribing…",
             transcriptEmpty = "During a call or demo, what the caller says appears here.",
             speakerCaller = "Caller", speakerYou = "You",
@@ -452,19 +452,28 @@ data class AppStrings(
                 ),
                 signs = emptyMap(),
             ),
-            checkTitle = "Is this a scam?", checkSubtitle = "Paste a message or type what the caller said",
+            checkTitle = "Is this a scam?", checkSubtitle = "Paste a message, a UPI link or what the caller said",
             checkHint = "e.g. Your FedEx parcel has illegal items, press 1 to talk to the officer", checkButton = "Check",
+            payment = PaymentStrings(
+                "UPI payment request", "Amount not specified", "Unverified payee", "What did you expect to do?",
+                "Pay", "Receive", "Unsure",
+                "Stop. This request sends money from your account. You expected to receive it.",
+                "You would be paying. Verify the payee and amount independently before continuing.",
+                "This is a request to send money. You do not need a UPI PIN to receive money.",
+                "Couldn’t read one UPI payment request. Check the original source independently.",
+                "Use up to 20,000 characters.", "New check", "Choose a UPI QR image"
+            ),
             checkVerdictScam = "Likely a scam", checkVerdictSuspicious = "Be careful · looks suspicious",
             checkVerdictSafe = "No common scam signs found",
             checkSafeBody = "Still, never share an OTP, PIN or bank details, and never pay to receive money.",
-            lastAlert = "Last alert",
+            lastAlert = "Previous alert · Unverified",
             demoTitle = "Try a demo scam call", demoSubtitle = "Plays a sample conversation at normal speed.",
             demoCourierTitle = "Courier PIN scam", demoCourierSub = "Fake courier asks for the SMS PIN",
             demoKycTitle = "Bank KYC block threat", demoKycSub = "Threatens to freeze your account unless you share an OTP",
             demoArrestTitle = "Digital arrest", demoArrestSub = "Fake police demand money under legal threat",
             historyTitle = "Call logs", historyCount = { n -> if (n == 1) "1 call recorded" else "$n calls recorded" },
             clearAll = "Clear all", historyEmptyTitle = "No scam calls yet",
-            historyEmptyBody = "Calls flagged as scams are saved here with the caller, time and warning signs.",
+            historyEmptyBody = "Demos and manual checks do not create call records.",
             loadSamples = "Load sample incidents", detailTitle = "Incident details",
             callerAndTime = "Caller & time", whatCallerSaid = "What the caller said", close = "Close",
             stop = "Stop!", liveScamBadge = "Live call · scam detected", doThisNow = "Do this now",
@@ -502,9 +511,9 @@ data class AppStrings(
             change = "Change", remove = "Remove", save = "Save", cancel = "Cancel",
             rowTestOtp = "Test OTP alert", rowTestOtpSub = "Shows the warning with a sample OTP", tryIt = "Try",
             navTips = "Tips", tipsTitle = "Stay safe", tipsSubtitle = "How phone scams work and how to stop them",
-            tipOfDay = "Tip of the day", goldenRules = "5 rules that stop most scams", knowTheScams = "Know the scams",
+            tipOfDay = "Tip of the day", goldenRules = "5 ways to spot a scam", knowTheScams = "Know the scams",
             howItWorks = "How it works", whatToDo = "What to do", getHelp = "Get help",
-            getHelpSub = "Lost money? Report within the first hours — the sooner you report, the better the chance it can be frozen.",
+            getHelpSub = "Lost money? Dial 1930 and contact your bank immediately. Use Chakshu for suspicious messages or calls without a loss.",
             reportChakshu = "Report fraud calls / SMS (Chakshu)",
             latestNews = "Latest scam news", newsLoading = "Loading news…", newsOffline = "Offline · showing saved news",
             newsError = "Couldn't load news. Check your internet.", newsEmpty = "No recent news found.",
@@ -516,9 +525,9 @@ data class AppStrings(
         val HI = AppStrings(
             navHome = "होम", navHistory = "कॉल लॉग", navSystem = "सिस्टम",
             languageLabel = "भाषा",
-            statusCaption = "स्थिति", statusProtected = "सुरक्षित", statusOnCall = "कॉल चालू",
+            statusCaption = "स्थिति", statusIdle = "स्टैंडबाय", statusOnCall = "कॉल चालू",
             statusScam = "धोखाधड़ी!", statusDemo = "डेमो",
-            statusSubIdle = "कॉल और OTP संदेशों पर नज़र रखी जा रही है।",
+            statusSubIdle = "नीचे मैसेज जाँचें या सिस्टम में सेटअप देखें।",
             statusSubCall = "इस कॉल में धोखाधड़ी के संकेत सुने जा रहे हैं।",
             statusSubScam = "इस कॉल में धोखाधड़ी के संकेत हैं। फ़ोन काटें।",
             demoBanner = "डेमो मोड · नकली कॉल", scenario = "परिदृश्य", endDemo = "डेमो बंद करें",
@@ -532,7 +541,7 @@ data class AppStrings(
             protectiveAdvice = "कोई OTP, PIN या बैंक जानकारी न दें। अभी फ़ोन काटें।",
             analysingTitle = "कॉल की जाँच हो रही है",
             analysingBody = "दबाव, नकली अधिकारी और कोड माँगने पर नज़र।",
-            standbyTitle = "तैयार", standbyBody = "कॉल शुरू होते ही जाँच अपने आप शुरू होगी।",
+            standbyTitle = "तैयार", standbyBody = "लाइव जाँच के लिए कॉल की अनुमति और स्पीच मॉडल चाहिए।",
             transcriptTitle = "लाइव बातचीत", clear = "साफ़ करें", transcribing = "लिखा जा रहा है…",
             transcriptEmpty = "कॉल या डेमो के दौरान कॉल करने वाले की बात यहाँ दिखेगी।",
             speakerCaller = "कॉलर", speakerYou = "आप",
@@ -637,19 +646,28 @@ data class AppStrings(
                     "Keeps asking again and again" to "बार-बार माँगता है",
                 ),
             ),
-            checkTitle = "क्या यह धोखा है?", checkSubtitle = "कोई मैसेज पेस्ट करें या कॉलर की बात लिखें",
+            checkTitle = "क्या यह धोखा है?", checkSubtitle = "मैसेज या UPI लिंक पेस्ट करें या कॉलर की बात लिखें",
             checkHint = "जैसे: आपके FedEx पार्सल में गैरकानूनी सामान है, अधिकारी से बात करने के लिए 1 दबाएँ", checkButton = "जाँचें",
+            payment = PaymentStrings(
+                "UPI भुगतान का अनुरोध", "रकम नहीं बताई गई", "अपुष्ट प्राप्तकर्ता", "आप क्या करना चाहते थे?",
+                "भेजना", "पाना", "पता नहीं",
+                "रुकें। आप पैसे पाना चाहते थे, लेकिन इस अनुरोध से आपके खाते से पैसे जाएँगे।",
+                "आप पैसे भेजेंगे। पहले अलग से प्राप्तकर्ता और रकम जाँचें।",
+                "यह पैसे भेजने का अनुरोध है। पैसे पाने के लिए UPI पिन की ज़रूरत नहीं है।",
+                "एक मान्य UPI भुगतान अनुरोध नहीं मिला। मूल स्रोत से अलग से जाँचें।",
+                "अधिकतम 20,000 अक्षर डालें।", "नई जाँच", "UPI क्यूआर तस्वीर चुनें"
+            ),
             checkVerdictScam = "यह धोखा लगता है", checkVerdictSuspicious = "सावधान · संदिग्ध लगता है",
             checkVerdictSafe = "धोखे के आम संकेत नहीं मिले",
             checkSafeBody = "फिर भी कभी OTP, PIN या बैंक जानकारी न दें, और पैसे पाने के लिए कभी भुगतान न करें।",
-            lastAlert = "पिछली चेतावनी",
+            lastAlert = "पिछली चेतावनी · अपुष्ट",
             demoTitle = "डेमो स्कैम कॉल चलाएँ", demoSubtitle = "सामान्य गति से नमूना बातचीत चलती है।",
             demoCourierTitle = "कूरियर PIN धोखा", demoCourierSub = "नकली कूरियर SMS PIN माँगता है",
             demoKycTitle = "बैंक KYC बंद होने की धमकी", demoKycSub = "OTP न देने पर खाता बंद करने की धमकी",
             demoArrestTitle = "डिजिटल अरेस्ट", demoArrestSub = "नकली पुलिस कानूनी धमकी देकर पैसे माँगती है",
             historyTitle = "कॉल लॉग", historyCount = { n -> "$n कॉल दर्ज" },
             clearAll = "सब हटाएँ", historyEmptyTitle = "अभी तक कोई धोखाधड़ी कॉल नहीं",
-            historyEmptyBody = "धोखाधड़ी वाली कॉल यहाँ नंबर, समय और संकेतों के साथ सहेजी जाती हैं।",
+            historyEmptyBody = "डेमो और अपनी जाँच से कॉल रिकॉर्ड नहीं बनते।",
             loadSamples = "नमूना घटनाएँ दिखाएँ", detailTitle = "घटना का विवरण",
             callerAndTime = "कॉलर और समय", whatCallerSaid = "कॉलर ने क्या कहा", close = "बंद करें",
             stop = "रुको!", liveScamBadge = "लाइव कॉल · धोखाधड़ी पकड़ी गई", doThisNow = "अभी यह करें",
@@ -687,9 +705,9 @@ data class AppStrings(
             change = "बदलें", remove = "हटाएँ", save = "सहेजें", cancel = "रद्द करें",
             rowTestOtp = "OTP अलर्ट जाँचें", rowTestOtpSub = "नमूना OTP के साथ चेतावनी दिखाता है", tryIt = "चलाएँ",
             navTips = "सुझाव", tipsTitle = "सुरक्षित रहें", tipsSubtitle = "फ़ोन धोखे कैसे होते हैं और उनसे कैसे बचें",
-            tipOfDay = "आज का सुझाव", goldenRules = "5 नियम जो ज़्यादातर धोखे रोकते हैं", knowTheScams = "धोखों को पहचानें",
+            tipOfDay = "आज का सुझाव", goldenRules = "धोखा पहचानने के 5 तरीके", knowTheScams = "धोखों को पहचानें",
             howItWorks = "यह कैसे होता है", whatToDo = "क्या करें", getHelp = "मदद लें",
-            getHelpSub = "पैसे गए हैं? पहले कुछ घंटों में शिकायत करें — जितनी जल्दी शिकायत, पैसा रुकने की उतनी संभावना।",
+            getHelpSub = "पैसे गए हैं? तुरंत 1930 पर कॉल करें और बैंक को बताएँ। नुकसान नहीं हुआ तो संदिग्ध कॉल या मैसेज की शिकायत चक्षु पर करें।",
             reportChakshu = "धोखे वाले कॉल / SMS की शिकायत (चक्षु)",
             latestNews = "ताज़ा धोखाधड़ी ख़बरें", newsLoading = "ख़बरें लोड हो रही हैं…", newsOffline = "ऑफ़लाइन · सहेजी गई ख़बरें",
             newsError = "ख़बरें लोड नहीं हुईं। इंटरनेट जाँचें।", newsEmpty = "हाल की कोई ख़बर नहीं मिली।",
@@ -701,9 +719,9 @@ data class AppStrings(
         val MR = AppStrings(
             navHome = "होम", navHistory = "कॉल लॉग", navSystem = "सिस्टम",
             languageLabel = "भाषा",
-            statusCaption = "स्थिती", statusProtected = "सुरक्षित", statusOnCall = "कॉल सुरू",
+            statusCaption = "स्थिती", statusIdle = "स्टँडबाय", statusOnCall = "कॉल सुरू",
             statusScam = "फसवणूक!", statusDemo = "डेमो",
-            statusSubIdle = "कॉल आणि OTP संदेशांवर लक्ष ठेवले जात आहे.",
+            statusSubIdle = "खाली संदेश तपासा किंवा सिस्टममध्ये सेटअप पाहा.",
             statusSubCall = "या कॉलमध्ये फसवणुकीची चिन्हे ऐकली जात आहेत.",
             statusSubScam = "या कॉलमध्ये फसवणुकीची चिन्हे आहेत. फोन कट करा.",
             demoBanner = "डेमो मोड · बनावट कॉल", scenario = "प्रसंग", endDemo = "डेमो बंद करा",
@@ -717,7 +735,7 @@ data class AppStrings(
             protectiveAdvice = "कोणताही OTP, PIN किंवा बँक माहिती देऊ नका. आत्ता फोन कट करा.",
             analysingTitle = "कॉल तपासला जात आहे",
             analysingBody = "दबाव, बनावट अधिकारी आणि कोड मागण्यावर लक्ष.",
-            standbyTitle = "तयार", standbyBody = "कॉल सुरू होताच तपासणी आपोआप सुरू होईल.",
+            standbyTitle = "तयार", standbyBody = "थेट तपासणीसाठी कॉलची परवानगी आणि स्पीच मॉडेल आवश्यक आहे.",
             transcriptTitle = "थेट संभाषण", clear = "साफ करा", transcribing = "लिहिले जात आहे…",
             transcriptEmpty = "कॉल किंवा डेमो दरम्यान कॉल करणाऱ्याचे बोलणे इथे दिसेल.",
             speakerCaller = "कॉलर", speakerYou = "तुम्ही",
@@ -822,19 +840,28 @@ data class AppStrings(
                     "Keeps asking again and again" to "पुन्हा पुन्हा मागतो",
                 ),
             ),
-            checkTitle = "ही फसवणूक आहे का?", checkSubtitle = "संदेश पेस्ट करा किंवा कॉलर काय म्हणाला ते लिहा",
+            checkTitle = "ही फसवणूक आहे का?", checkSubtitle = "संदेश किंवा UPI लिंक पेस्ट करा किंवा कॉलर काय म्हणाला ते लिहा",
             checkHint = "उदा. तुमच्या FedEx पार्सलमध्ये बेकायदेशीर वस्तू आहेत, अधिकाऱ्याशी बोलण्यासाठी 1 दाबा", checkButton = "तपासा",
+            payment = PaymentStrings(
+                "UPI पेमेंटची विनंती", "रक्कम दिलेली नाही", "ओळख अपुष्ट", "तुम्हाला काय करायचे होते?",
+                "पाठवायचे", "घ्यायचे", "माहीत नाही",
+                "थांबा. तुम्हाला पैसे मिळणे अपेक्षित होते, पण या विनंतीमुळे तुमच्या खात्यातून पैसे जातील.",
+                "तुम्ही पैसे पाठवणार आहात. आधी प्राप्तकर्ता आणि रक्कम स्वतंत्रपणे तपासा.",
+                "ही पैसे पाठवण्याची विनंती आहे. पैसे मिळवण्यासाठी UPI पिनची गरज नाही.",
+                "एक वैध UPI पेमेंट विनंती वाचता आली नाही. मूळ स्रोत स्वतंत्रपणे तपासा.",
+                "कमाल २०,००० अक्षरे वापरा.", "नवीन तपासणी", "UPI क्यूआरचे चित्र निवडा"
+            ),
             checkVerdictScam = "ही फसवणूक वाटते", checkVerdictSuspicious = "सावध राहा · संशयास्पद वाटते",
             checkVerdictSafe = "फसवणुकीची सामान्य चिन्हे आढळली नाहीत",
             checkSafeBody = "तरीही कधीही OTP, PIN किंवा बँक माहिती देऊ नका, आणि पैसे मिळवण्यासाठी कधीही पैसे भरू नका.",
-            lastAlert = "मागील इशारा",
+            lastAlert = "मागील इशारा · अपुष्ट",
             demoTitle = "डेमो स्कॅम कॉल चालवा", demoSubtitle = "सामान्य वेगाने नमुना संभाषण चालते.",
             demoCourierTitle = "कुरिअर PIN फसवणूक", demoCourierSub = "बनावट कुरिअर SMS PIN मागतो",
             demoKycTitle = "बँक KYC बंद होण्याची धमकी", demoKycSub = "OTP न दिल्यास खाते बंद करण्याची धमकी",
             demoArrestTitle = "डिजिटल अरेस्ट", demoArrestSub = "बनावट पोलीस कायदेशीर धमकी देऊन पैसे मागतात",
             historyTitle = "कॉल लॉग", historyCount = { n -> "$n कॉल नोंदवले" },
             clearAll = "सर्व हटवा", historyEmptyTitle = "अद्याप फसवणुकीचा कॉल नाही",
-            historyEmptyBody = "फसवणुकीचे कॉल येथे नंबर, वेळ आणि चिन्हांसह जतन केले जातात.",
+            historyEmptyBody = "डेमो आणि स्वतः केलेल्या तपासण्या कॉल म्हणून जतन होत नाहीत.",
             loadSamples = "नमुना घटना दाखवा", detailTitle = "घटनेचा तपशील",
             callerAndTime = "कॉलर आणि वेळ", whatCallerSaid = "कॉलर काय म्हणाला", close = "बंद करा",
             stop = "थांबा!", liveScamBadge = "थेट कॉल · फसवणूक आढळली", doThisNow = "आत्ता हे करा",
@@ -872,15 +899,50 @@ data class AppStrings(
             change = "बदला", remove = "काढा", save = "जतन करा", cancel = "रद्द करा",
             rowTestOtp = "OTP अलर्ट तपासा", rowTestOtpSub = "नमुना OTP सह इशारा दाखवतो", tryIt = "चालवा",
             navTips = "सल्ला", tipsTitle = "सुरक्षित राहा", tipsSubtitle = "फोन फसवणूक कशी होते आणि ती कशी टाळावी",
-            tipOfDay = "आजचा सल्ला", goldenRules = "बहुतेक फसवणूक रोखणारे 5 नियम", knowTheScams = "फसवणूक ओळखा",
+            tipOfDay = "आजचा सल्ला", goldenRules = "फसवणूक ओळखण्याचे 5 मार्ग", knowTheScams = "फसवणूक ओळखा",
             howItWorks = "हे कसे होते", whatToDo = "काय करावे", getHelp = "मदत मिळवा",
-            getHelpSub = "पैसे गेले? पहिल्या काही तासांत तक्रार करा — जितक्या लवकर तक्रार, पैसे थांबण्याची तितकी शक्यता.",
+            getHelpSub = "पैसे गेले? लगेच 1930 वर फोन करा आणि बँकेला कळवा. नुकसान झाले नसेल तर संशयास्पद कॉल किंवा संदेशाची तक्रार चक्षुवर करा.",
             reportChakshu = "फसवणुकीच्या कॉल / SMS ची तक्रार (चक्षु)",
             latestNews = "ताज्या फसवणुकीच्या बातम्या", newsLoading = "बातम्या लोड होत आहेत…", newsOffline = "ऑफलाइन · जतन केलेल्या बातम्या",
             newsError = "बातम्या लोड झाल्या नाहीत. इंटरनेट तपासा.", newsEmpty = "अलीकडील बातमी सापडली नाही.",
             searchOnGoogle = "Google वर शोधा", refresh = "रिफ्रेश", moreNews = "Google News वर अधिक",
             newsSourceNote = "Google News वरून · मागील 7 दिवस",
             minutesAgo = { n -> "$n मिनिटांपूर्वी" }, hoursAgo = { n -> "$n तासांपूर्वी" }, daysAgo = { n -> "$n दिवसांपूर्वी" },
+        )
+
+        // December preview localizes the checker, setup and urgent help first.
+        val HINGLISH = EN.copy(
+            tipsTitle = "Scam se bachein", tipsSubtitle = "Phone par dhokha kaise pehchaanein aur kya karein",
+            tipOfDay = "Aaj ki salaah", goldenRules = "Scam pehchaanne ke 5 tareeke", knowTheScams = "Scam ke tareeke",
+            signsLabel = "Khatre ke sanket", whatToDo = "Kya karein", getHelp = "Madad lein",
+            getHelpSub = "Paise chale gaye? Turant 1930 par call karein aur bank ko bataayein. Nuksaan nahi hua to sandigdh call ya message ki shikaayat Chakshu par karein.",
+            reportCall1930 = "1930 par call karein", reportOnline = "cybercrime.gov.in par report karein",
+            reportChakshu = "Chakshu par call ya SMS ki shikaayat karein",
+            catCourier = "Delivery", catBankKyc = "Bank ki KYC", catFakePolice = "Nakli police", catLoanLottery = "Loan ya inaam",
+            catJobTask = "Naukri", catInvestment = "Nivesh", catOtpDuringCall = "Call par OTP", catOther = "Baaki",
+            demoArrestTitle = "Arrest ki dhamki", demoArrestSub = "Nakli police daraakar paise maangti hai.",
+            speakerCaller = "Caller", speakerYou = "Aap", callSimulated = "Nakli call",
+            languageLabel = "Bhasha", statusCaption = "STATUS", statusIdle = "Standby",
+            statusSubIdle = "Neeche message check karein ya System mein setup dekhein.",
+            checkTitle = "Kya yeh scam hai?", checkSubtitle = "Message, UPI link ya caller ki baat yahan likhein",
+            checkHint = "Jaise, refund ke liye UPI PIN daaliye", checkButton = "Check karein",
+            clear = "Hataayein", close = "Band karein", cancel = "Radd karein",
+            save = "Save karein", change = "Badlein", delete = "Hataayein",
+            payment = PaymentStrings(
+                "UPI payment ki request", "Rakam nahin bataayi gayi", "Paise lene waale ki pehchaan pakki nahin hai",
+                "Aap kya karna chahte the?", "Paise bhejna", "Paise lena", "Pata nahin",
+                "Rukiye. Isse aapke account se paise jaayenge. Aap paise lene ki ummeed kar rahe the.",
+                "Aap paise bhejenge. Pehle rakam aur paise lene waale ki alag se jaanch karein.",
+                "Yeh paise bhejne ki request hai. Paise lene ke liye UPI PIN ki zaroorat nahi hai.",
+                "Ek UPI request padh nahin paaye. Asli source se alag se jaanch karein.",
+                "20,000 tak akshar likhein.", "Nayi jaanch", "UPI QR ki photo chunein"
+            ),
+            checkVerdictSafe = "Scam ke saaf sanket nahin mile",
+            checkSafeBody = "Phir bhi OTP, PIN ya bank ki jaankaari na dein. Paise lene ke liye payment na karein.",
+            demoCourierTitle = "Courier ke naam par PIN", demoCourierSub = "Nakli courier SMS ka PIN maangta hai.",
+            demoKycTitle = "Bank KYC ki dhamki", demoKycSub = "OTP na bataane par account band karne ki dhamki milti hai.",
+            demoTitle = "Demo scam call dekhein", demoSubtitle = "Ek misaal ki baatcheet dekhein.",
+            endDemo = "Demo rokein", demoBanner = "Demo mode · Nakli call"
         )
     }
 }

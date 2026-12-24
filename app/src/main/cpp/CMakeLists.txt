@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_C_STANDARD 11)
 set(WHISPER_LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/whisper-src)
 
-add_compile_definitions(WHISPER_VERSION="1.7.4")
+set(WHISPER_VERSION "1.9.5-dev")
 add_compile_definitions(GGML_USE_CPU)
 
 set(
@@ -28,7 +28,7 @@ function(build_library target_name)
     )
 
     target_compile_definitions(${target_name} PUBLIC GGML_USE_CPU)
-    target_compile_definitions(${target_name} PRIVATE WHISPER_VERSION="1.7.4")
+    target_compile_definitions(${target_name} PRIVATE WHISPER_VERSION="${WHISPER_VERSION}")
 
     if (${target_name} STREQUAL "whisper_v8fp16_va")
         target_compile_options(${target_name} PRIVATE -march=armv8.2-a+fp16)

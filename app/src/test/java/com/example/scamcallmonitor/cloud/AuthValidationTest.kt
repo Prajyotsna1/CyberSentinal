@@ -10,39 +10,39 @@ class AuthValidationTest {
 
     @Test
     fun gmail_accepted() {
-        assertTrue(AuthRepository.isGmail("prajyotsna01@gmail.com"))
-        assertTrue(AuthRepository.isGmail("  First.Last+tag@Gmail.com "))
-        assertTrue(AuthRepository.isGmail("someone@googlemail.com"))
+        assertTrue(AuthValidation.isGmail("prajyotsna01@gmail.com"))
+        assertTrue(AuthValidation.isGmail("  First.Last+tag@Gmail.com "))
+        assertTrue(AuthValidation.isGmail("someone@googlemail.com"))
     }
 
     @Test
     fun nonGmail_rejected() {
-        assertFalse(AuthRepository.isGmail("user@yahoo.com"))
-        assertFalse(AuthRepository.isGmail("user@college.edu"))
-        assertFalse(AuthRepository.isGmail("user@gmail.com.evil.in"))
-        assertFalse(AuthRepository.isGmail("@gmail.com"))
-        assertFalse(AuthRepository.isGmail(""))
+        assertFalse(AuthValidation.isGmail("user@yahoo.com"))
+        assertFalse(AuthValidation.isGmail("user@college.edu"))
+        assertFalse(AuthValidation.isGmail("user@gmail.com.evil.in"))
+        assertFalse(AuthValidation.isGmail("@gmail.com"))
+        assertFalse(AuthValidation.isGmail(""))
     }
 
     @Test
     fun indianMobile_normalized() {
-        assertEquals("+919876543210", AuthRepository.normalizeIndianMobile("9876543210"))
-        assertEquals("+919876543210", AuthRepository.normalizeIndianMobile("+91 98765 43210"))
-        assertEquals("+919876543210", AuthRepository.normalizeIndianMobile("09876543210"))
+        assertEquals("+919876543210", AuthValidation.normalizeIndianMobile("9876543210"))
+        assertEquals("+919876543210", AuthValidation.normalizeIndianMobile("+91 98765 43210"))
+        assertEquals("+919876543210", AuthValidation.normalizeIndianMobile("09876543210"))
     }
 
     @Test
     fun passwordStrength() {
-        assertTrue(AuthRepository.isStrongPassword("scam1234"))
-        assertFalse(AuthRepository.isStrongPassword("short1"))      // < 8
-        assertFalse(AuthRepository.isStrongPassword("onlyletters"))  // no digit
-        assertFalse(AuthRepository.isStrongPassword("12345678"))     // no letter
+        assertTrue(AuthValidation.isStrongPassword("scam1234"))
+        assertFalse(AuthValidation.isStrongPassword("short1"))      // < 8
+        assertFalse(AuthValidation.isStrongPassword("onlyletters"))  // no digit
+        assertFalse(AuthValidation.isStrongPassword("12345678"))     // no letter
     }
 
     @Test
     fun invalidMobile_rejected() {
-        assertNull(AuthRepository.normalizeIndianMobile("12345"))
-        assertNull(AuthRepository.normalizeIndianMobile("5876543210")) // Indian mobiles start 6-9
-        assertNull(AuthRepository.normalizeIndianMobile("98765432101"))
+        assertNull(AuthValidation.normalizeIndianMobile("12345"))
+        assertNull(AuthValidation.normalizeIndianMobile("5876543210")) // Indian mobiles start 6-9
+        assertNull(AuthValidation.normalizeIndianMobile("98765432101"))
     }
 }

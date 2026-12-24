@@ -112,11 +112,10 @@ static struct whisper_context *whisper_init_from_asset(
         jobject assetManager,
         const char *asset_path
 ) {
-    LOGI("Loading model from asset '%s'\n", asset_path);
     AAssetManager *asset_manager = AAssetManager_fromJava(env, assetManager);
     AAsset *asset = AAssetManager_open(asset_manager, asset_path, AASSET_MODE_STREAMING);
     if (!asset) {
-        LOGW("Failed to open '%s'\n", asset_path);
+        LOGW("Failed to open model asset");
         return NULL;
     }
 
@@ -171,9 +170,9 @@ Java_com_whispercpp_whisper_WhisperLib_00024Companion_fullTranscribe(
 
     // The below adapted from the Objective-C iOS sample
     struct whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    params.print_realtime = true;
+    params.print_realtime = false;
     params.print_progress = false;
-    params.print_timestamps = true;
+    params.print_timestamps = false;
     params.print_special = false;
     params.translate = false;
     params.language = "en";

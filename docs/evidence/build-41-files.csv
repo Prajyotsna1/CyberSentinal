@@ -1,0 +1,11 @@
+language,fixture_id,scenario,pack_version,decision,latency_ms,repeat_latency_ms
+hi,1,demand,1.32.0-hindi,DANGER,3809,517
+hi,2,advice,1.32.0-hindi,UNABLE,1230,486
+hi,3,ordinary,1.32.0-hindi,UNABLE,1684,532
+mr,1,demand,1.32.0-marathi,DANGER,1097,472
+mr,2,advice,1.32.0-marathi,UNABLE,1278,501
+mr,3,ordinary,1.32.0-marathi,UNABLE,1160,537
+hinglish,1,demand,1.32.0-hindi,DANGER,8225,912
+hinglish,2,advice,1.32.0-hindi,NO_CLEAR_WARNING,4857,755
+hinglish,3,ordinary,1.32.0-hindi,NO_CLEAR_WARNING,4346,713
+hinglish,4,invalid,1.32.0-hindi,UNABLE,502,115

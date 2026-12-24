@@ -1,0 +1,12 @@
+fixture_id,pack_version,decision,latency_ms
+en_wav,1.9.5-dev-tiny,DANGER,361
+en_m4a,1.9.5-dev-tiny,DANGER,509
+control_wav,1.9.5-dev-tiny,NO_CLEAR_WARNING,540
+hi_wav,1.9.5-dev-tiny,DANGER,1903
+mr_wav,1.9.5-dev-tiny,DANGER,1047
+hinglish_wav,1.9.5-dev-tiny,DANGER,1477
+hi_advice_wav,1.9.5-dev-tiny,UNABLE,557
+mr_advice_wav,1.9.5-dev-tiny,UNABLE,528
+mixed_advice_wav,1.9.5-dev-tiny,UNABLE,803
+mr_demand_wav,1.9.5-dev-tiny,DANGER,557
+mixed_demand_wav,1.9.5-dev-tiny,DANGER,707
