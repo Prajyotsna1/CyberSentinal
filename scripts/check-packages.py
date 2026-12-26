@@ -72,6 +72,9 @@ def check_manifest(root, track, debug, device=False):
     app = root.find("application")
     require(app.get(ANDROID+"allowBackup") == "false" and app.get(ANDROID+"dataExtractionRules"),
             "Backup policy missing")
+    if not debug:
+        for flag in ("debuggable", "testOnly"):
+            require(app.get(ANDROID + flag, "false") == "false", f"Release has {flag} enabled")
     exports = {APP + ".MainActivity": None,
                "androidx.profileinstaller.ProfileInstallReceiver": "android.permission.DUMP"}
     if debug:
@@ -108,7 +111,9 @@ def inspect(path, track, debug, device=False):
     print("Checking", path.name, flush=True)
     with ZipFile(path) as archive:
         names = archive.namelist()
-        check_manifest(manifest(path, archive), track, debug, device)
+        require(len(names) == len(set(names)), "Duplicate archive entries")
+        root = manifest(path, archive)
+        check_manifest(root, track, debug, device)
         libs = {name for name in names if name.endswith(".so")}
         prefix = "base/" if path.suffix == ".aab" else ""
         for name, digest in {
@@ -184,6 +189,41 @@ def inspect(path, track, debug, device=False):
         run("zipalign", "-c", "-P", "16", "4", path)
         if debug:
             run("apksigner", "verify", path)
+    return root
+
+
+def audit(track, debug, device=False, extra_tasks=()):
+    """Build and inspect one variant. Release review also runs its matching JVM and lint tasks."""
+    mode = "debug" if debug else "release"
+    output = ROOT / "app/build/deviceCalls/outputs" if device else OUTPUT
+    variant = track + mode.title()
+    suffix = track.title() + mode.title()
+    tasks = [":app:assemble" + suffix]
+    if not debug:
+        tasks.append(":app:bundle" + suffix)
+    gradle = ["./gradlew", "--offline", "--max-workers=2"]
+    if device:
+        gradle.append("-PdeviceCalls=true")
+    graph = run(*gradle, *tasks, "--dry-run")
+    deps = run(*gradle, ":app:dependencies", "--configuration", variant + "RuntimeClasspath")
+    require(not re.search(r"shizuku|scrcpy|firebase|FAILED", graph + deps, re.I),
+            f"Forbidden or missing dependency in {variant}")
+    subprocess.run(gradle + tasks + list(extra_tasks), cwd=ROOT, check=True)
+    path = f"app-{track}-" + ("debug.apk" if debug else "release-unsigned.apk")
+    apk = output / "apk" / track / mode / path
+    root = inspect(apk, track, debug, device)
+    if device:
+        # Gradle may clean a previous variant's outputs when the device flag changes.
+        saved = ROOT / "out/m47/apks"
+        saved.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(apk, saved / path)
+    bundle = None
+    if not debug:
+        bundle = OUTPUT / "bundle" / variant / f"app-{track}-release.aab"
+        bundled = inspect(bundle, track, debug)
+        for attr in ("versionCode", "versionName"):
+            require(root.get(ANDROID + attr) == bundled.get(ANDROID + attr), "APK and bundle versions differ")
+    return apk, bundle, root, deps
 
 
 def main():
@@ -193,37 +233,13 @@ def main():
     args = parser.parse_args()
     debug = args.mode == "debug"
     tracks = ["standard", "connected", "lab"]
-    output = OUTPUT
     if args.device_calls:
         require(debug, "Device calls are debug only")
-        output = ROOT / "app/build/deviceCalls/outputs"
         tracks = ["phone", "pilot"]
     elif debug:
         tracks.extend(["phone", "pilot"])
     for track in tracks:
-        variant = track + args.mode.title()
-        suffix = track.title() + args.mode.title()
-        tasks = [":app:assemble" + suffix]
-        if not debug:
-            tasks.append(":app:bundle" + suffix)
-        gradle = ["./gradlew", "--offline", "--max-workers=2"]
-        if args.device_calls:
-            gradle.append("-PdeviceCalls=true")
-        graph = run(*gradle, *tasks, "--dry-run")
-        deps = run(*gradle, ":app:dependencies", "--configuration", variant + "RuntimeClasspath")
-        require(not re.search(r"shizuku|scrcpy|firebase|FAILED", graph + deps, re.I),
-                f"Forbidden or missing dependency in {variant}")
-        subprocess.run(gradle + tasks, cwd=ROOT, check=True)
-        path = f"app-{track}-" + ("debug.apk" if debug else "release-unsigned.apk")
-        apk = output / "apk" / track / args.mode / path
-        inspect(apk, track, debug, args.device_calls)
-        if args.device_calls:
-            # Gradle may clean a previous variant's outputs when the device flag changes.
-            saved = ROOT / "out/m47/apks"
-            saved.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(apk, saved / path)
-        if not debug:
-            inspect(OUTPUT / "bundle" / variant / f"app-{track}-release.aab", track, debug)
+        audit(track, debug, args.device_calls)
     print("Package checks passed for", args.mode)
 
 

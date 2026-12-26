@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Validate one M7 direct APK review. Only a complete, signed Go returns zero."""
+import argparse
+import csv
+from datetime import date
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tarfile
+from zipfile import BadZipFile, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = runpy.run_path(str(ROOT / "scripts/release-source.py"))
+APP = "com.example.scamcallmonitor"
+PACKAGES = {"standard": APP, "connected": APP + ".connected"}
+FILES = ("unsigned.apk", "unsigned.aab", "source.tar.gz", "inputs.sha256", "dependencies.txt")
+ROLES = ("engineering", "independent-qa", "privacy-legal", "release-owner")
+STAGES = (1, 5, 25, 100)
+BASE = ("devices", "M0", "M2-core", "M2-media", "M2-speed", "M2-usability", "D1", "D6", "accessibility",
+        "two-speaker-review", "help-destinations", "licences", "privacy-legal", "signing",
+        "channel", "closed-testing", "rollback")
+SCREENING = ("M1", "D2", "screening-policy")
+LANGUAGES = ("en", "hi", "mr", "hi-Latn")
+TIERS = ("4GB", "6-8GB", "above-8GB")
+
+
+def digest(path):
+    with path.open("rb") as data:
+        return hashlib.file_digest(data, "sha256").hexdigest()
+
+
+def gates(track, stage):
+    required = BASE + (SCREENING if track == "connected" else ())
+    return required + tuple(gate for n in STAGES if n < stage for gate in (f"stage-{n}", f"approval-{n}"))
+
+
+def scope(track):
+    screening = track == "connected"
+    return {"package": PACKAGES[track], "channel": "direct-apk",
+            "provider": "android-call-screening" if screening else "none",
+            "features": ["offline-checks", "manual-help"] + (["incoming-screening"] if screening else []),
+            "excluded": ["accounts", "dialler", "live-warnings", "automatic-ending", "lab", "pilot"]
+                        + ([] if screening else ["incoming-screening"]),
+            "limitations": "Compact arm64. Optional file readers require verified local packs. No call audio."}
+
+
+def draft(facts, build_hash):
+    track = facts["track"]
+    return {"schema": 1, "build_sha256": build_hash, "scope": scope(track),
+            "decision": "Hold", "date": date.today().isoformat(), "stage_percent": 1,
+            "release_apk_sha256": None, "signer_sha256": None,
+            "matrix": {lang: dict.fromkeys(TIERS, "Hold") for lang in LANGUAGES},
+            "evidence_sha256": dict.fromkeys(gates(track, 1)),
+            "rollback_owner": None, "open_defects": [], "stop_events": []}
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs), "Duplicate JSON key")
+    return obj
+
+
+def check_build(folder, review):
+    build = folder / "build.json"
+    raw = build.read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == review["build_sha256"], "Build record changed")
+    facts = json.loads(raw, object_pairs_hook=unique)
+    track = facts["track"]
+    require(track in PACKAGES and facts["package"] == PACKAGES[track], "Unsupported package")
+    require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", facts["revision"])
+            and type(facts["modified_inputs"]) is bool and facts["version_name"].strip()
+            and type(facts["version_code"]) is int and facts["version_code"] > 0
+            and 31 == facts["min_sdk"] <= facts["target_sdk"]
+            and "scam_model.json" in facts["assets_sha256"]
+            and all(re.fullmatch("[0-9a-f]{64}", d) for d in facts["assets_sha256"].values()),
+            "Incomplete source, SDK or model information")
+    require(facts["sha256"].keys() == set(FILES), "Incomplete build inventory")
+    for name in FILES:
+        require(digest(folder / name) == facts["sha256"][name], f"Changed {name}")
+    require(type(facts["release_jvm_passed"]) is int and facts["release_jvm_passed"] > 0
+            and facts["release_lint_issues"] == 0 and facts["apk_zipalign_kb"] == 16
+            and facts["elf_load_alignment"] and min(facts["elf_load_alignment"].values()) >= 16384,
+            "Incomplete release checks")
+    if not facts["modified_inputs"]:
+        SOURCE["verify"](ROOT, folder, facts["revision"])
+    return facts
+
+
+DEVICE_FIELDS = ("apk_sha256,kind,vendor,device,firmware,api,ram_tier,language,"
+                 "india_dual_sim,current_stable,d1,d6").split(",")
+CALL_FIELDS = "carrier,eligible,wrong_rejections,missed_deadlines,p95_ms,d2".split(",")
+
+
+def devices(rows, track, apk_hash):
+    connected = track == "connected"
+    header = DEVICE_FIELDS + (CALL_FIELDS if connected else [])
+    require(next(rows, None) == header, "Wrong device matrix header")
+    vendors, apis, coverage, stable = set(), set(), set(), set()
+    configurations = set()
+    dual_sim = False
+    for n, row in enumerate(rows, 2):
+        reason = f"Unqualified physical device row {n}"
+        require(len(row) == len(header) and all(v.strip() == v and v for v in row), reason)
+        data = dict(zip(header, row))
+        require(data["apk_sha256"] == apk_hash and data["kind"] == "physical"
+                and data["d1"] == data["d6"] == "pass" and data["india_dual_sim"] in ("0", "1")
+                and data["current_stable"] in ("0", "1") and re.fullmatch("[0-9]{2}", data["api"]), reason)
+        api = int(data["api"])
+        require(api >= 31, reason)
+        configuration = tuple(data.get(k) for k in
+                              ("vendor", "device", "firmware", "api", "ram_tier", "language", "carrier"))
+        require(configuration not in configurations, f"Duplicate configuration at row {n}")
+        configurations.add(configuration)
+        apis.add(api)
+        if data["current_stable"] == "1":
+            stable.add(api)
+        vendors.add(data["vendor"].casefold())
+        coverage.add((data["language"], data["ram_tier"]))
+        dual_sim |= data["india_dual_sim"] == "1"
+        if connected:
+            require(data["d2"] == "pass" and re.fullmatch("[1-9][0-9]*", data["eligible"])
+                    and int(data["eligible"]) >= 50 and data["wrong_rejections"] == "0"
+                    and data["missed_deadlines"] == "0" and re.fullmatch("[0-9]+", data["p95_ms"])
+                    and int(data["p95_ms"]) < 500, reason)
+    require(len(vendors) >= 3 and dual_sim and {31, 33, 34, 35, 36} <= apis
+            and len(stable) == 1 and min(stable) >= 36, "Incomplete D1 physical coverage")
+    require(coverage == {(lang, ram) for lang in LANGUAGES for ram in TIERS},
+            "Device matrix does not cover the release scope")
+
+
+def evidence_path(folder, gate):
+    if gate.startswith("approval-"):
+        return folder / "prior" / gate.removeprefix("approval-") / "review.json"
+    return folder / "evidence" / ("devices.csv" if gate == "devices" else gate + ".md")
+
+
+def evidence_hashes(folder, track, stage):
+    require(type(stage) is int and stage in STAGES, "Unknown rollout stage")
+    result = {}
+    for name in gates(track, stage):
+        path = evidence_path(folder, name)
+        result[name] = digest(path) if path.is_file() else None
+    return result
+
+
+def blockers(folder, review, facts):
+    track = facts["track"]
+    template = draft(facts, review["build_sha256"])
+    require(review.keys() == template.keys() and type(review["schema"]) is int and review["schema"] == 1
+            and review["scope"] == template["scope"], "Unexpected review scope or schema")
+    stage = review["stage_percent"]
+    require(type(stage) is int and stage in STAGES, "Unknown rollout stage")
+    required = gates(track, stage)
+    require(set(required) == review["evidence_sha256"].keys(), "Wrong evidence list for track or stage")
+    require(date.fromisoformat(review["date"]) <= date.today(), "Future decision")
+    states = {"Hold", "Excluded", "Go"}
+    require(review["decision"] in states, "Invalid decision")
+    matrix = review["matrix"]
+    require(matrix.keys() == set(LANGUAGES) and all(row.keys() == set(TIERS)
+            and set(row.values()) <= states for row in matrix.values()), "Invalid decision matrix")
+    reasons = []
+    if review["decision"] != "Go":
+        reasons.append("Decision is " + review["decision"])
+    if any(value != "Go" for row in matrix.values() for value in row.values()):
+        reasons.append("Language or device tier still on Hold or Excluded")
+    if "preview" in facts["version_name"].lower():
+        reasons.append("Development preview version")
+    if facts["modified_inputs"]:
+        reasons.append("Release inputs differ from the committed revision")
+    if not review["release_apk_sha256"] or not review["signer_sha256"]:
+        reasons.append("No signed release APK and certificate")
+    if not isinstance(review["rollback_owner"], str) or not review["rollback_owner"].strip():
+        reasons.append("No rollback owner")
+    for field in ("open_defects", "stop_events"):
+        require(isinstance(review[field], list), f"Invalid {field}")
+        if review[field]:
+            reasons.append(f"Unresolved {field.replace('_', ' ')}")
+    missing = []
+    for gate in required:
+        expected = review["evidence_sha256"][gate]
+        if expected is None:
+            missing.append(gate)
+            continue
+        path = evidence_path(folder, gate)
+        require(digest(path) == expected and path.read_bytes().strip(), f"Missing or changed {gate} evidence")
+        if gate == "devices":
+            with path.open(newline="", encoding="utf-8") as data:
+                devices(csv.reader(data, strict=True), track, review["release_apk_sha256"])
+    if missing:
+        reasons.append("Missing evidence for " + ", ".join(missing))
+    return reasons
+
+
+def check_apk(folder, review, facts, trust):
+    final = folder / "release.apk"
+    require(digest(final) == review["release_apk_sha256"], "Release APK changed")
+    pin = (trust / "apk-cert.sha256").read_text().strip()
+    require(re.fullmatch("[0-9a-f]{64}", pin) and pin == review["signer_sha256"], "Wrong signer pin")
+    certs = subprocess.check_output(["apksigner", "verify", "--print-certs", final], text=True)
+    require(re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)$", certs, re.M) == [pin]
+            and "android debug" not in certs.lower(), "Unexpected APK signer")
+    # With minSdk 31 use APK signing blocks only. No archive entries can be added or replaced.
+    with ZipFile(folder / "unsigned.apk") as original, ZipFile(final) as signed:
+        require(sorted(original.namelist()) == sorted(signed.namelist())
+                and all(original.read(n) == signed.read(n) for n in original.namelist()),
+                "Signed payload differs from the audited APK")
+    checker = runpy.run_path(str(Path(__file__).with_name("check-packages.py")))
+    manifest = checker["inspect"](final, facts["track"], False)
+    android = checker["ANDROID"]
+    sdk = manifest.find("uses-sdk")
+    require(manifest.get(android + "versionName") == facts["version_name"]
+            and int(manifest.attrib[android + "versionCode"]) == facts["version_code"]
+            and int(sdk.attrib[android + "minSdkVersion"]) == facts["min_sdk"]
+            and int(sdk.attrib[android + "targetSdkVersion"]) == facts["target_sdk"],
+            "Release version or SDK mismatch")
+
+
+def check_signatures(folder, raw, trust):
+    # The approved signers file is supplied independently by the release environment.
+    keys = set()
+    for role in ROLES:
+        result = subprocess.check_output(
+            ["ssh-keygen", "-Y", "verify", "-f", trust / "allowed_signers",
+             "-I", role, "-n", "cybersentinel-m7-" + role, "-s", folder / f"{role}.sig"],
+            input=raw)
+        key = re.search(rb"key (SHA256:\S+)", result)
+        require(key and key[1] not in keys, "Four distinct reviewer keys required")
+        keys.add(key[1])
+
+
+def check_prior_reviews(folder, review, facts, trust):
+    # Each signed step binds the preceding approvals as well as the observed rollout reports.
+    previous_date = date.min
+    for stage in STAGES:
+        if stage == review["stage_percent"]:
+            break
+        gate = f"approval-{stage}"
+        path = evidence_path(folder, gate)
+        raw = path.read_bytes()
+        require(hashlib.sha256(raw).hexdigest() == review["evidence_sha256"][gate],
+                f"Changed {stage}% approval")
+        prior = json.loads(raw, object_pairs_hook=unique)
+        require(prior["stage_percent"] == stage and all(
+            prior[key] == review[key] for key in ("build_sha256", "release_apk_sha256", "signer_sha256")),
+            f"Wrong release or stage in {stage}% approval")
+        require(not blockers(folder, prior, facts), f"No Go for {stage}%")
+        issued = date.fromisoformat(prior["date"])
+        require(previous_date <= issued <= date.fromisoformat(review["date"]), "Out-of-order approvals")
+        previous_date = issued
+        check_signatures(path.parent, raw, trust)
+
+
+def check(folder, trust, show_hashes=False):
+    raw = (folder / "review.json").read_bytes()
+    review = json.loads(raw, object_pairs_hook=unique)
+    facts = check_build(folder, review)
+    if show_hashes:
+        print(json.dumps(evidence_hashes(folder, facts["track"], review["stage_percent"]), indent=2))
+        return 1  # Printing draft values never authorizes a rollout.
+    reasons = blockers(folder, review, facts)
+    if reasons:
+        print(f"{facts['package']} · no rollout")
+        for reason in reasons:
+            print("-", reason)
+        return 1
+    require(trust is not None and not trust.is_relative_to(folder), "Supply independent --trust directory")
+    check_signatures(folder, raw, trust)
+    check_prior_reviews(folder, review, facts, trust)
+    check_apk(folder, review, facts, trust)
+    print(f"Go for {facts['package']} at {review['stage_percent']}% only · {review['release_apk_sha256']}")
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--trust", type=Path, help="independent directory with allowed_signers and apk-cert.sha256")
+    parser.add_argument("--show-hashes", action="store_true", help="print evidence_sha256 for review, exit 1")
+    args = parser.parse_args()
+    try:
+        raise SystemExit(check(args.folder.resolve(), args.trust.resolve() if args.trust else None, args.show_hashes))
+    except (ValueError, TypeError, AttributeError, KeyError, OSError, csv.Error, BadZipFile, EOFError, tarfile.TarError,
+            subprocess.CalledProcessError) as error:
+        parser.exit(2, f"Invalid release review: {error}\n")
