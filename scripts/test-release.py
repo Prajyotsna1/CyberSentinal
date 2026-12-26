@@ -3,6 +3,7 @@
 import contextlib
 import csv
 from functools import partial
+import hashlib
 import io
 import itertools
 import json
@@ -71,6 +72,36 @@ class SourceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "NUL-corrupted"):
                 self.snapshot(False)
 
+    def test_repo_scan_recognizes_the_five_non_android_failures_together(self):
+        names = ("CyberSentinel-2.0-PRD.pdf", "SETUP_AND_TESTING_GUIDE.md",
+                 "backend/firestore.rules", "backend/test/contract.test.js", "backend/test/emulator.test.js")
+        for name in names:
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"\0" * 512)
+        self.git("add", "--", *names)
+        with self.assertRaises(ValueError) as caught:
+            self.source["scan"](self.repo, None)
+        for name in names:
+            self.assertIn(name, str(caught.exception))
+        self.commit()
+        for name in names:
+            (self.repo / name).write_bytes(b"%PDF-1.7\n\0\n%%EOF" if name.endswith(".pdf") else b"text")
+        self.git("add", "--", *names)
+        self.assertEqual(len(self.source["scan"](self.repo, None)), 6)
+        with self.assertRaisesRegex(ValueError, "firestore.rules"):
+            self.snapshot()
+        self.assertFalse(self.output.exists())
+        self.commit()
+        self.snapshot()
+        self.assertNotIn(b"backend/firestore.rules", (self.output / "inputs.sha256").read_bytes())
+
+    def test_partial_nul_text_and_truncated_pdf_rejected_but_binary_data_allowed(self):
+        for name, data in (("b.rules", b"rule\0"), ("b.js", b"\0test"), ("c.pdf", b"%PDF-1.7")):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.source["fingerprint"](name, data, False)
+        self.source["fingerprint"]("audio.wav", b"RIFF\0\0", False)
+
     def test_index_flags_and_untracked_inputs_cannot_hide_drift(self):
         self.git("update-index", "--assume-unchanged", "app/build.gradle.kts")
         self.gradle.write_text("plugins { /* changed */ }")
@@ -115,12 +146,13 @@ def matrix(connected):
 class ReviewTest(unittest.TestCase):
     def setUp(self):
         # SourceTest uses a real local repository. These tests use tiny stand-in build files.
-        self.enterContext(patch.dict(POLICY["SOURCE"], {"verify": lambda *_: None}))
+        self.enterContext(patch.dict(POLICY["SOURCE"], {"verify": lambda *_: None, "scan": lambda *_: None}))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name) / "packet"
         self.trust = Path(tmp.name) / "trust"
         self.trust.mkdir()
+        (self.trust / "stopped-apks.json").write_text("{}")
         (self.folder / "evidence").mkdir(parents=True)
         for name in POLICY["FILES"]:
             (self.folder / name).write_text(name)
@@ -151,17 +183,41 @@ class ReviewTest(unittest.TestCase):
                 data = dict(self.review, stage_percent=prior,
                             evidence_sha256=POLICY["evidence_hashes"](self.folder, track, prior))
                 path.write_text(json.dumps(data))
+            elif gate == "rollback" or gate.startswith("stage-"):
+                self.operations(track, gate)
             else:
                 path.write_text("Synthetic " + gate)
         self.review["evidence_sha256"] = POLICY["evidence_hashes"](self.folder, track, stage)
 
+    def operations(self, track, gate):
+        path = POLICY["evidence_path"](self.folder, gate)
+        report = path.with_suffix(".md")
+        report.write_text("Synthetic " + gate)
+        record = POLICY["operations_template"](track, gate)
+        record.update(apk_sha256=self.review["release_apk_sha256"], report_sha256=POLICY["digest"](report),
+                      date="2024-12-01" if gate == "rollback" else self.review["date"])
+        if gate == "rollback":
+            record.update(owner="ops", witness="qa", checks=dict.fromkeys(record["checks"], True))
+        else:
+            approval = POLICY["evidence_path"](self.folder, gate.replace("stage-", "approval-"))
+            record.update(approval_sha256=POLICY["digest"](approval), observed_installations=5,
+                          incidents=dict.fromkeys(record["incidents"], 0))
+        path.write_text(json.dumps(record))
+
+    def edit_record(self, gate, change):
+        path = POLICY["evidence_path"](self.folder, gate)
+        record = json.loads(path.read_bytes())
+        change(record)
+        path.write_text(json.dumps(record))
+        self.review["evidence_sha256"][gate] = POLICY["digest"](path)
+
     def blockers(self):
         return POLICY["blockers"](self.folder, self.review, self.facts)
 
-    def check(self, trust=None):
+    def check(self, trust=None, monitor=False):
         (self.folder / "review.json").write_text(json.dumps(self.review))
         with contextlib.redirect_stdout(io.StringIO()):
-            return POLICY["check"](self.folder, trust)
+            return POLICY["check"](self.folder, trust, monitor=monitor)
 
     def test_hold_and_excluded_are_never_go(self):
         self.assertEqual(self.check(), 1)
@@ -206,7 +262,7 @@ class ReviewTest(unittest.TestCase):
 
     def test_safety_stops_and_incomplete_rollback(self):
         self.complete()
-        for key, value in [("rollback_owner", " "), ("stop_events", ["unauthorized-exposure"]),
+        for key, value in [("stop_events", ["unauthorized-exposure"]),
                            ("open_defects", ["unresolved"]), ("signer_sha256", None)]:
             with self.subTest(key=key), patch.dict(self.review, {key: value}):
                 self.assertTrue(self.blockers())
@@ -214,6 +270,82 @@ class ReviewTest(unittest.TestCase):
         self.assertTrue(self.blockers())
         self.facts.update(version_name="2.0", modified_inputs=True)
         self.assertTrue(self.blockers())
+
+    def test_rollback_requires_matching_package_owner_witness_and_report(self):
+        for key, value in (("owner", "someone"), ("witness", " OPS "), ("package", "other"),
+                           ("apk_sha256", PIN), ("date", "2999-01-01"), ("report_sha256", PIN)):
+            self.complete()
+            self.edit_record("rollback", lambda r: r.update({key: value}))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.blockers()
+        self.complete()
+        self.review["rollback_owner"] = " "
+        with self.assertRaises(ValueError):
+            self.blockers()
+
+    def test_every_failed_rehearsal_step_holds_release(self):
+        for step in (*POLICY["REHEARSAL"], "screening_disabled"):
+            self.complete("connected")
+            self.edit_record("rollback", lambda r: r["checks"].update({step: False}))
+            with self.subTest(step=step):
+                self.assertIn("Rollback rehearsal failed", self.blockers())
+        self.complete("connected")
+        self.edit_record("rollback", lambda r: r["checks"].pop("screening_disabled"))
+        with self.assertRaises(ValueError):
+            self.blockers()
+
+    def test_monitoring_is_bound_to_the_prior_approval_and_observation_period(self):
+        for key, value in (("approval_sha256", PIN), ("stage_percent", 25), ("observed_installations", 0),
+                           ("observed_installations", True), ("incidents", {}), ("date", "2000-01-01")):
+            self.complete(stage=5)
+            self.edit_record("stage-1", lambda r: r.update({key: value}))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                self.blockers()
+        self.complete(stage=5)
+        (self.folder / "evidence/stage-1.md").write_text("new observation")
+        with self.assertRaisesRegex(ValueError, "report"):
+            self.blockers()
+
+    def test_monitoring_cannot_hide_incidents_behind_an_empty_review_stop_list(self):
+        for event in POLICY["INCIDENTS"]:
+            self.complete(stage=25)
+            self.edit_record("stage-5", lambda r: r["incidents"].update({event: 1}))
+            with self.subTest(event=event):
+                self.assertIn("Stop event reported at 5%", self.blockers())
+        for bad in (-1, False, "0", None):
+            self.complete(stage=5)
+            self.edit_record("stage-1", lambda r: r["incidents"].update(false_coverage=bad))
+            with self.assertRaises(ValueError):
+                self.blockers()
+
+    def test_invalid_or_missing_external_stop_list_fails_closed(self):
+        path = self.trust / "stopped-apks.json"
+        for text in ("[]", '{"bad":"operator_hold"}', json.dumps({APK: "unknown"})):
+            path.write_text(text)
+            with self.assertRaises(ValueError):
+                POLICY["stopped"](self.trust, self.review, self.facts)
+        path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            POLICY["stopped"](self.trust, self.review, self.facts)
+        path.symlink_to(self.folder / "build.json")
+        with self.assertRaises(ValueError):
+            POLICY["stopped"](self.trust, self.review, self.facts)
+
+    def test_monitoring_after_full_rollout_is_bound_to_the_final_review(self):
+        self.complete(stage=100)
+        raw = json.dumps(self.review).encode()
+        record = POLICY["operations_template"]("standard", "stage-100")
+        report = self.folder / "evidence/stage-100.md"
+        report.write_text("Synthetic final monitoring")
+        record.update(apk_sha256=APK, date=self.review["date"], report_sha256=POLICY["digest"](report),
+                      approval_sha256=hashlib.sha256(raw).hexdigest(), observed_installations=8,
+                      incidents=dict.fromkeys(POLICY["INCIDENTS"], 0))
+        validate = partial(POLICY["operations_result"], self.folder, "stage-100", record, self.review, "standard")
+        self.assertIsNone(validate(raw))
+        with self.assertRaisesRegex(ValueError, "monitoring approval"):
+            validate(raw + b" ")
+        record["incidents"]["emergency_interference"] = 1
+        self.assertEqual(validate(raw), "Stop event reported at 100%")
 
     def test_each_stage_requires_evidence_from_all_previous_reviews(self):
         for stage in POLICY["STAGES"]:
@@ -326,7 +458,8 @@ class ReviewTest(unittest.TestCase):
         self.review["release_apk_sha256"] = POLICY["digest"](self.folder / "release.apk")
         devices = self.folder / "evidence/devices.csv"
         devices.write_text(devices.read_text().replace(APK, self.review["release_apk_sha256"]))
-        self.review["evidence_sha256"]["devices"] = POLICY["digest"](devices)
+        self.operations("standard", "rollback")
+        self.review["evidence_sha256"] = POLICY["evidence_hashes"](self.folder, "standard", 1)
         (self.trust / "apk-cert.sha256").write_text(PIN)
         manifest = ET.Element("manifest", versionName="2.0", versionCode="100")
         ET.SubElement(manifest, "uses-sdk", minSdkVersion="31", targetSdkVersion="36")
@@ -338,6 +471,26 @@ class ReviewTest(unittest.TestCase):
         with patch("runpy.run_path", return_value=checker), patch("subprocess.check_output", side_effect=verify) as calls:
             self.assertEqual(self.check(self.trust), 0)
             self.assertEqual([c.args[0][0] for c in calls.call_args_list], ["ssh-keygen"] * 4 + ["apksigner"])
+            for key in (self.review["release_apk_sha256"], self.facts["sha256"]["unsigned.apk"]):
+                (self.trust / "stopped-apks.json").write_text(json.dumps({key: "operator_hold"}))
+                self.assertEqual(self.check(self.trust), 1)
+            (self.trust / "stopped-apks.json").write_text(json.dumps({PIN: "false_coverage"}))
+            self.assertEqual(self.check(self.trust), 0)
+            with self.assertRaises(FileNotFoundError):
+                self.check(self.trust, monitor=True)
+            report = self.folder / "evidence/stage-1.md"
+            report.write_text("Synthetic monitoring")
+            record = POLICY["operations_template"]("standard", "stage-1")
+            record.update(apk_sha256=self.review["release_apk_sha256"], date=self.review["date"],
+                          report_sha256=POLICY["digest"](report), observed_installations=8,
+                          approval_sha256=POLICY["digest"](self.folder / "review.json"),
+                          incidents=dict.fromkeys(POLICY["INCIDENTS"], 0))
+            report.with_suffix(".json").write_text(json.dumps(record))
+            self.assertEqual(self.check(self.trust, monitor=True), 0)
+            record["incidents"]["unintended_disconnect"] = 1
+            report.with_suffix(".json").write_text(json.dumps(record))
+            self.assertEqual(self.check(self.trust), 1)
+            self.assertEqual(self.check(self.trust, monitor=True), 1)
 
     def test_changed_payload_or_untrusted_certificate(self):
         self.complete()

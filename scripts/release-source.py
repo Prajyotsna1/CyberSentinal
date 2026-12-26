@@ -1,4 +1,5 @@
-"""Compare Android release inputs with actual Git objects, independently of the index."""
+"""Scan tracked Git blobs for corruption or compare Android release inputs to Git."""
+import argparse
 import hashlib
 import io
 from pathlib import Path
@@ -13,7 +14,7 @@ INPUTS = ("app/src", "app/build.gradle.kts", "app/proguard-rules.pro", "gradle",
           "scripts/check-standard.sh", "scripts/check-packages.py", "scripts/prepare-release.py",
           "scripts/check-release.py", "scripts/release-source.py", "scripts/test-release.py")
 TEXT = {".kt", ".kts", ".java", ".gradle", ".properties", ".toml", ".xml", ".json", ".pro",
-        ".py", ".sh", ".cpp", ".h", ".c", ".bat", ".md"}
+        ".py", ".sh", ".cpp", ".h", ".c", ".bat", ".md", ".js", ".mjs", ".rules"}
 
 
 def git(root, *args, data=None):
@@ -21,35 +22,60 @@ def git(root, *args, data=None):
 
 
 def fingerprint(name, data, executable):
-    text = Path(name).suffix in TEXT or name in ("LICENSE", "gradlew")
+    suffix = Path(name).suffix.lower()
+    text = suffix in TEXT or name in ("LICENSE", "gradlew")
     if (text and (b"\0" in data or not data.strip())) or (data and not data.strip(b"\0")):
         raise ValueError(f"Empty or NUL-corrupted release input: {name}")
+    if suffix == ".pdf" and not (data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")):
+        raise ValueError(f"Missing PDF header or trailer: {name}")
     return hashlib.sha256(data).hexdigest(), len(data), executable
 
 
-def committed(root, revision):
-    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
-        raise ValueError("Expected a full Git revision")
-    if git(root, "rev-parse", "--verify", revision + "^{commit}").decode().strip() != revision:
-        raise ValueError("Expected a commit object")
+def scan(root, revision, paths=()):
+    """Read the index directly for --staged, otherwise read the specified commit."""
+    if revision is None:
+        rows = git(root, "ls-files", "--stage", "-z", "--", *paths)
+    else:
+        if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
+            raise ValueError("Expected a full Git revision")
+        if git(root, "rev-parse", "--verify", revision + "^{commit}").decode().strip() != revision:
+            raise ValueError("Expected a commit object")
+        rows = git(root, "ls-tree", "-rz", revision, "--", *paths)
     entries = []
-    for row in git(root, "ls-tree", "-rz", revision, "--", *INPUTS).split(b"\0"):
+    for row in rows.split(b"\0"):
         if row:
             meta, path = row.split(b"\t", 1)
-            mode, kind, oid = meta.split()
-            if kind != b"blob" or mode not in (b"100644", b"100755") or b"\n" in path:
-                raise ValueError("Unsupported Git release input")
+            if revision is None:
+                mode, oid, stage = meta.split()
+                if stage != b"0":
+                    raise ValueError("Unresolved index entries")
+            else:
+                mode, _, oid = meta.split()
+            if mode not in (b"100644", b"100755") or b"\n" in path:
+                raise ValueError(f"Unsupported Git input: {path!r}")
             entries.append((path.decode(), oid, mode == b"100755"))
-    # One batch also works for staged changes, assume-unchanged files and a damaged HEAD
-    # masked by a good working copy. Never rely on git status for byte identity.
-    objects = io.BytesIO(git(root, "cat-file", "--batch", data=b"".join(o + b"\n" for _, o, _ in entries)))
-    result = {}
-    for name, oid, executable in entries:
-        actual, kind, size = objects.readline().split()
-        data = objects.read(int(size))
-        if actual != oid or kind != b"blob" or objects.read(1) != b"\n":
-            raise ValueError("Incomplete Git object stream")
-        result[name] = fingerprint(name, data, executable)
+    result, failures = {}, []
+    for offset in range(0, len(entries), 256):
+        batch = entries[offset:offset + 256]
+        objects = io.BytesIO(git(root, "cat-file", "--batch", data=b"".join(o + b"\n" for _, o, _ in batch)))
+        for name, oid, executable in batch:
+            actual, kind, size = objects.readline().split()
+            data = objects.read(int(size))
+            if actual != oid or kind != b"blob" or objects.read(1) != b"\n":
+                raise ValueError("Incomplete Git object stream")
+            try:
+                result[name] = fingerprint(name, data, executable)
+            except ValueError as error:
+                failures.append(str(error))
+    if failures:
+        raise ValueError("\n".join(failures))
+    if not result:
+        raise ValueError("No tracked files")
+    return result
+
+
+def committed(root, revision):
+    result = scan(root, revision, INPUTS)
     if "app/build.gradle.kts" not in result:
         raise ValueError("Missing committed app/build.gradle.kts")
     return result
@@ -61,6 +87,8 @@ def manifest(files):
 
 def snapshot(root, work, output, require_clean=False):
     revision = git(root, "rev-parse", "HEAD").decode().strip()
+    # Inspect the entire frozen tree without adding non-Android files to the archive.
+    scan(root, revision)
     expected = committed(root, revision)
     files = {}
     names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *INPUTS)
@@ -101,3 +129,19 @@ def verify(root, folder, revision):
                 raise ValueError("Release archive differs from Git")
     if expected:
         raise ValueError("Missing release source files")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--staged", action="store_true", help="check the proposed Git index tree")
+    group.add_argument("--revision", default="HEAD", help="commit to check (default HEAD)")
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    try:
+        revision = None if args.staged else git(
+            root, "rev-parse", "--verify", "--end-of-options", args.revision + "^{commit}").decode().strip()
+        files = scan(root, revision)
+        print(f"Checked {len(files)} tracked files in {revision or 'the Git index'}")
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(2, f"Source integrity check failed: {error}\n")

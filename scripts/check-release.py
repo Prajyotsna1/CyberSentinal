@@ -4,6 +4,7 @@ import argparse
 import csv
 from datetime import date
 import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -25,6 +26,9 @@ BASE = ("devices", "M0", "M2-core", "M2-media", "M2-speed", "M2-usability", "D1"
 SCREENING = ("M1", "D2", "screening-policy")
 LANGUAGES = ("en", "hi", "mr", "hi-Latn")
 TIERS = ("4GB", "6-8GB", "above-8GB")
+INCIDENTS = ("unintended_disconnect", "emergency_interference", "unauthorized_exposure",
+             "screening_deadline_pattern", "false_coverage")
+REHEARSAL = ("distribution_halted", "upgrade_verified", "calling_available", "help_available")
 
 
 def digest(path):
@@ -34,7 +38,7 @@ def digest(path):
 
 def gates(track, stage):
     required = BASE + (SCREENING if track == "connected" else ())
-    return required + tuple(gate for n in STAGES if n < stage for gate in (f"stage-{n}", f"approval-{n}"))
+    return required + tuple(gate for n in STAGES if n < stage for gate in (f"approval-{n}", f"stage-{n}"))
 
 
 def scope(track):
@@ -139,7 +143,76 @@ def devices(rows, track, apk_hash):
 def evidence_path(folder, gate):
     if gate.startswith("approval-"):
         return folder / "prior" / gate.removeprefix("approval-") / "review.json"
+    if gate == "rollback" or gate.startswith("stage-"):
+        return folder / "evidence" / (gate + ".json")
     return folder / "evidence" / ("devices.csv" if gate == "devices" else gate + ".md")
+
+
+def operations_template(track, gate):
+    record = {"package": PACKAGES[track], "apk_sha256": None, "date": None, "report_sha256": None}
+    if gate == "rollback":
+        checks = REHEARSAL + (("screening_disabled",) if track == "connected" else ())
+        return dict(record, owner=None, witness=None, checks=dict.fromkeys(checks))
+    stage = int(gate.removeprefix("stage-"))
+    require(stage in STAGES, "Unknown monitoring stage")
+    return dict(record, stage_percent=stage, approval_sha256=None,
+                observed_installations=None, incidents=dict.fromkeys(INCIDENTS))
+
+
+def operations_result(folder, gate, record, review, track, current_approval=None):
+    """Validate the summary and its detailed report. Return any safety hold."""
+    template = operations_template(track, gate)
+    require(record.keys() == template.keys() and record["package"] == template["package"]
+            and re.fullmatch("[a-f0-9]{64}", record["apk_sha256"])
+            and record["apk_sha256"] == review["release_apk_sha256"], f"Wrong {gate} scope")
+    report = (folder / "evidence" / (gate + ".md")).read_bytes()
+    require(report.strip() and b"\0" not in report and hashlib.sha256(report).hexdigest() == record["report_sha256"],
+            f"Missing or changed {gate} report")
+    observed = date.fromisoformat(record["date"])
+    latest = date.today() if current_approval is not None else date.fromisoformat(review["date"])
+    require(observed <= latest, f"{gate} evidence is too recent for this decision")
+    if gate == "rollback":
+        owner, witness = record["owner"], record["witness"]
+        require(owner == review["rollback_owner"] and owner.strip() and witness.strip()
+                and owner.strip().casefold() != witness.strip().casefold(), "Invalid rollback owner or witness")
+        checks = record["checks"]
+        require(checks.keys() == template["checks"].keys() and all(type(v) is bool for v in checks.values()),
+                "Incomplete rollback exercise")
+        if not all(checks.values()):
+            return "Rollback rehearsal failed"
+    else:
+        stage = template["stage_percent"]
+        approval = f"approval-{stage}"
+        if current_approval is None:
+            prior = evidence_path(folder, approval).read_bytes()
+            approval_hash = review["evidence_sha256"][approval]
+        else:
+            require(stage == review["stage_percent"], "Wrong current monitoring stage")
+            prior = current_approval
+            approval_hash = hashlib.sha256(prior).hexdigest()
+        require(type(record["stage_percent"]) is int and record["stage_percent"] == stage
+                and record["approval_sha256"] == approval_hash == hashlib.sha256(prior).hexdigest(),
+                f"Wrong {stage}% monitoring approval")
+        issued = json.loads(prior, object_pairs_hook=unique)["date"]
+        require(date.fromisoformat(issued) <= observed, f"Monitoring predates {stage}% approval")
+        counts = record["incidents"]
+        require(type(record["observed_installations"]) is int and record["observed_installations"] > 0
+                and counts.keys() == set(INCIDENTS) and all(type(v) is int and v >= 0 for v in counts.values()),
+                f"Incomplete {stage}% monitoring")
+        if any(counts.values()):
+            return f"Stop event reported at {stage}%"
+    return None
+
+
+def stopped(trust, review, facts):
+    # Operations can withdraw a previously signed decision without modifying the packet.
+    path = trust / "stopped-apks.json"
+    require(not path.is_symlink(), "Stop list must be managed inside the trust directory")
+    entries = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    require(isinstance(entries, dict) and all(
+        re.fullmatch("[a-f0-9]{64}", key) and value in INCIDENTS + ("operator_hold",)
+        for key, value in entries.items()), "Invalid operations stop list")
+    return any(value in entries for value in (review["release_apk_sha256"], facts["sha256"]["unsigned.apk"]))
 
 
 def evidence_hashes(folder, track, stage):
@@ -190,10 +263,18 @@ def blockers(folder, review, facts):
             missing.append(gate)
             continue
         path = evidence_path(folder, gate)
-        require(digest(path) == expected and path.read_bytes().strip(), f"Missing or changed {gate} evidence")
+        raw = path.read_bytes()
+        require(hashlib.sha256(raw).hexdigest() == expected and raw.strip() and b"\0" not in raw,
+                f"Missing or changed {gate} evidence")
         if gate == "devices":
-            with path.open(newline="", encoding="utf-8") as data:
-                devices(csv.reader(data, strict=True), track, review["release_apk_sha256"])
+            data = io.StringIO(raw.decode("utf-8"), newline="")
+            devices(csv.reader(data, strict=True), track, review["release_apk_sha256"])
+        elif gate == "rollback" or gate.startswith("stage-"):
+            if gate.startswith("stage-") and review["evidence_sha256"][gate.replace("stage-", "approval-")] is None:
+                continue  # The missing approval already blocks the decision.
+            reason = operations_result(folder, gate, json.loads(raw, object_pairs_hook=unique), review, track)
+            if reason:
+                reasons.append(reason)
     if missing:
         reasons.append("Missing evidence for " + ", ".join(missing))
     return reasons
@@ -258,7 +339,7 @@ def check_prior_reviews(folder, review, facts, trust):
         check_signatures(path.parent, raw, trust)
 
 
-def check(folder, trust, show_hashes=False):
+def check(folder, trust, show_hashes=False, monitor=False):
     raw = (folder / "review.json").read_bytes()
     review = json.loads(raw, object_pairs_hook=unique)
     facts = check_build(folder, review)
@@ -272,9 +353,23 @@ def check(folder, trust, show_hashes=False):
             print("-", reason)
         return 1
     require(trust is not None and not trust.is_relative_to(folder), "Supply independent --trust directory")
+    SOURCE["scan"](ROOT, facts["revision"])
     check_signatures(folder, raw, trust)
     check_prior_reviews(folder, review, facts, trust)
     check_apk(folder, review, facts, trust)
+    # Current observations follow the signed decision. They can stop a rollout,
+    # never increase its scope. The next approval signs their digest.
+    gate = f"stage-{review['stage_percent']}"
+    path = evidence_path(folder, gate)
+    if monitor or path.exists() or path.with_suffix(".md").exists():
+        record = json.loads(path.read_bytes(), object_pairs_hook=unique)
+        reason = operations_result(folder, gate, record, review, facts["track"], raw)
+        if reason:
+            print(f"{facts['package']} · no rollout. {reason}")
+            return 1
+    if stopped(trust, review, facts):
+        print(f"{facts['package']} · no rollout. Operations stopped this APK.")
+        return 1
     print(f"Go for {facts['package']} at {review['stage_percent']}% only · {review['release_apk_sha256']}")
     return 0
 
@@ -283,10 +378,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--trust", type=Path, help="independent directory with allowed_signers and apk-cert.sha256")
-    parser.add_argument("--show-hashes", action="store_true", help="print evidence_sha256 for review, exit 1")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--show-hashes", action="store_true", help="print evidence_sha256 for review, exit 1")
+    mode.add_argument("--monitor", action="store_true", help="require the current stage monitoring report")
     args = parser.parse_args()
     try:
-        raise SystemExit(check(args.folder.resolve(), args.trust.resolve() if args.trust else None, args.show_hashes))
+        raise SystemExit(check(args.folder.resolve(), args.trust.resolve() if args.trust else None,
+                               args.show_hashes, args.monitor))
     except (ValueError, TypeError, AttributeError, KeyError, OSError, csv.Error, BadZipFile, EOFError, tarfile.TarError,
             subprocess.CalledProcessError) as error:
         parser.exit(2, f"Invalid release review: {error}\n")

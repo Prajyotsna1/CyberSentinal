@@ -104,6 +104,11 @@ def prepare(track, output, require_clean=False):
         (output / "evidence").mkdir()
         fields = review["DEVICE_FIELDS"] + (review["CALL_FIELDS"] if track == "connected" else [])
         (output / "evidence/devices.csv").write_text(",".join(fields) + "\n")
+        templates = output / "templates"
+        templates.mkdir()
+        for gate in ["rollback"] + [f"stage-{stage}" for stage in review["STAGES"]]:
+            template = review["operations_template"](track, gate)
+            (templates / (gate + ".json")).write_text(json.dumps(template, indent=2) + "\n")
         record = review["draft"](facts, review["digest"](output / "build.json"))
         (output / "review.json").write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
         print(f"{track}: {tests} release JVM tests passed. Hold draft in {output}")
