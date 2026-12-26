@@ -67,7 +67,19 @@ class ShadowFlowTest {
         val start = SystemClock.elapsedRealtime()
         tap(s.transfer)
         await(copy.countdown(10))
-        await(copy.outcome)
+        ui.onNodeWithText(copy.countdown(10)).assertIsDisplayed()
+        // Keep advancing Compose frames while the policy uses elapsed time.
+        // Synchronizing the entire semantics tree on every frame can starve
+        // visibility checks on a busy emulator. Cancellation must still fail.
+        val terminal = hasText(copy.outcome) or hasText(copy.cancelled) or hasText(s.stopped) or hasText(s.ended)
+        var nextCheck = 0L
+        ui.waitUntil(18_000) {
+            val now = SystemClock.elapsedRealtime()
+            if (now < nextCheck) return@waitUntil false
+            nextCheck = now + 200
+            ui.onAllNodes(terminal).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNodeWithText(copy.outcome).assertIsDisplayed()
         assertTrue(SystemClock.elapsedRealtime() - start >= 10_000)
         ui.onNodeWithText(s.ended).assertDoesNotExist()
         ui.onNodeWithText(copy.arm).assertDoesNotExist()

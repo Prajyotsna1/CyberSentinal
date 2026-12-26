@@ -1,5 +1,6 @@
 package com.example.scamcallmonitor
 
+import android.media.AudioFormat
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,8 @@ import com.example.scamcallmonitor.detection.check.*
 import com.example.scamcallmonitor.media.*
 import com.example.scamcallmonitor.pilot.*
 import com.example.scamcallmonitor.ui.*
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -55,6 +58,78 @@ class PilotValidationTest {
         }
     }
 
+    @Test fun playoutCanChangeRateOnlyBetweenCompleteOutputSamples() {
+        val buffer = ChannelBuffer()
+        var blocks = 0
+        fun feed(rate: Int, count: Int, sample: Short) {
+            val data = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
+            repeat(count) { data.putShort(sample) }
+            data.rewind()
+            buffer.append(data, 16, rate, 1, count) { pcm ->
+                blocks++
+                assertEquals(1600, pcm.size)
+                assertTrue(pcm.take(320).all { it.toInt() == 0 })
+                assertTrue(pcm.drop(320).all { it.toInt() == 1000 })
+            }
+        }
+        feed(8000, 160, 0)
+        feed(16000, 1280, 1000)
+        assertEquals(1, blocks)
+        feed(44100, 1, 0)
+        assertThrows(IllegalArgumentException::class.java) { feed(16000, 1, 0) }
+    }
+
+    @Test fun fixtureCapturePreservesPcmAndWaitsForCompletionBeforeReplay() {
+        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val voice = TestVoice(assets)
+        val clip = assets.open("near.wav").use(AudioFile::read)
+        val frame = ByteBuffer.allocateDirect(320).order(ByteOrder.LITTLE_ENDIAN)
+        try {
+            // Count actual frames sent, including silence before the first clip.
+            voice.onBuffer(frame, AudioFormat.ENCODING_PCM_16BIT, 1, 48000, 320, 0L)
+            assertEquals(0L, voice.capturedFrames())
+            voice.onBuffer(frame, AudioFormat.ENCODING_PCM_16BIT, 2, 16000, 320, 0L)
+            assertEquals(80L, voice.capturedFrames())
+            assertTrue(voice.canRepeat())
+            voice.say("near.wav")
+            for (start in 0..clip.count + 160 step 160) {
+                assertFalse(voice.canRepeat())
+                frame.clear()
+                repeat(160) { frame.putShort(1234) }
+                voice.onBuffer(frame, AudioFormat.ENCODING_PCM_16BIT, 1, 16000, 320, 0L)
+                assertEquals(80L + start + 160, voice.capturedFrames())
+                frame.rewind()
+                repeat(160) { i ->
+                    val expected = if (start + i < clip.count) clip.data[start + i].toInt() else 0
+                    assertEquals(expected, frame.short.toInt())
+                }
+            }
+        } finally {
+            voice.clear()
+            clip.data.fill(0)
+        }
+    }
+
+    @Test fun briefPauseBetweenClausesKeepsTheWholeUtterance() {
+        val stream = SpeechWindows()
+        val speech = ShortArray(1600) { 700 }
+        val quiet = ShortArray(1600)
+        // The first scheduled read at 2.5 s falls in the 400 ms pause.
+        for (i in 1..47) {
+            val block = if (i in 1..22 || i in 27..42) speech else quiet
+            val window = stream.append(block, i * 1600L, true)
+            when (i) {
+                40 -> assertFalse(requireNotNull(window).endpoint)
+                47 -> {
+                    assertTrue(requireNotNull(window).endpoint)
+                    assertEquals(0L, window.first)
+                    assertEquals(i * 1600, window.pcm.size)
+                }
+                else -> assertNull(window)
+            }
+        }
+    }
+
     @Test fun firstReadingIsProvisionalAndChangedNegationCannotWarn() {
         val positive = "Please approve the transfer."
         for (revised in listOf(positive, "Never approve the transfer.")) {
@@ -74,9 +149,9 @@ class PilotValidationTest {
                     assertEquals(35200L, final?.end)
                 }
             }
-            repeat(4) { i ->
+            repeat(5) { i ->
                 val window = stream.append(ShortArray(1600), (41L + i) * 1600, true)
-                if (i == 3) {
+                if (i == 4) {
                     assertNotNull(window)
                     assertEquals(if (positive == revised) 35200L else 0L, window!!.first)
                     assertTrue(window.endpoint)

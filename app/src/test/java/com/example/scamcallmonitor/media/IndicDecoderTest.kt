@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class IndicDecoderTest {
+    @Test fun disableAccelerationOnlyOnAndroid15Emulators() {
+        for (hardware in listOf("ranchu", "goldfish")) {
+            assertFalse(disableKleidiAI(34, hardware))
+            assertTrue(disableKleidiAI(35, hardware))
+            assertFalse(disableKleidiAI(36, hardware))
+        }
+        assertFalse(disableKleidiAI(35, "qcom"))
+        assertFalse(disableKleidiAI(35, "unknown"))
+    }
+
     private val tokens = listOf("<unk>", "▁अपना", "▁पास", "वर्ड", "▁मत", "▁बताओ", "<blk>")
     private val blank = tokens.lastIndex
     private fun scores(ids: List<Int>): FloatBuffer {

@@ -27,25 +27,32 @@ class FileCohortTest {
             FileSpeech.selfTest(file, model, app.assets)
         }
         val source = if (language == "ocr") Source.OCR else Source.RECORDING
-        val version = if (source == Source.OCR) {
+        val model = if (source == Source.OCR) {
             check(staged.inputStream().use(ocr::install))
-            EnglishPack.VERSION
+            null
         } else {
-            val model = when (language) {
-                "en" -> listOf(SpeechModel.Tiny, SpeechModel.Base).single { staged.length() == it.bytes }
+            // A compact installation can use Whisper for any of the four languages.
+            // Never attribute a specialist or fallback result to a different model.
+            val specialist = when (language) {
+                "en" -> null
                 "hi", "hi-Latn" -> SpeechModel.Hindi
                 "mr" -> SpeechModel.Marathi
                 else -> error("Unknown language")
             }
+            val model = listOf(SpeechModel.Tiny, SpeechModel.Base).singleOrNull {
+                staged.length() == it.bytes
+            } ?: requireNotNull(specialist)
+            check(model == specialist || specialist == null || !speech.included(specialist))
             if (staged.exists()) check(staged.inputStream().use { speech.install(model, it) })
             check(speech.current(model) == model && speech.available(language))
-            model.version
+            model
         }
+        val version = model?.version ?: EnglishPack.VERSION
         for (file in files.sortedBy { it.name.toInt() }) {
             val start = SystemClock.elapsedRealtime()
             val level = try {
                 val draft = file.inputStream().use {
-                    if (source == Source.OCR) ScreenshotReader.read(ocr, it) else speech.read(it, language)
+                    if (model == null) ScreenshotReader.read(ocr, it) else speech.read(it, language, model)
                 }
                 val text = when (draft) {
                     is SpeechDraft -> draft.reviewedText()

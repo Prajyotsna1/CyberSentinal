@@ -115,6 +115,34 @@ class PhoneCallsTest {
         book.clear()
     }
 
+    @Test fun lostOriginalDuringAnswerCannotRedirectItsEndButtonToTheSurvivor() = runBlocking {
+        val book = PhoneCalls(Provider(), this)
+        val original = Line()
+        val waiting = Line().apply { state = CallState(Phase.RINGING) }
+        book.add(original)
+        val stale = book.calls.value.single()
+        book.add(waiting)
+        val incoming = book.calls.value.last()
+        assertTrue(book.tap(incoming, Control.ANSWER))
+
+        // Telecom can remove the original line before it reports the answer.
+        original.state = CallState(Phase.ENDED)
+        original.callback!!()
+        waiting.state = CallState(Phase.ACTIVE, true)
+        waiting.callback!!()
+        book.reconcile(listOf(waiting))
+
+        assertFalse(book.tap(stale, Control.END))
+        val survivor = book.calls.value.single()
+        assertEquals(incoming.id, survivor.id)
+        assertSame(waiting, book.current(survivor))
+        assertTrue(original.actions.isEmpty())
+        assertEquals(listOf(Control.ANSWER), waiting.actions)
+        assertTrue(book.tap(survivor, Control.END))
+        assertEquals(listOf(Control.ANSWER, Control.END), waiting.actions)
+        book.clear()
+    }
+
     @Test fun dialPadAcceptsOnlyPlainNumbers() {
         for (number in listOf("123", "+918765432100")) assertTrue(dialable(number))
         for (number in listOf("", "+", "1+2", "tel:123", "*123#", "1,2", "1;2", "1\n", "1".repeat(16)))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run unedited Standard file checks on an isolated AVD. Output anonymous results only."""
+"""Run unedited consumer file checks on an isolated AVD. Output anonymous results only."""
 import argparse
 from pathlib import Path
 import re
@@ -44,6 +44,7 @@ def run(config):
     if not re.fullmatch("emulator-[0-9]+", config.serial):
         raise ValueError
     files = cases(config.folder, config.reader)
+    package = APP if config.track == "standard" else APP + ".connected"
     reader = "hi-Latn" if config.reader == "hinglish" else config.reader
     if config.pack:
         files_to_stage = {"pack": config.pack, **files}
@@ -59,18 +60,18 @@ def run(config):
     # Create a fresh private directory. Transfer numeric IDs only and never stage review labels.
     run_id = "cohort-" + uuid.uuid4().hex
     root = "cache/" + run_id
-    shell("run-as", APP, "mkdir", "-p", "cache")
-    shell("run-as", APP, "mkdir", root)
+    shell("run-as", package, "mkdir", "-p", "cache")
+    shell("run-as", package, "mkdir", root)
     try:
         for name, path in files_to_stage.items():
             with path.open("rb") as source:
-                shell("run-as", APP, "sh", "-c", f"'cat > {root}/{name}'", stream=source)
+                shell("run-as", package, "sh", "-c", f"'cat > {root}/{name}'", stream=source)
         output = shell("am", "instrument", "-w", "-e", "fileCohort", run_id, "-e", "reader", reader,
                        "-e", "class", APP + ".media.FileCohortTest",
-                       APP + ".test/androidx.test.runner.AndroidJUnitRunner")
+                       package + ".test/androidx.test.runner.AndroidJUnitRunner")
         return extract(output, files)
     finally:
-        shell("run-as", APP, "rm", "-r", root)
+        shell("run-as", package, "rm", "-r", root)
 
 
 if __name__ == "__main__":
@@ -78,6 +79,7 @@ if __name__ == "__main__":
     parser.add_argument("serial")
     parser.add_argument("reader", choices=("ocr", "en", "hi", "mr", "hinglish"))
     parser.add_argument("folder", type=Path, help="Only numeric input files such as 1.wav or 42.png")
+    parser.add_argument("--track", choices=("standard", "connected"), default="standard")
     parser.add_argument("--pack", type=Path, help="Required unless the selected model is bundled")
     try:
         results = run(parser.parse_args())

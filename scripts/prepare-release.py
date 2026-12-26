@@ -38,6 +38,20 @@ def native_alignment(data):
     return min(alignments)
 
 
+def reproduce(work, track, hashes, digest):
+    """Repeat assembly in an untouched copy with an independent Gradle project directory."""
+    variant = track.title() + "Release"
+    subprocess.run(["./gradlew", "--offline", "--max-workers=2", "--no-build-cache",
+                    ":app:assemble" + variant, ":app:bundle" + variant], cwd=work, check=True)
+    output = work / "app/build/outputs"
+    for name, path in {
+        "unsigned.apk": output / "apk" / track / "release" / f"app-{track}-release-unsigned.apk",
+        "unsigned.aab": output / "bundle" / f"{track}Release" / f"app-{track}-release.aab",
+    }.items():
+        if digest(path) != hashes[name]:
+            raise ValueError(f"Clean rebuild differs for {name}")
+
+
 def inventory(apk, bundle, work):
     with ZipFile(apk) as android, ZipFile(bundle) as base:
         assets = {p.name: p for p in (work / "app/src/main/assets").iterdir()}
@@ -68,12 +82,15 @@ def prepare(track, output, require_clean=False):
     if output.exists():
         raise FileExistsError(f"Review already exists: {output}")
     with tempfile.TemporaryDirectory(prefix="cs-m7-") as tmp:
-        work = Path(tmp)
+        work = Path(tmp) / "first"
+        work.mkdir()
+        repeat = Path(tmp) / "repeat"
         source = SOURCE["snapshot"](ROOT, work, output, require_clean)
         if source["modified_inputs"]:
             print("Working inputs differ from Git. This review is limited to Hold.", flush=True)
         else:
             SOURCE["verify"](ROOT, output, source["revision"])
+            shutil.copytree(work, repeat)
         packages = runpy.run_path(str(work / "scripts/check-packages.py"))
         variant = track.title() + "Release"
         tasks = [":app:test" + variant + "UnitTest", ":app:lint" + variant, "--no-build-cache"]
@@ -100,12 +117,19 @@ def prepare(track, output, require_clean=False):
                      release_jvm_passed=tests, release_lint_issues=0, apk_zipalign_kb=16,
                      **inventory(apk, bundle, work))
         facts["sha256"] = {name: review["digest"](output / name) for name in review["FILES"]}
+        review["verify_models"](output / "unsigned.apk", facts)
+        facts["reproduced"] = False
+        if not source["modified_inputs"]:
+            reproduce(repeat, track, facts["sha256"], review["digest"])
+            facts["reproduced"] = True
         (output / "build.json").write_text(json.dumps(facts, indent=2) + "\n")
         (output / "evidence").mkdir()
         fields = review["DEVICE_FIELDS"] + (review["CALL_FIELDS"] if track == "connected" else [])
         (output / "evidence/devices.csv").write_text(",".join(fields) + "\n")
         templates = output / "templates"
         templates.mkdir()
+        summary = review["QUALIFICATION"]["template"](facts, review["written_reports"](track))
+        (templates / "qualification.json").write_text(json.dumps(summary, indent=2) + "\n")
         for gate in ["rollback"] + [f"stage-{stage}" for stage in review["STAGES"]]:
             template = review["operations_template"](track, gate)
             (templates / (gate + ".json")).write_text(json.dumps(template, indent=2) + "\n")

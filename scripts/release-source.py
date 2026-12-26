@@ -12,7 +12,9 @@ INPUTS = ("app/src", "app/build.gradle.kts", "app/proguard-rules.pro", "gradle",
           "gradlew.bat", "build.gradle.kts", "gradle.properties", "settings.gradle.kts",
           "backend/test/summary.json", "LICENSE", "THIRD_PARTY_NOTICES.md",
           "scripts/check-standard.sh", "scripts/check-packages.py", "scripts/prepare-release.py",
-          "scripts/check-release.py", "scripts/release-source.py", "scripts/test-release.py")
+          "scripts/check-release.py", "scripts/release-source.py", "scripts/test-release.py",
+          "scripts/advance-release.py", "scripts/release-qualification.py",
+          "scripts/evaluate-media.py", "scripts/evaluate-pilot.py")
 TEXT = {".kt", ".kts", ".java", ".gradle", ".properties", ".toml", ".xml", ".json", ".pro",
         ".py", ".sh", ".cpp", ".h", ".c", ".bat", ".md", ".js", ".mjs", ".rules"}
 
@@ -76,6 +78,10 @@ def scan(root, revision, paths=()):
 
 def committed(root, revision):
     result = scan(root, revision, INPUTS)
+    # Schema 1 archives predate the aggregate qualification checker and its imports.
+    if "scripts/release-qualification.py" not in result:
+        for name in ("scripts/evaluate-media.py", "scripts/evaluate-pilot.py"):
+            result.pop(name, None)
     if "app/build.gradle.kts" not in result:
         raise ValueError("Missing committed app/build.gradle.kts")
     return result

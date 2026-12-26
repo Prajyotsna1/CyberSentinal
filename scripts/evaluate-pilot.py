@@ -10,6 +10,12 @@ HEADER = ("case,language,first,older,new_upi,talkback,generic_verified,guided_ve
 LANGUAGES = ("en", "hi", "mr", "hinglish")
 
 
+def passes(generic_verified, guided_verified, generic_completed, guided_completed, help_unaided):
+    # Compare exact counts. Display rounding must never determine a pass.
+    return (100 * guided_verified >= 80 * 64 and 100 * (guided_verified - generic_verified) >= 10 * 64
+            and 100 * (guided_completed - generic_completed) >= -5 * 64 and help_unaided >= 28)
+
+
 def score(rows):
     if next(rows, None) != HEADER:
         raise ValueError
@@ -51,9 +57,8 @@ def score(rows):
         print(f"{name} generic {total - diff}/64, guided {total}/64, change {100 * diff / 64:+.2f} pp")
         print("Paired task differences " + ", ".join(f"{i:+d} ({distribution[i]})" for i in range(-2, 3)))
     print(f"Unaided help within 20 s {counts['help']}/32")
-    # Compare exact counts. Display rounding must never determine a pass.
-    return (100 * counts["verified"] >= 80 * 64 and 100 * changes["verified"] >= 10 * 64
-            and 100 * changes["completed"] >= -5 * 64 and counts["help"] >= 28)
+    return passes(counts["verified"] - changes["verified"], counts["verified"],
+                  counts["completed"] - changes["completed"], counts["completed"], counts["help"])
 
 
 if __name__ == "__main__":

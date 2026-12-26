@@ -320,6 +320,19 @@ class EvaluationTest(unittest.TestCase):
                 row[2] = "1"
         self.assertFalse(run(media, *data))
 
+    def test_compact_whisper_fallback_is_scored_separately_in_each_language(self):
+        for language in ("en", "hi", "mr", "hinglish"):
+            for pack in ("1.9.5-dev-tiny", "1.9.5-dev-base"):
+                data = self.speech()
+                for row in data[0][1:]:
+                    row[1] = pack
+                for row in data[3][1:]:
+                    row[4] = language
+                self.assertTrue(run(media, *data))
+                data[0][-1][1] = "1.32.0-marathi"
+                with self.assertRaises(ValueError):
+                    run(media, *data)
+
     def test_file_cohort_rejects_a_consistently_wrong_pack_or_mode(self):
         for pack, mode in (("1.32.0-hindi", "file"), ("1.32.0-marathi", "live"), ("test", "file")):
             data = self.speech()

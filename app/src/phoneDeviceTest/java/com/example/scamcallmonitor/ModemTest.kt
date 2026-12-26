@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.telecom.Call
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import androidx.test.core.app.ActivityScenario
@@ -24,11 +25,17 @@ class ModemTest {
     private val context = instrumentation.targetContext
     private val phone get() = requireNotNull(PhoneService.bound.value)
     private val rows get() = PhoneService.bound.value?.book?.calls?.value.orEmpty()
+    private val fixture = PhoneAccountHandle(ComponentName(context.packageName + ".test", "fixture.TestLine"), "fixture")
     private fun main(block: () -> Unit) = instrumentation.runOnMainSync(block)
-    private fun await(step: String, ready: () -> Boolean) {
+    private fun await(step: String, vararg required: Long, ready: () -> Boolean) {
         val deadline = SystemClock.elapsedRealtime() + 15000
         while (!ready()) {
-            if (SystemClock.elapsedRealtime() > deadline) fail("Timed out at $step, phases ${rows.map { it.state.phase }}")
+            val snapshot = rows
+            val phases = snapshot.map { it.id to it.state.phase }
+            for (id in required) {
+                if (snapshot.none { it.id == id }) fail("Lost line $id at $step, remaining $phases")
+            }
+            if (SystemClock.elapsedRealtime() > deadline) fail("Timed out at $step, lines $phases")
             Thread.sleep(80)
         }
     }
@@ -38,13 +45,68 @@ class ModemTest {
     @Suppress("DEPRECATION")
     private fun Notification.send(key: String) = requireNotNull(extras.getParcelable<PendingIntent>(key)).send()
 
+    /** Extra simulator-only call. No sleeps between confirmed transitions and no local End. */
+    private fun stress(marker: java.io.File) {
+        marker.writeText("stress")
+        await("stress incoming") { rows.singleOrNull()?.state?.phase == Phase.RINGING }
+        val id = rows.single().id
+        lateinit var line: Call
+        main {
+            val incoming = rows.single()
+            line = requireNotNull(phone.book.current(incoming))
+            assertNotEquals(fixture, requireNotNull(line.details.accountHandle))
+            assertTrue(phone.book.tap(incoming, Control.ANSWER))
+        }
+        fun toggle(control: Control, step: String) {
+            await(step, id) { rows.singleOrNull()?.permits(control) == true }
+            main {
+                val row = rows.single()
+                assertEquals(id, row.id)
+                assertSame(line, phone.book.current(row))
+                assertTrue(phone.book.tap(row, control))
+            }
+        }
+        repeat(20) { cycle ->
+            toggle(Control.HOLD, "stress active $cycle")
+            toggle(Control.RESUME, "stress held $cycle")
+        }
+        toggle(Control.HOLD, "stress final active")
+        await("stress final hold", id) { rows.singleOrNull()?.state?.phase == Phase.HELD }
+        val held = rows.single()
+        marker.writeText("remote-end")
+        await("remote end while held") { rows.isEmpty() && notification() == null }
+        main { assertEquals(Call.STATE_DISCONNECTED, line.details.state) }
+        // Keep this stale control for the next call.
+        marker.writeText("replacement")
+        await("replacement") { rows.singleOrNull()?.state?.phase == Phase.RINGING }
+        val incoming = rows.single()
+        lateinit var replacement: Call
+        main {
+            replacement = requireNotNull(phone.book.current(incoming))
+            assertNotSame(line, replacement)
+            assertEquals(line.details.handle, replacement.details.handle)
+            assertTrue(phone.book.tap(incoming, Control.ANSWER))
+        }
+        // Telecom can publish ACTIVE before its separate hold-capability update.
+        // A new capability invalidates the previous CallView, even on the same call.
+        await("replacement active with controls", incoming.id) {
+            rows.singleOrNull()?.permits(Control.HOLD) == true
+        }
+        main {
+            val active = rows.single()
+            assertSame(replacement, phone.book.current(active))
+            assertFalse(phone.book.tap(held, Control.END))
+            assertTrue(phone.book.tap(active, Control.END))
+        }
+        await("replacement removed") { rows.isEmpty() && notification() == null }
+    }
+
     private fun conference(marker: java.io.File) {
         // Target only the disconnected AndroidTest provider. No tel URI or system account.
         val manager = context.getSystemService(TelecomManager::class.java)
-        val handle = PhoneAccountHandle(ComponentName(context.packageName + ".test", "fixture.TestLine"), "fixture")
-        check(manager.getPhoneAccount(handle)?.isEnabled == true)
+        check(manager.getPhoneAccount(fixture)?.isEnabled == true)
         manager.placeCall(Uri.parse("sip:outgoing@fixture.invalid"), Bundle().apply {
-            putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+            putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, fixture)
         })
         await("outgoing fixture") { rows.singleOrNull()?.state?.phase == Phase.ACTIVE }
         val outgoing = rows.single().id
@@ -71,7 +133,9 @@ class ModemTest {
     }
 
     @Test fun waitingRecoveryAndStaleControls() {
-        assumeTrue(InstrumentationRegistry.getArguments().getString("modem") == "yes")
+        val args = InstrumentationRegistry.getArguments()
+        assumeTrue(args.getString("modem") == "yes")
+        val fixtureFirst = args.getString("firstLine", "gsm") == "fixture"
         check(Build.HARDWARE in setOf("goldfish", "ranchu") && context.ownsPhone())
         val marker = context.cacheDir.resolve("modem-stage")
         try {
@@ -79,50 +143,67 @@ class ModemTest {
             await("ringing") { rows.singleOrNull()?.state?.phase == Phase.RINGING && notification()?.actions?.size == 2 }
             val notice = requireNotNull(notification())
             assertNotNull(notice.fullScreenIntent)
-            assertFalse(notice.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains("5550101"))
+            val address = if (fixtureFirst) "waiting@fixture.invalid" else "5550101"
+            assertFalse(notice.extras.getCharSequence(Notification.EXTRA_TITLE).toString().contains(address))
             val first = rows.single()
+            lateinit var firstCall: Call
+            main {
+                firstCall = requireNotNull(phone.book.current(first))
+                val account = requireNotNull(firstCall.details.accountHandle)
+                assertEquals("Unexpected first line provider", fixtureFirst, account == fixture)
+            }
             notice.send(Notification.EXTRA_ANSWER_INTENT)
-            await("answer") { rows.singleOrNull()?.state?.phase == Phase.ACTIVE && notification()?.actions?.size == 1 }
-            val id = rows.single().id
+            await("answer", first.id) { rows.singleOrNull()?.state?.phase == Phase.ACTIVE && notification()?.actions?.size == 1 }
             val oldEnd = requireNotNull(notification()).actions.single().actionIntent
             ActivityScenario.launch(InCallActivity::class.java).use { activity ->
                 activity.recreate()
-                activity.onActivity { assertEquals(id, rows.single().id) }
+                activity.onActivity { assertEquals(first.id, rows.single().id) }
                 main { phone.setMuted(true) }
                 await("mute") { phone.muted.value }
                 main { phone.setMuted(false) }
                 await("unmute") { !phone.muted.value }
-                await("hold available") { rows.singleOrNull()?.permits(Control.HOLD) == true }
+                await("hold available", first.id) { rows.singleOrNull()?.permits(Control.HOLD) == true }
                 val original = rows.single()
                 main {
                     assertFalse(phone.book.tap(first, Control.DECLINE))
                     assertTrue(phone.book.tap(original, Control.HOLD))
                 }
-                await("hold") { rows.singleOrNull()?.state?.phase == Phase.HELD }
+                await("hold", first.id) { rows.singleOrNull()?.state?.phase == Phase.HELD }
                 main { assertTrue(phone.book.tap(rows.single(), Control.RESUME)) }
-                await("resume") { rows.singleOrNull()?.state?.phase == Phase.ACTIVE }
+                await("resume", first.id) { rows.singleOrNull()?.state?.phase == Phase.ACTIVE }
                 main { assertTrue(phone.book.tap(rows.single(), Control.TONE, '2')) }
                 Thread.sleep(500)
                 marker.writeText("waiting")
-                await("waiting line") { rows.size == 2 && rows.any { it.state.phase == Phase.RINGING } }
+                await("waiting line", first.id) { rows.size == 2 && rows.any { it.state.phase == Phase.RINGING } }
                 val waiting = rows.single { it.state.phase == Phase.RINGING }
-                main { assertTrue(phone.book.tap(waiting, Control.ANSWER)) }
-                await("swap") { rows.size == 2 && rows.any { it.state.phase == Phase.HELD } &&
-                    rows.any { it.id == waiting.id && it.state.phase == Phase.ACTIVE } }
+                lateinit var waitingCall: Call
+                main {
+                    waitingCall = requireNotNull(phone.book.current(waiting))
+                    assertEquals(fixture, waitingCall.details.accountHandle)
+                    assertNotSame(firstCall, waitingCall)
+                    assertTrue(phone.book.tap(waiting, Control.ANSWER))
+                }
+                fun swapped(lines: List<CallView>) = lines.size == 2 &&
+                    lines.any { it.id == first.id && it.state.phase == Phase.HELD } &&
+                    lines.any { it.id == waiting.id && it.state.phase == Phase.ACTIVE }
+                await("swap", first.id, waiting.id) { swapped(rows) }
                 runCatching { oldEnd.send() }
                 Thread.sleep(400)
                 main {
                     phone.recover()
-                    assertEquals(2, rows.size)
+                    assertTrue("Stale action changed the swap", swapped(rows))
                     assertFalse(phone.book.tap(original, Control.END))
                     val held = rows.single { it.id == first.id }
+                    assertSame(firstCall, phone.book.current(held))
+                    assertSame(waitingCall, phone.book.current(rows.single { it.id == waiting.id }))
                     assertTrue(phone.book.tap(held, Control.END))
                     assertFalse(phone.book.tap(held, Control.END))
                 }
-                await("only second line") { rows.singleOrNull()?.id == waiting.id }
+                await("only second line", waiting.id) { rows.singleOrNull()?.id == waiting.id }
                 main { assertTrue(phone.book.tap(rows.single(), Control.END)) }
                 await("all removed") { rows.isEmpty() && notification() == null }
             }
+            if (args.getString("stress") == "yes") stress(marker)
             conference(marker)
             marker.writeText("lock")
             val guard = context.getSystemService(KeyguardManager::class.java)

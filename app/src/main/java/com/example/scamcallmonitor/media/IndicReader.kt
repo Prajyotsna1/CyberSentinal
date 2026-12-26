@@ -6,6 +6,7 @@ import ai.onnxruntime.OrtException
 import ai.onnxruntime.OrtLoggingLevel
 import ai.onnxruntime.OrtSession
 import android.content.res.AssetManager
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import com.example.scamcallmonitor.detection.TextScamChecker
 import java.io.File
@@ -14,6 +15,11 @@ import java.nio.LongBuffer
 import java.nio.channels.FileChannel
 import java.security.MessageDigest
 import kotlin.math.exp
+
+// API 35 arm64 emulator images can advertise SME2 without SME. ORT 1.32's
+// KleidiAI path then executes an unsupported RDSVL instruction (SIGILL).
+internal fun disableKleidiAI(sdk: Int, hardware: String) =
+    sdk == 35 && (hardware == "ranchu" || hardware == "goldfish")
 
 /** Offline, language-specific CTC. Never use the detector to select a transcription. */
 internal object IndicReader {
@@ -58,6 +64,9 @@ internal object IndicReader {
         val negativeIds = words.indices.filter { words[it] == "▁$negative" }
         val parts = mutableListOf<CtcReading>()
         OrtSession.SessionOptions().use { options ->
+            if (disableKleidiAI(Build.VERSION.SDK_INT, Build.HARDWARE)) {
+                options.addConfigEntry("mlas.disable_kleidiai", "1")
+            }
             options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 3))
             options.setInterOpNumThreads(1)
             options.setCPUArenaAllocator(false)

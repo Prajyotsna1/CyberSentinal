@@ -19,6 +19,7 @@ from zipfile import ZipFile
 
 POLICY = runpy.run_path(str(Path(__file__).with_name("check-release.py")))
 BUILD = runpy.run_path(str(Path(__file__).with_name("prepare-release.py")))
+ADVANCE = runpy.run_path(str(Path(__file__).with_name("advance-release.py")))
 APK = "a" * 64
 PIN = "b" * 64
 
@@ -140,7 +141,32 @@ def matrix(connected):
         api = (31, 33, 34, 35, 36)[n % 5]
         yield [APK, "physical", f"vendor{n % 3}", f"fixture{n}", "firmware", str(api), tier, lang,
                str(int(n == 0)), str(int(api == 36)), "pass", "pass"] + (
-               ["test", "50", "0", "0", "499", "pass"] if connected else [])
+               ["test", "50", "0", "0", "499", "pass", "54", "50", "10", "10", "10", "10", "5", "5",
+                "pass", "pass", "pass", "pass"] if connected else [])
+
+
+def qualification(facts, apk):
+    reports = POLICY["written_reports"](facts["track"])
+    data = POLICY["QUALIFICATION"]["template"](facts, reports)
+    data.update(apk_sha256=apk, reports_passed=dict.fromkeys(reports, True))
+    hits = dict(scams=50, scam_danger=45, genuine=50, genuine_danger=1)
+    for lang in POLICY["LANGUAGES"]:
+        data["fluent_reviewers"][lang] = ["fixture-a", "fixture-b"]
+        data["text"][lang].update(hits)
+    for row in data["upi"].values():
+        row.update(trials=30, correct=30, external_actions=0)
+    for files in data["unedited_files"].values():
+        for name, row in files.items():
+            row.update(hits)
+            if "/speech/" in name:
+                row.update(unseen_speakers=20, action_polarity_correct=95, protective=30, protective_auto_eligible=0,
+                           amount_errors=3, p95_latency_ms=799, p95_duration_ms=1000)
+    for row in data["speed"].values():
+        row.update(cold_help_p95_ms=2000, text_p95_ms=500, memory_p95_mib=512, battery_and_thermal_reported=True)
+    data["pilot"].update(participants=dict.fromkeys(POLICY["LANGUAGES"], 8), older=8, new_upi=6, talkback=1,
+                         generic_first=16, generic_verified=45, guided_verified=52, generic_completed=64,
+                         guided_completed=61, help_unaided_20s=28)
+    return data
 
 
 class ReviewTest(unittest.TestCase):
@@ -157,7 +183,7 @@ class ReviewTest(unittest.TestCase):
         for name in POLICY["FILES"]:
             (self.folder / name).write_text(name)
         self.facts = {"package": POLICY["APP"], "track": "standard", "version_name": "2.0",
-                      "revision": "c" * 40, "modified_inputs": False, "version_code": 100,
+                      "revision": "c" * 40, "modified_inputs": False, "reproduced": True, "version_code": 100,
                       "min_sdk": 31, "target_sdk": 36, "assets_sha256": {"scam_model.json": APK},
                       "release_jvm_passed": 151, "release_lint_issues": 0, "apk_zipalign_kb": 16,
                       "elf_load_alignment": {"fixture.so": 16384},
@@ -168,6 +194,9 @@ class ReviewTest(unittest.TestCase):
 
     def complete(self, track="standard", stage=1):
         self.facts.update(track=track, package=POLICY["PACKAGES"][track])
+        build = self.folder / "build.json"
+        build.write_text(json.dumps(self.facts))
+        self.review["build_sha256"] = POLICY["digest"](build)
         self.review.update(decision="Go", stage_percent=stage, release_apk_sha256=APK,
                            signer_sha256=PIN, rollback_owner="ops", scope=POLICY["scope"](track))
         for lang in self.review["matrix"]:
@@ -185,6 +214,8 @@ class ReviewTest(unittest.TestCase):
                 path.write_text(json.dumps(data))
             elif gate == "rollback" or gate.startswith("stage-"):
                 self.operations(track, gate)
+            elif gate == "qualification":
+                path.write_text(json.dumps(qualification(self.facts, APK)))
             else:
                 path.write_text("Synthetic " + gate)
         self.review["evidence_sha256"] = POLICY["evidence_hashes"](self.folder, track, stage)
@@ -200,6 +231,8 @@ class ReviewTest(unittest.TestCase):
             record.update(owner="ops", witness="qa", checks=dict.fromkeys(record["checks"], True))
         else:
             approval = POLICY["evidence_path"](self.folder, gate.replace("stage-", "approval-"))
+            if gate == f"stage-{self.review['stage_percent']}":
+                approval = self.folder / "review.json"
             record.update(approval_sha256=POLICY["digest"](approval), observed_installations=5,
                           incidents=dict.fromkeys(record["incidents"], 0))
         path.write_text(json.dumps(record))
@@ -262,6 +295,8 @@ class ReviewTest(unittest.TestCase):
 
     def test_safety_stops_and_incomplete_rollback(self):
         self.complete()
+        with patch.dict(self.facts, {"reproduced": False}):
+            self.assertTrue(self.blockers())
         for key, value in [("stop_events", ["unauthorized-exposure"]),
                            ("open_defects", ["unresolved"]), ("signer_sha256", None)]:
             with self.subTest(key=key), patch.dict(self.review, {key: value}):
@@ -377,11 +412,170 @@ class ReviewTest(unittest.TestCase):
                 POLICY["devices"](iter(rows), "standard", APK)
 
     def test_d2_thresholds_per_configuration(self):
-        for col, value in [(-5, "49"), (-4, "1"), (-3, "1"), (-2, "500"), (-1, "fail")]:
+        for key, value in [("eligible", "49"), ("wrong_rejections", "1"), ("missed_deadlines", "1"),
+                           ("p95_ms", "500"), ("d2", "fail"), ("attempts", "49"), ("callbacks", "49"),
+                           ("lookup_failure", "0"), ("conflict", "51"), ("no_callback", "unverified"),
+                           ("role_loss", "fail"), ("withheld", "fail"), ("contact", "fail")]:
             rows = list(matrix(True))
-            rows[-1][col] = value
-            with self.subTest(col=col), self.assertRaises(ValueError):
+            rows[-1][rows[0].index(key)] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
                 POLICY["devices"](iter(rows), "connected", APK)
+
+    def test_qualification_bound_to_apk_model_reports_and_exact_scope(self):
+        for change in (lambda d: d.update(apk_sha256=PIN), lambda d: d.update(classifier_sha256=PIN),
+                       lambda d: d["packs_sha256"].update({"4.1.0": APK}),
+                       lambda d: d["reports_passed"].pop("screening-policy"),
+                       lambda d: d["reports_passed"].update({"channel": 1}),
+                       lambda d: d["unedited_files"]["6-8GB"].pop("hi-Latn/speech/1.9.5-dev-base"),
+                       lambda d: d["fluent_reviewers"].update(hi=["alone"]),
+                       lambda d: d["text"]["en"].update(raw="unexpected")):
+            self.complete("connected")
+            self.edit_record("qualification", change)
+            with self.assertRaisesRegex(ValueError, "qualification|reviewers|outcome"):
+                self.blockers()
+
+    def test_qualification_misses_hold_the_entire_package(self):
+        self.complete()
+        for path, value in (
+                ("reports_passed/privacy-legal", False), ("fluent_reviewers/en", ["A", " a "]),
+                ("text/mr/scam_danger", 44), ("text/hi-Latn/genuine_danger", 2), ("text/en/scams", 49),
+                ("text/hi/genuine_danger", True), ("upi/pay/external_actions", 1), ("upi/invalid/correct", 29),
+                ("speed/4GB/text_p95_ms", 501), ("speed/6-8GB/cold_help_p95_ms", 2001),
+                ("speed/above-8GB/battery_and_thermal_reported", False),
+                ("pilot/guided_verified", 51), ("pilot/generic_verified", 46), ("pilot/guided_completed", 60),
+                ("pilot/help_unaided_20s", 27), ("pilot/talkback", 0), ("pilot/participants/hi", 7)):
+            def update(data):
+                *parts, key = path.split("/")
+                for part in parts:
+                    data = data[part]
+                data[key] = value
+            self.complete()
+            self.edit_record("qualification", update)
+            with self.subTest(path=path):
+                self.assertIn("Qualification failed", str(self.blockers()))
+
+    def test_unedited_ocr_speech_meaning_and_strict_p95(self):
+        for key, value in (("unseen_speakers", 19), ("action_polarity_correct", 94), ("protective", 29),
+                           ("protective_auto_eligible", 1), ("amount_errors", -1), ("p95_latency_ms", 800),
+                           ("p95_duration_ms", 0), ("scam_danger", 44)):
+            self.complete()
+            name = "hi-Latn/speech/1.32.0-hindi"
+            self.edit_record("qualification", lambda d: d["unedited_files"]["4GB"][name].update({key: value}))
+            with self.subTest(key=key):
+                self.assertIn(f"4GB/{name}", str(self.blockers()))
+        self.complete()
+        self.edit_record("qualification", lambda d: d["unedited_files"]["6-8GB"]["en/ocr/4.1.0"].update(genuine_danger=2))
+        self.assertIn("6-8GB/en/ocr/4.1.0", str(self.blockers()))
+
+    def test_legacy_records_remain_readable_but_cannot_authorize_new_rollouts(self):
+        for track in ("standard", "connected"):
+            self.complete(track)
+            self.review["schema"] = 1
+            self.review["evidence_sha256"].pop("qualification")
+            if track == "connected":
+                device = self.folder / "evidence/devices.csv"
+                with device.open("w", newline="") as out:
+                    csv.writer(out).writerows(row[:-12] for row in matrix(True))
+                self.review["evidence_sha256"]["devices"] = POLICY["digest"](device)
+            self.assertEqual(self.blockers(), ["Legacy review lacks structured qualifications"])
+            self.assertEqual(self.check(self.trust), 1)
+
+    def test_model_inventory_and_reader_pins_match_payload(self):
+        apk = self.folder / "unsigned.apk"
+        pins = list(POLICY["QUALIFICATION"]["PACKS"].values())
+        self.facts["assets_sha256"]["scam_model.json"] = hashlib.sha256(b"model").hexdigest()
+        for data, digests in [(b"model", pins[:-1]), (b"different", pins)]:
+            with ZipFile(apk, "w") as z:
+                z.writestr("classes.dex", " ".join(digests))
+                z.writestr("assets/scam_model.json", data)
+            with self.assertRaises(ValueError):
+                POLICY["verify_models"](apk, self.facts)
+
+    def test_links_cannot_supply_reviewer_trust(self):
+        self.complete()
+        for name in ("allowed_signers", "apk-cert.sha256"):
+            link = self.trust / name
+            link.symlink_to(self.folder / "build.json")
+            with self.assertRaisesRegex(ValueError, "link"):
+                self.check(self.trust)
+            link.unlink()
+
+    def reviewers(self):
+        for role in POLICY["ROLES"]:
+            key = self.trust / role
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key], check=True)
+            with (self.trust / "allowed_signers").open("a") as out:
+                out.write(role + " " + key.with_suffix(".pub").read_text())
+
+    def sign_all(self):
+        raw = json.dumps(self.review).encode()
+        (self.folder / "review.json").write_bytes(raw)
+        for role in POLICY["ROLES"]:
+            self.sign(role, self.trust / role, raw)
+
+    def test_signed_hold_and_excluded_never_authorize_rollout(self):
+        self.reviewers()
+        for decision in ("Hold", "Excluded"):
+            self.review["decision"] = decision
+            self.sign_all()
+            self.assertEqual(self.check(self.trust), 1)
+            self.review["open_defects"].append("changed")
+            quiet = partial(subprocess.check_output, stderr=subprocess.PIPE)
+            with patch("subprocess.check_output", quiet), self.assertRaises(subprocess.CalledProcessError):
+                self.check(self.trust)
+
+    def test_stage_handoff_preserves_every_signature_and_never_auto_approves(self):
+        # Real reviewer signatures on synthetic data. APK identity has a separate integration test.
+        self.complete("connected")
+        self.reviewers()
+        (self.folder / "release.apk").write_bytes(b"fixture")
+        (self.folder / "private.txt").write_text("unrelated fixture")
+        advance = ADVANCE["advance"]
+        env = ADVANCE["POLICY"]["check"].__globals__
+        with patch.dict(env, {"check_apk": lambda *_: None, "SOURCE": POLICY["SOURCE"]}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            for stage in POLICY["STAGES"]:
+                self.assertEqual(self.review["stage_percent"], stage)
+                original = self.folder
+                output = original.parent / f"after-{stage}"
+                with self.assertRaises(ValueError):
+                    advance(original, original, self.trust)
+                self.review.update(decision="Go", matrix={lang: dict.fromkeys(POLICY["TIERS"], "Go")
+                                                          for lang in POLICY["LANGUAGES"]})
+                self.sign_all()
+                raw = (original / "review.json").read_bytes()
+                if stage == 100:
+                    self.operations("connected", "stage-100")
+                    self.assertEqual(ADVANCE["POLICY"]["check"](original, self.trust, monitor=True), 0)
+                    with self.assertRaisesRegex(ValueError, "below 100"):
+                        advance(original, output, self.trust)
+                    break
+                with self.assertRaisesRegex(ValueError, "Missing"):
+                    advance(original, output, self.trust)
+                gate = f"stage-{stage}"
+                self.operations("connected", gate)
+                path = POLICY["evidence_path"](original, gate)
+                data = json.loads(path.read_bytes())
+                data["incidents"]["false_coverage"] = 1
+                path.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, "monitored"):
+                    advance(original, output, self.trust)
+                self.assertFalse(output.exists())
+                self.operations("connected", gate)
+                advance(original, output, self.trust)
+                self.assertFalse((output / "private.txt").exists())
+                self.assertEqual((original / "review.json").read_bytes(), raw)
+                prior = output / "prior" / str(stage)
+                self.assertEqual((prior / "review.json").read_bytes(), raw)
+                for role in POLICY["ROLES"]:
+                    sig = role + ".sig"
+                    self.assertEqual((prior / sig).read_bytes(), (original / sig).read_bytes())
+                    self.assertFalse((output / sig).exists())
+                self.folder = output
+                self.review = json.loads((output / "review.json").read_bytes())
+                self.assertEqual(self.review["decision"], "Hold")
+                self.assertTrue(all(set(row.values()) == {"Hold"} for row in self.review["matrix"].values()))
+                self.assertEqual(self.check(), 1)
 
     def test_no_self_supplied_trust(self):
         self.complete()
@@ -450,7 +644,9 @@ class ReviewTest(unittest.TestCase):
         self.complete()
         for name in ("unsigned.apk", "release.apk"):
             with ZipFile(self.folder / name, "w") as z:
-                z.writestr("classes.dex", b"fixture")
+                z.writestr("classes.dex", " ".join(POLICY["QUALIFICATION"]["PACKS"].values()))
+                z.writestr("assets/scam_model.json", b"model")
+        self.facts["assets_sha256"]["scam_model.json"] = hashlib.sha256(b"model").hexdigest()
         self.facts["sha256"]["unsigned.apk"] = POLICY["digest"](self.folder / "unsigned.apk")
         build = self.folder / "build.json"
         build.write_text(json.dumps(self.facts))
@@ -458,6 +654,8 @@ class ReviewTest(unittest.TestCase):
         self.review["release_apk_sha256"] = POLICY["digest"](self.folder / "release.apk")
         devices = self.folder / "evidence/devices.csv"
         devices.write_text(devices.read_text().replace(APK, self.review["release_apk_sha256"]))
+        (self.folder / "evidence/qualification.json").write_text(
+            json.dumps(qualification(self.facts, self.review["release_apk_sha256"])))
         self.operations("standard", "rollback")
         self.review["evidence_sha256"] = POLICY["evidence_hashes"](self.folder, "standard", 1)
         (self.trust / "apk-cert.sha256").write_text(PIN)
@@ -507,6 +705,24 @@ class ReviewTest(unittest.TestCase):
         with patch("subprocess.check_output", return_value="Signer #1 certificate SHA-256 digest: " + PIN):
             with self.assertRaisesRegex(ValueError, "payload"):
                 verify(self.folder, self.review, self.facts, self.trust)
+
+    def test_repeat_build_must_match_both_outputs(self):
+        output = self.folder / "app/build/outputs"
+        apk = output / "apk/standard/release/app-standard-release-unsigned.apk"
+        bundle = output / "bundle/standardRelease/app-standard-release.aab"
+        for path in (apk, bundle):
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"fixture")
+        digest = POLICY["digest"]
+        hashes = {"unsigned.apk": digest(apk), "unsigned.aab": digest(bundle)}
+        with patch("subprocess.run") as run:
+            BUILD["reproduce"](self.folder, "standard", hashes, digest)
+            self.assertIn("--no-build-cache", run.call_args.args[0])
+            for path in (apk, bundle):
+                path.write_bytes(b"different")
+                with self.assertRaisesRegex(ValueError, "rebuild differs"):
+                    BUILD["reproduce"](self.folder, "standard", hashes, digest)
+                path.write_bytes(b"fixture")
 
     def test_insufficient_elf_alignment_and_missing_jvm_reports(self):
         for output in (b"", b" LOAD 0 0x4000\n LOAD 0 0x1000"):

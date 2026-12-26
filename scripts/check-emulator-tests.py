@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-MINIMUM = {"standard": 84, "connected": 88, "lab": 89}
+MINIMUM = {"standard": 84, "connected": 89, "lab": 90}
 
 
 def suite(track):

@@ -16,11 +16,12 @@ DURATIONS = ["fixture_id", "duration_ms"]
 COHORT = ["fixture_id", "split", "speaker", "family", "language", "mode", "protective", "auto_eligible"]
 LEVELS = ("DANGER", "CAUTION", "NO_CLEAR_WARNING", "UNABLE")
 # The file runner reports SpeechModel.version. Hindi and Hinglish share an acoustic pack.
+WHISPER = {"1.9.5-dev-tiny", "1.9.5-dev-base"}
 FILE_PACKS = {
-    "en": {"1.9.5-dev-tiny", "1.9.5-dev-base"},
-    "hi": {"1.32.0-hindi"},
-    "hinglish": {"1.32.0-hindi"},
-    "mr": {"1.32.0-marathi"},
+    "en": WHISPER,
+    "hi": WHISPER | {"1.32.0-hindi"},
+    "hinglish": WHISPER | {"1.32.0-hindi"},
+    "mr": WHISPER | {"1.32.0-marathi"},
 }
 
 

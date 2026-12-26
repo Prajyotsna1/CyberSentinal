@@ -7,6 +7,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.media.AudioFile
 import com.example.scamcallmonitor.pilot.*
+import com.example.scamcallmonitor.detection.check.Kind
 import com.example.scamcallmonitor.detection.check.Level
 import com.example.scamcallmonitor.ui.check
 import kotlinx.coroutines.*
@@ -27,10 +28,11 @@ class PeerDeviceTest {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val near = assets.open("near.wav").use(AudioFile::read)
         runBlocking(Dispatchers.Main) {
-            var calibrated = false
+            var matches = 0
+            var retries = 0
             var stopped: Loss? = null
             var result: Warning? = null
-            val stream = CallAudio(this, true, {}, { calibrated = true }, { stopped = it }) { alert, _, _ ->
+            val stream = CallAudio(this, true, {}, { matches++ }, { stopped = it }, retry = { retries++ }) { alert, _, _ ->
                 result = alert
             }
             suspend fun play(name: String) {
@@ -52,10 +54,23 @@ class PeerDeviceTest {
                 } finally { remote.data.fill(0) }
             }
             try {
-                play("far.wav")
-                withTimeout(2100) { while (!calibrated && stopped == null) delay(20) }
+                stream.verify() // A premature peer acknowledgement cannot skip the local check.
+                play("near.wav") // A local echo cannot verify the remote phrase.
+                withTimeout(2100) { while (retries == 0 && stopped == null) delay(20) }
                 assertNull(stopped)
+                assertEquals(0, matches)
+                assertFalse(stream.processedSpeech)
                 assertNull(result)
+                stream.verify()
+                play("far.wav")
+                withTimeout(2100) { while (matches == 0 && stopped == null) delay(20) }
+                assertNull(stopped)
+                assertEquals(1, matches)
+                // Extra speech while waiting for the other vote is never evidence.
+                play("demand.wav")
+                assertFalse(stream.processedSpeech)
+                assertNull(result)
+                assertEquals(1, retries)
                 stream.verify()
                 play("demand.wav")
                 withTimeout(2100) { while (result == null && stopped == null) delay(20) }
@@ -72,9 +87,12 @@ class PeerDeviceTest {
 
     @Test fun syntheticRemotePhrasesWithTiny() {
         if (mode != "consent") return
-        val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
-        for ((name, phrase) in listOf("near.wav" to FIRST_PHRASE, "far.wav" to SECOND_PHRASE)) {
-            val audio = assets.open(name).use(AudioFile::read)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val clips = listOf("near.wav" to FIRST_PHRASE, "near-repeat.wav" to FIRST_PHRASE,
+            "far.wav" to SECOND_PHRASE)
+        for ((name, phrase) in clips) {
+            val context = if (name == "near-repeat.wav") instrumentation.context else instrumentation.targetContext
+            val audio = context.assets.open(name).use(AudioFile::read)
             val samples = audio.data.copyOf(audio.count)
             try {
                 assertEquals(phrase.lowercase().trimEnd('.'),
@@ -107,7 +125,7 @@ class PeerDeviceTest {
         val speech = SpeechWindows()
         var frames = 0
         var result: ShortArray? = null
-        for (i in 1..70) {
+        for (i in 1..80) {
             val input = ByteBuffer.allocate(1920).order(ByteOrder.LITTLE_ENDIAN)
             if (i <= 30) repeat(480) { input.putShort(500).putShort(1500) }
             input.rewind()
@@ -118,8 +136,8 @@ class PeerDeviceTest {
                 result = speech.append(it, frames * 1600L, true)?.pcm
             }
         }
-        assertEquals(7, frames)
-        assertEquals(11200, result?.size)
+        assertEquals(8, frames)
+        assertEquals(12800, result?.size)
         assertThrows(IllegalArgumentException::class.java) {
             source.append(ByteBuffer.allocate(2), 16, 48000, 1, 480) { fail() }
         }
@@ -136,6 +154,9 @@ class PeerDeviceTest {
         val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("test-invite")
         val code = try { file.readText() } finally { file.delete() }
         val invite = Invitation(code)
+        // Calibration order belongs to the protocol. Either participant can be the
+        // first voter, receive the test case, choose Keep and withdraw consent.
+        val firstVoter = invite.host != (InstrumentationRegistry.getArguments().getString("reverse") == "yes")
         val voice = TestVoice(InstrumentationRegistry.getInstrumentation().targetContext.assets)
         VoicePeer.emulatorInput = voice
         fun await(label: String, ready: (PeerView) -> Boolean) {
@@ -149,13 +170,19 @@ class PeerDeviceTest {
                 Thread.sleep(20)
             }
         }
+        fun activeCall(): PeerService {
+            val state = PeerService.view.value
+            return checkNotNull(PeerService.current) { "Call released in ${state.link}, stop ${state.stopped}" }
+        }
         ActivityScenario.launch(PeerActivity::class.java).use { activity ->
+            val joining = SystemClock.elapsedRealtime()
             activity.onActivity { PeerService.join(it, invite) }
             try {
                 await("active") { it.link == Link.TALKING && it.route != null }
+                android.util.Log.i("FixtureTiming", "syntheticJoinMs=${SystemClock.elapsedRealtime() - joining}")
                 assertFalse(PeerService.view.value.calibrated)
                 if (mode != "yes" && mode != "decline") {
-                    if (!invite.host) {
+                    if (!firstVoter) {
                         await("first vote") { it.peerConsent }
                         val waiting = PeerService.view.value
                         assertFalse(waiting.localConsent)
@@ -170,7 +197,7 @@ class PeerDeviceTest {
                         "hinglish" -> Spoken.MIXED
                         else -> Spoken.EN
                     }
-                    activity.onActivity { PeerService.current!!.agree(chosen) }
+                    activity.onActivity { activeCall().agree(chosen) }
                     if (mode != "mismatch") {
                         await("both votes") { it.localLanguage == chosen && it.peerLanguage == chosen }
                         await("paired audio") { it.receivingAudio }
@@ -192,27 +219,59 @@ class PeerDeviceTest {
                     await("end") { it.link == Link.FAILED || it.link == Link.ENDED }
                     return@use
                 }
-                if (mode == "transfer" || mode == "advice") {
-                    Thread.sleep(850)
+                if (mode in listOf("transfer", "advice", "consent", "retry")) {
+                    val calibrating = SystemClock.elapsedRealtime()
+                    // Pace the lead-in on captured audio. A wall-clock sleep
+                    // can elapse before a busy emulator has sent the silence.
+                    val leadIn = voice.capturedFrames() + 13600 // 850 ms at 16 kHz
+                    await("audio lead-in") { voice.capturedFrames() >= leadIn }
+                    if (mode == "retry" && invite.host) {
+                        // Deliberately read the other side's phrase. The listener
+                        // must request a retry before we read the correct one.
+                        voice.say("far.wav")
+                        await("repeat request") {
+                            assertFalse(it.heardMe || it.calibrated)
+                            assertNull(it.warning)
+                            it.repeatPhrase
+                        }
+                    }
                     val until = SystemClock.elapsedRealtime() + 14000
-                    var repeatAt = 0L
+                    var repeated = false
                     while (SystemClock.elapsedRealtime() < until) {
                         val status = PeerService.view.value
                         if (status.calibrated || status.stopped != null || status.link != Link.TALKING) break
-                        if ((invite.host || status.heardOther) && !status.heardMe && SystemClock.elapsedRealtime() >= repeatAt) {
-                            voice.say(if (invite.host) "near.wav" else "far.wav")
-                            repeatAt = SystemClock.elapsedRealtime() + 3700
+                        val requested = status.repeatPhrase && !repeated
+                        if ((invite.host || status.heardOther) && !status.heardMe && voice.canRepeat(requested)) {
+                            if (requested) {
+                                assertFalse(status.calibrated)
+                                assertNull(status.warning)
+                                repeated = true
+                            }
+                            voice.say(when {
+                                !invite.host -> "far.wav"
+                                repeated -> "near-repeat.wav"
+                                else -> "near.wav"
+                            })
                         }
                         Thread.sleep(50)
                     }
                     await("both calibration phrases") { it.calibrated }
+                    android.util.Log.i("FixtureTiming", "syntheticCalibrationMs=${SystemClock.elapsedRealtime() - calibrating}")
+                    val calibrated = PeerService.view.value
+                    assertTrue(calibrated.heardMe && calibrated.heardOther)
+                    assertFalse(calibrated.repeatPhrase)
+                    assertTrue(calibrated.localConsent && calibrated.peerConsent)
+                    assertNull(calibrated.warning)
+                    assertEquals(0, calibrated.warnings)
+                }
+                if (mode == "transfer" || mode == "advice") {
                     Thread.sleep(400)
                     voice.say(when {
-                        invite.host -> "near.wav"
+                        firstVoter -> "near.wav"
                         mode == "transfer" -> "demand.wav"
                         else -> "advice.wav"
                     })
-                    if (invite.host) {
+                    if (firstVoter) {
                         if (mode == "transfer") {
                             val started = SystemClock.elapsedRealtime()
                             val levels = mutableListOf<Level>()
@@ -225,63 +284,76 @@ class PeerDeviceTest {
                             }
                             // The two sentences can finalize together or separately.
                             assertTrue(levels == listOf(Level.DANGER) || levels == listOf(Level.CAUTION, Level.DANGER))
-                            assertTrue(PeerService.view.value.warning!!.bypassWarning)
+                            val warning = requireNotNull(PeerService.view.value.warning)
+                            assertTrue(warning.bypassWarning)
+                            assertTrue(Kind.SEND_MONEY in warning.demands)
                             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
                             val strings = com.example.scamcallmonitor.ui.AppLanguageState.strings(
                                 InstrumentationRegistry.getInstrumentation().targetContext)
                             await("visible warning") {
                                 val root = automation.rootInActiveWindow
-                                root != null && root.shows(strings.check.danger) && root.shows(PilotStrings(strings).keep)
+                                root != null && root.shows(strings.check.danger) &&
+                                    root.shows(PilotStrings(strings).warning) && root.shows(PilotStrings(strings).keep)
                             }
                             val observed = SystemClock.elapsedRealtime()
                             var lastVoice = 0L
-                            activity.onActivity { lastVoice = PeerService.current!!.lastVoiceMs }
+                            activity.onActivity { lastVoice = activeCall().lastVoiceMs }
                             assertTrue(lastVoice > started)
                             val elapsed = observed - lastVoice
                             android.util.Log.i("FixtureTiming", "syntheticVisibleMs=$elapsed")
                             assertTrue(elapsed in 0..5000)
-                            activity.onActivity { PeerService.current!!.keep() }
+                            activity.onActivity { activeCall().keep() }
                         } else {
+                            // Observe the entire negative case. A silent or stalled
+                            // receiver cannot pass solely because it never warned.
+                            val started = SystemClock.elapsedRealtime()
                             Thread.sleep(6600)
-                            activity.onActivity { assertTrue(PeerService.current!!.processedSpeech) }
-                            assertEquals(0, PeerService.view.value.warnings)
+                            await("remote advice") { state ->
+                                assertEquals(0, state.warnings)
+                                var complete = false
+                                activity.onActivity {
+                                    val call = activeCall()
+                                    complete = call.processedSpeech && call.lastVoiceMs > started
+                                }
+                                complete
+                            }
                         }
                         assertNull(PeerService.view.value.warning)
                     }
                 }
-                if (invite.host) {
+                if (firstVoter) {
                     Thread.sleep(300)
                     when (mode) {
                         "mismatch" -> Unit
                         "background" -> activity.onActivity { it.moveTaskToBack(true) }
                         "hold" -> activity.onActivity {
-                            val call = PeerService.current!!
+                            val call = activeCall()
                             call.pauseMedia()
                             assertEquals(Link.HELD, PeerService.view.value.link)
                             call.resumeMedia()
                         }
-                        "mute" -> activity.onActivity { PeerService.current!!.mute() }
+                        "mute" -> activity.onActivity { activeCall().mute() }
                         "route" -> activity.onActivity {
                             val state = PeerService.view.value
                             val current = requireNotNull(state.route)
                             val target = state.endpoints.firstOrNull { it.identifier != current.identifier }
-                            if (target != null) PeerService.current!!.select(target)
+                            if (target != null) activeCall().select(target)
                             else {
                                 // Some emulator images expose only a speaker. Exercise a
                                 // replacement of the same type with a new Telecom identity.
-                                PeerService.current!!.endpointChanged(androidx.core.telecom.CallEndpointCompat(
+                                activeCall().endpointChanged(androidx.core.telecom.CallEndpointCompat(
                                     "Synthetic", current.type, android.os.ParcelUuid(java.util.UUID.randomUUID())))
                             }
                         }
                         else -> activity.onActivity {
-                            PeerService.current!!.stopAnalysis(if (mode == "decline") Loss.DECLINED else Loss.WITHDRAWN)
+                            activeCall().stopAnalysis(if (mode == "decline") Loss.DECLINED else Loss.WITHDRAWN)
                         }
                     }
                 }
                 val loss = when {
                     mode == "mismatch" -> Loss.LANGUAGE
                     mode == "decline" -> Loss.DECLINED
-                    !invite.host -> Loss.WITHDRAWN
+                    !firstVoter -> Loss.WITHDRAWN
                     mode == "background" -> Loss.ALERTS
                     mode == "mute" -> Loss.ONE_SIDE
                     mode == "hold" -> Loss.INELIGIBLE
@@ -289,15 +361,23 @@ class PeerDeviceTest {
                     else -> Loss.WITHDRAWN
                 }
                 await("peer stop") { it.stopped == loss }
-                assertEquals(Link.TALKING, PeerService.view.value.link)
-                assertFalse(PeerService.view.value.localConsent)
-                assertFalse(PeerService.view.value.peerConsent)
-                assertFalse(PeerService.view.value.receivingAudio)
-                activity.onActivity { assertFalse(PeerService.current!!.processedSpeech) }
-                assertNull(PeerService.view.value.warning)
-                if (!invite.host) {
+                // Read the owner and its state in one main-thread turn. A failed peer
+                // can already have torn down the call by the time this runs.
+                activity.onActivity {
+                    val stopped = PeerService.view.value
+                    assertEquals(Link.TALKING, stopped.link)
+                    assertEquals(loss, stopped.stopped)
+                    assertFalse(stopped.localConsent || stopped.peerConsent || stopped.receivingAudio)
+                    assertFalse(stopped.calibrated || stopped.heardMe || stopped.heardOther || stopped.repeatPhrase)
+                    assertFalse(activeCall().processedSpeech)
+                    assertNull(stopped.warning)
+                }
+                if (!firstVoter) {
                     Thread.sleep(1000)
-                    activity.onActivity { requireNotNull(PeerService.current).end() }
+                    activity.onActivity {
+                        assertEquals(Link.TALKING, PeerService.view.value.link)
+                        activeCall().end()
+                    }
                 }
                 await("end") { it.link == Link.ENDED }
             } finally {

@@ -2,6 +2,8 @@ package com.example.scamcallmonitor
 
 import android.content.res.AssetManager
 import android.media.AudioFormat
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.media.AudioFile
 import org.webrtc.audio.JavaAudioDeviceModule
 import java.nio.ByteBuffer
@@ -10,14 +12,25 @@ import java.nio.ByteOrder
 /** The recorder's input is overwritten in full, including silence between fixtures. */
 internal class TestVoice(private val assets: AssetManager) : JavaAudioDeviceModule.AudioBufferCallback {
     private var data = ShortArray(0)
-    private var at = 0L
+    private var at = 0
+    private var finishedAt = 0L
+    private var captured = 0L
+
+    @Synchronized fun capturedFrames() = captured
+
+    // Count from actual capture completion. Don't send a second calibration
+    // phrase while the other endpoint can still be decoding the first one.
+    @Synchronized fun canRepeat(requested: Boolean = false) = data.isEmpty() ||
+        (finishedAt != 0L && (requested || SystemClock.elapsedRealtime() - finishedAt >= 2000))
 
     fun say(file: String) {
-        val clip = assets.open(file).use(AudioFile::read)
+        val source = if (file == "near-repeat.wav") InstrumentationRegistry.getInstrumentation().context.assets else assets
+        val clip = source.open(file).use(AudioFile::read)
         synchronized(this) {
             data.fill(0)
             data = clip.data.copyOf(clip.count)
             clip.data.fill(0)
+            finishedAt = 0
             at = 0
         }
     }
@@ -27,16 +40,25 @@ internal class TestVoice(private val assets: AssetManager) : JavaAudioDeviceModu
         val output = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         output.clear()
         while (output.hasRemaining()) output.put(0)
-        if (format != AudioFormat.ENCODING_PCM_16BIT || rate <= 0) return timestamp
+        if (format != AudioFormat.ENCODING_PCM_16BIT || rate != 16000 || channels !in 1..2)
+            return timestamp
+        val frames = bytes / (channels * 2)
+        captured += frames
+        if (at >= data.size) return timestamp
         output.clear()
-        repeat(bytes / (channels * 2)) {
-            val index = (at / rate).toInt()
-            val sample = data.getOrNull(index) ?: 0.toShort()
+        repeat(minOf(frames, data.size - at)) {
+            val sample = data[at++]
             repeat(channels) { output.putShort(sample) }
-            at += 16000
         }
+        if (at == data.size) finishedAt = SystemClock.elapsedRealtime()
         return timestamp
     }
 
-    @Synchronized fun clear() { data.fill(0) }
+    @Synchronized fun clear() {
+        data.fill(0)
+        data = ShortArray(0)
+        captured = 0
+        at = 0
+        finishedAt = 0
+    }
 }
