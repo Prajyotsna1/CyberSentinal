@@ -2,7 +2,36 @@
 
 **27 December 2026 · Development evidence. Both packages remain on Hold.** See the [production review](M7_RELEASE_REVIEW.md) for the independent sign-offs and [physical checks](PRD_V5.md#6-physical-device-acceptance-plan) still required. All trials below used disposable API 36 arm64 Android Virtual Devices (AVDs), the default revision 2 image `BE2A.250530.026.D1`, 1080 × 2340 at 440 dpi, host graphics and Android Emulator 37.3.10. Snapshots and audio input were off. The instrumentation guest used 4 KB pages.
 
-## Offline instrumentation
+## Release verification on the rebuilt previews
+
+The follow-up at `36d89b2` used the same unsigned APK bytes as `4a600cf`. The new [Standard](evidence/m7-verification/standard/emulator.json) and [Connected](evidence/m7-verification/connected/emulator.json) trials repeated the in-place replacement from `7986551` with fresh disposable signatures. Both retained Marathi Help and opened the four localized recovery choices offline.
+
+Connected matched all [50 active screening decisions](evidence/m7-verification/connected/screening.csv). Telecom recorded Reject for the 17 blocked fixtures and Allow for the 17 allowed and 16 unlisted fixtures. The p95 from Telecom binding to completion was 5 ms and the maximum was 8 ms. These timings exclude work before binding.
+
+Telecom then allowed all three fixtures after [role loss and regrant](evidence/m7-verification/connected/disarmed.csv) and all three after [turning screening off in the app](evidence/m7-verification/connected/disabled.csv). The two saved rules survived. Rejection stayed off after a cold start, and Help reopened in airplane mode. The [record tests](../scripts/test-emulator-checks.py) recompute the summaries from these rows and check the APK and review digests across both runs.
+
+## Shared file cohort and replacement checks
+
+The follow-up on `4a600cf` moved the file cohort test into the shared suite. The new counts include the test method even when no files are staged. All [six app and test APK hashes](evidence/m7-closeout/debug-apks.sha256) matched. The runner logs were checked again against the methods in the current sources.
+
+| Debug package | Shared tests | Variant tests | Passed |
+| --- | ---: | ---: | ---: |
+| Standard | 84 | 0 | [84](evidence/m7-closeout/standard-tests.json) |
+| Connected | 84 | 5 | [89](evidence/m7-closeout/connected-tests.json) |
+| Lab | 84 | 6 | [90](evidence/m7-closeout/lab-tests.json) |
+
+The separate file exercise used the verified Base pack and one development WAV per language. Each recording matched the corresponding `*-16.wav` file in the Android test assets. All eight runs returned Danger. These repeated fixtures only exercise the unedited file path.
+
+| Package | English | Hindi | Marathi | Hinglish |
+| --- | --- | --- | --- | --- |
+| Standard | [1,725 ms](evidence/m7-closeout/standard/en.csv) | [4,410 ms](evidence/m7-closeout/standard/hi.csv) | [3,945 ms](evidence/m7-closeout/standard/mr.csv) | [3,702 ms](evidence/m7-closeout/standard/hinglish.csv) |
+| Connected | [1,293 ms](evidence/m7-closeout/connected/en.csv) | [3,750 ms](evidence/m7-closeout/connected/hi.csv) | [3,323 ms](evidence/m7-closeout/connected/mr.csv) | [4,156 ms](evidence/m7-closeout/connected/hinglish.csv) |
+
+The [Standard](evidence/m7-closeout/standard/emulator.json) and [Connected](evidence/m7-closeout/connected/emulator.json) release trials installed the earlier `7986551` preview first, selected Marathi and replaced it in place with the new payload using the same disposable key. Both APKs had version code 44. Marathi Help survived and all four localized Help shortcuts opened offline. A production version upgrade and independent rollback rehearsal remain open.
+
+Connected [rejected 17 and allowed 33](evidence/m7-closeout/connected/screening.csv) of 50 synthetic incoming calls. Time from Telecom binding to completion had a p95 of 7 ms and maximum of 9 ms. After [role loss and regrant](evidence/m7-closeout/connected/disarmed.csv), all three fixtures were allowed. The runner then enabled screening and rejection again, turned screening off in the app and cold-started it. The two rules remained stored, rejection stayed off, [all three fixtures were allowed](evidence/m7-closeout/connected/disabled.csv) and Help still opened in airplane mode.
+
+## Earlier offline instrumentation
 
 A clone of `862a24d` lacked all 21 shared instrumentation source files. The app was built in the clone, then the test packages were rebuilt with the unchanged local tests now tracked in `dd70f06`. All 2,348 release inputs in the test checkout matched that commit. The only Android source additions since the reviewed builds were those test files. No local changes to the speech engine, Phone or Pilot were included.
 
@@ -16,7 +45,7 @@ All six installed APKs matched their [build digests](evidence/m7-emulator/debug-
 
 ### Reproduce
 
-Use the [M7 build environment](M7_RELEASE_REVIEW.md#reproduce-the-engineering-checks) with `adb`, `avdmanager` and `emulator` on PATH. Use a fresh development checkout and two **empty disposable** phone AVDs. Keep existing AVDs and user data separate. Install the default Android 36 arm64 system image in advance. Use free even ports on this host and run from the project root.
+Use the [M7 build environment](M7_RELEASE_REVIEW.md#reproduce-the-engineering-checks) with `adb`, `avdmanager` and `emulator` on PATH. Use a fresh development checkout and two **empty disposable** phone AVDs. Keep existing AVDs and user data separate. Install the default Android 36 arm64 system image in advance. Use free even ports on this host and run from the project root. The current checkout runs the larger shared suite above.
 
 ```sh
 set -eu
@@ -103,18 +132,19 @@ adb -s "$debug" shell -T "run-as $lab sh -c 'cat > no_backup/speech/model'" < "$
 
 The [release runner](../scripts/test-release-emulator.py) accepts clean, unsigned Hold previews and a dedicated, initially empty `M7_` API 36 emulator. Start in airplane mode, with Wi-Fi off, no existing CyberSentinel install, no calls and no screening role. Use the English default system UI and the Pixel 5 profile above. The runner signs a temporary copy with a disposable key, checks the certificate and payload, and verifies the installed APK hash. It reads visible controls from Android's accessibility tree. It removes its test app, releases the screening role and restores airplane mode. No production key or real outgoing call is involved.
 
-Run against the **full private folders** on the build host. The compact records checked into Git do not include the APKs or source archives.
+Run against the **full private folders** on the build host. The compact records checked into Git do not include the APKs or source archives. Set `review` to the parent of the two new packets and `previous` to the earlier packet directory. On this host the earlier packets are in `out/m7/integrity`. Omit `--previous` and its argument for a single-install check. Replacement requires distinct APKs from the same package in nondecreasing version order.
 
 ```sh
 python3 scripts/test-emulator-checks.py
 for track in connected standard; do
-  python3 scripts/test-release-emulator.py "$release" "out/m7/integrity/$track" "$run/$track"
+  python3 scripts/test-release-emulator.py "$release" "$review/$track" "$run/$track" \
+    --previous "$previous/$track"
 done
 adb -s "$release" emu kill
 adb -s "$debug" emu kill
 ```
 
-The [Standard](evidence/m7-emulator/standard-release.json) and [Connected](evidence/m7-emulator/connected-release.json) records identify both the unsigned release inputs and the temporary APK hashes. The runner selected Hindi, Marathi, Hinglish and English in each app, cold-started the Help shortcut in airplane mode and verified the localized loss-recovery choice. No destination was contacted.
+The earlier [Standard](evidence/m7-emulator/standard-release.json) and [Connected](evidence/m7-emulator/connected-release.json) records identify both the unsigned release inputs and the temporary APK hashes. The runner selected Hindi, Marathi, Hinglish and English in each app, cold-started the Help shortcut in airplane mode and verified the localized loss-recovery choice. No destination was contacted.
 
 ### Connected screening
 

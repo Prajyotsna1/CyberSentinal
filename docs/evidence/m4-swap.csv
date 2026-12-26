@@ -1,0 +1,33 @@
+run,api,emulator,scenario,first_line,first_gsm_states,swap,result,failed_step,restored
+1,36,5588,baseline,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+2,36,5580,baseline,GSM,INCOMING ACTIVE HOLDING ACTIVE empty,fail,fail,swap,yes
+3,36,5588,baseline,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+4,36,5580,baseline,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+5,36,5580,modem-disabled,GSM,,not reached,fail,ringing,yes
+6,36,5588,one-core,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+7,36,5588,one-core,GSM,INCOMING empty,not reached,fail,answer,yes
+8,36,5580,one-core,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+9,36,5588,one-core,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+10,36,5580,one-core,GSM,INCOMING ACTIVE HOLDING ACTIVE empty,fail,fail,swap,yes
+11,36,5580,one-core,GSM,INCOMING ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+12,36,5580,one-core,GSM,INCOMING ACTIVE empty,not reached,fail,hold,yes
+13,36,5588,instrumented,GSM,INCOMING ACTIVE HOLDING empty,not reached,fail,resume,yes
+14,36,5580,control,fixture,,pass,pass,,yes
+15,36,5580,control,fixture,,pass,pass,,yes
+16,36,5588,control,fixture,,pass,pass,,yes
+17,36,5580,control,fixture,,pass,pass,,yes
+18,36,5588,control,fixture,,pass,pass,,yes
+19,36,5580,control,fixture,,pass,fail,keyguard,yes
+20,36,5588,control,fixture,,pass,pass,,yes
+21,35,5578,baseline,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+22,35,5578,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+23,35,5578,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+24,35,5578,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+25,35,5578,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+26,35,5584,baseline,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+27,35,5584,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+28,35,5584,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+29,35,5584,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+30,35,5584,instrumented,GSM,INCOMING ACTIVE ACTIVE HOLDING ACTIVE HOLDING,pass,pass,,yes
+31,36,5580,control,fixture,,pass,pass,,yes
+32,36,5580,instrumented,GSM,INCOMING ACTIVE empty,not reached,fail,hold,yes

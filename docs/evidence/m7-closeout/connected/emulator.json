@@ -1,0 +1,48 @@
+{
+  "date": "2026-12-27",
+  "kind": "emulator",
+  "signing": "disposable",
+  "api": 36,
+  "image": "BE2A.250530.026.D1",
+  "revision": "4a600cfde9908aa697b7a91e865b03bf35413282",
+  "package": "com.example.scamcallmonitor.connected",
+  "unsigned_sha256": "1ee3cd2ac1e3a7c36b866b5912f1219df689139641ddd1820f337927b3f9f523",
+  "installed_sha256": "bf207442ef1df8a9d10c76563aeb7f8b20d373ac7e9489b17d05ff8e9d78fd72",
+  "replacement": {
+    "previous_unsigned_sha256": "b098b01e443b7866f294f281c7efbb830e88d5dd717f180e50983154b9a12e2e",
+    "previous_installed_sha256": "45ab773b94b12fd54d99930d79d39d6d6e481f80eb3f336824f4a4f1ca570666",
+    "previous_code": 44,
+    "new_code": 44,
+    "preserved_help_language": "mr"
+  },
+  "offline_help": [
+    "hi",
+    "mr",
+    "hi-Latn",
+    "en"
+  ],
+  "screening": {
+    "active": {
+      "callbacks": 50,
+      "reject": 17,
+      "allow": 33,
+      "p95_ms": 7,
+      "max_ms": 9
+    },
+    "after_role_regrant": {
+      "callbacks": 3,
+      "reject": 0,
+      "allow": 3,
+      "p95_ms": 9,
+      "max_ms": 9
+    },
+    "after_user_disable": {
+      "callbacks": 3,
+      "reject": 0,
+      "allow": 3,
+      "p95_ms": 5,
+      "max_ms": 5
+    },
+    "offline_help_after_disable": true
+  }
+}

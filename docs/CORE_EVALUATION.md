@@ -31,6 +31,15 @@ Keep the evaluation outside the checkout. Supply UTF-8 JSON Lines, one object pe
 
 The runner checks the message detector and the payment parser directly, without any Android actions. It rejects repeated IDs, duplicated inputs, Practice messages, demo lines and exact copies of the 120 generated payment cases. For text it ignores case, punctuation and digit changes when checking duplicates. Other overlaps and label quality require human review. The report contains per-class decision counts and 95% Wilson intervals for Danger and payment correctness. Keep results by group. A missing group, a malformed fixture or a missed threshold fails the run. Omitting the property runs only the development tests.
 
+For an [M7 worksheet](M7_RELEASE_REVIEW.md#collect-aggregate-measurements), use the exact reviewed source and run one consumer release variant at a time. Substitute `:app:testConnectedReleaseUnitTest` for Connected.
+
+```sh
+./gradlew --offline --no-build-cache :app:testStandardReleaseUnitTest \
+  --tests '*CoreEvaluationTest' -PcoreEvaluation=/absolute/path/to/adjudicated.jsonl
+```
+
+The `M7_CORE` line contains only aggregate text and payment counts. Save the JSON portion as `core.json`. A missed threshold still produces counts. Preserve the failed outcome. The JVM cannot observe external actions on a phone, so those fields remain null. Score the paired pilot with `--m7-out /private/path/pilot.json` to export matching aggregate counts. Each file belongs to one candidate and study.
+
 ## Before sign-off
 
 - Record two independent speaker reviews for each display language, including the warning, recovery, Practice and check-in wording. Include TalkBack users. Validate official destinations on an Indian device using the approved test procedure.

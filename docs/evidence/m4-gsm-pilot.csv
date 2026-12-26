@@ -1,0 +1,17 @@
+build,scenario,api_A,api_B,reverse_roles,warning_ms,result,failure_step
+saved,transfer,36,35,no,906,pass,
+saved,transfer,35,36,no,1361,pass,
+saved,consent,36,35,no,,pass,
+saved,consent,35,36,no,,pass,
+saved,advice,36,35,no,,pass,
+saved,advice,35,36,no,,pass,
+saved,retry,36,35,no,,pass,
+saved,retry,35,36,no,,pass,
+compatibility,hindi,35,36,no,,fail,connection
+compatibility,marathi,36,35,no,,pass,
+compatibility,hinglish,35,36,no,,pass,
+compatibility,transfer,35,36,no,,fail,calibration delay
+compatibility,transfer,36,35,no,,fail,calibration delay
+compatibility,hindi,35,36,no,,pass,
+compatibility,transfer,35,36,no,982,pass,
+compatibility,transfer,36,35,no,913,pass,

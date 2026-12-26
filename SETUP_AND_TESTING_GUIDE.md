@@ -1,6 +1,6 @@
 # CyberSentinel on the December branch
 
-**M7 · Production review** now has an [offline build and approval checklist](docs/M7_RELEASE_REVIEW.md) for compact Standard and Connected screening. Both remain on Hold. Run `python3 scripts/test-release.py` for synthetic checks. No production credentials are needed.
+**M7 · Production review** covers compact Standard and Connected screening. Both remain on Hold. The [review guide](docs/M7_RELEASE_REVIEW.md) covers clean rebuilds, qualification worksheets, signature checks, rollout stages and rollback. Run `python3 scripts/test-release.py`, `python3 scripts/test-evaluation.py` and `python3 scripts/test-emulator-checks.py` for local checks without production credentials.
 
 See the [Android 15 and 16 retest](docs/ANDROID_15_16_RETEST.md) for the integrated speech fix, emulator setup and results for Builds 47 and 48.
 

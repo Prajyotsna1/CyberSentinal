@@ -33,6 +33,7 @@ fi
 adb -s "$serial" install -r "app/build/outputs/apk/$track/debug/app-$track-debug.apk"
 if [ "$test_mode" = --test ]; then
   adb -s "$serial" install -r -t "app/build/outputs/apk/androidTest/$track/debug/app-$track-debug-androidTest.apk"
+  ./scripts/wait-emulator-ui.sh "$serial"
   # am instrument can return success even when a test fails or a process dies.
   result=$(mktemp)
   trap 'rm -f "$result"' EXIT

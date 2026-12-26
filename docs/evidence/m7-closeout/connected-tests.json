@@ -1,0 +1,31 @@
+{
+  "track": "connected",
+  "kind": "emulator",
+  "passed": 89,
+  "by_class": {
+    "com.example.scamcallmonitor.CheckInTest": 4,
+    "com.example.scamcallmonitor.CheckerAccessibilityTest": 2,
+    "com.example.scamcallmonitor.DataControlsTest": 1,
+    "com.example.scamcallmonitor.HelpNowTest": 8,
+    "com.example.scamcallmonitor.HomeCheckTest": 5,
+    "com.example.scamcallmonitor.LocalHistoryTest": 11,
+    "com.example.scamcallmonitor.PickerTest": 5,
+    "com.example.scamcallmonitor.PracticeAccessibilityTest": 2,
+    "com.example.scamcallmonitor.PracticeFlowTest": 2,
+    "com.example.scamcallmonitor.PreviewPrivacyTest": 3,
+    "com.example.scamcallmonitor.QrTest": 2,
+    "com.example.scamcallmonitor.SetupAndDemoTest": 4,
+    "com.example.scamcallmonitor.ShareIntakeTest": 6,
+    "com.example.scamcallmonitor.accounts.SummaryImportTest": 2,
+    "com.example.scamcallmonitor.media.AudioFileTest": 3,
+    "com.example.scamcallmonitor.media.FileCohortTest": 1,
+    "com.example.scamcallmonitor.media.HinglishEvaluationTest": 2,
+    "com.example.scamcallmonitor.media.IndicWordsTest": 6,
+    "com.example.scamcallmonitor.media.OcrPackTest": 1,
+    "com.example.scamcallmonitor.media.ReportTest": 2,
+    "com.example.scamcallmonitor.media.ReviewFlowTest": 6,
+    "com.example.scamcallmonitor.media.ScreenshotFlowTest": 6,
+    "com.example.scamcallmonitor.media.VoiceEvaluationTest": 2,
+    "com.example.scamcallmonitor.screening.ScreeningTest": 3
+  }
+}

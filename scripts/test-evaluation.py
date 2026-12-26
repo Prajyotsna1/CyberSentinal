@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 def module(name):
@@ -23,11 +24,104 @@ shadow = module("shadow")
 hinglish = runpy.run_path(str(Path(__file__).with_name("check-hinglish.py")))
 files = runpy.run_path(str(Path(__file__).with_name("run-file-cohort.py")))
 public = runpy.run_path(str(Path(__file__).with_name("test-public-speech.py")))
+collector = runpy.run_path(str(Path(__file__).with_name("collect-qualification.py")))
 
 
 def run(suite, *tables):
     with contextlib.redirect_stdout(io.StringIO()):
         return suite["score"](*(iter(table) for table in tables))
+
+
+class QualificationCollectionTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.exports, self.packet = self.root / "exports", self.root / "packet"
+        self.exports.mkdir()
+        self.packet.mkdir()
+        policy = collector["POLICY"]
+        self.facts = dict(track="connected", package=policy["PACKAGES"]["connected"],
+                          assets_sha256={"scam_model.json": "a" * 64})
+        self.review = policy["draft"](self.facts, "b" * 64)
+        (self.packet / "review.json").write_text(json.dumps(self.review))
+        self.enterContext(patch.dict(policy, check_build=lambda *_: self.facts))
+        self.output = self.root / "draft.json"
+
+        def counters(row):
+            return {key: (None if key == "external_actions" else counters(value))
+                    for key, value in row.items()} if isinstance(row, dict) else 0
+
+        template = collector["QUALIFICATION"]["template"](self.facts, ())
+        for name, fields in (("core", ("text", "upi")), ("pilot", ("pilot",))):
+            data = {field: counters(template[field]) for field in fields}
+            (self.exports / (name + ".json")).write_text(json.dumps(data))
+        for tier, rows in template["unedited_files"].items():
+            (self.exports / tier).mkdir()
+            for n, (reader, row) in enumerate(rows.items()):
+                (self.exports / tier / f"{n}.json").write_text(json.dumps({reader: counters(row)}))
+
+    def prepare(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            collector["prepare"](self.packet, self.exports, self.output)
+
+    def test_worksheet_keeps_failed_counts_and_unmeasured_controls_separate(self):
+        self.prepare()
+        data = json.loads(self.output.read_bytes())
+        self.assertEqual(sum(map(len, data["unedited_files"].values())), 36)
+        self.assertEqual(data["text"]["hi-Latn"]["scam_danger"], 0)
+        self.assertIsNone(data["reports_passed"]["D2"])
+        self.assertIsNone(data["speed"]["4GB"]["text_p95_ms"])
+        self.assertIsNone(data["upi"]["pay"]["external_actions"])
+        self.assertIsNone(data["apk_sha256"])
+        with self.assertRaises(FileExistsError):
+            self.prepare()
+        self.assertEqual(json.loads((self.packet / "review.json").read_bytes()), self.review)
+
+    def test_no_duplicate_missing_or_unexpected_measurements(self):
+        item = self.exports / "4GB/1.json"
+        original = item.read_bytes()
+        duplicate = item.with_name("duplicate.json")
+        duplicate.write_bytes(original)
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            self.prepare()
+        duplicate.unlink()
+        item.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing readers"):
+            self.prepare()
+        for extra in ({"scams": True}, {"genuine": -1}, {"case": 1}, {"scams": "50"}):
+            row = json.loads(original)
+            next(iter(row.values())).update(extra)
+            item.write_text(json.dumps(row))
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.prepare()
+        item.write_bytes(original)
+        core = self.exports / "core.json"
+        data = json.loads(core.read_bytes())
+        data["upi"]["pay"]["external_actions"] = 0
+        core.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "observations"):
+            self.prepare()
+        self.assertFalse(self.output.exists())
+
+    def test_collector_cannot_edit_review_or_attach_to_another_apk(self):
+        self.output = self.packet / "evidence.json"
+        with self.assertRaisesRegex(ValueError, "outside"):
+            self.prepare()
+        self.output = self.root / "draft.json"
+        for field, value in (("schema", 1), ("stage_percent", 5), ("stage_percent", True), ("decision", "Go")):
+            (self.packet / "review.json").write_text(json.dumps(dict(self.review, **{field: value})))
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "initial"):
+                self.prepare()
+        (self.packet / "review.json").write_text(json.dumps(self.review))
+        (self.packet / "release.apk").write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.prepare()
+        self.review["release_apk_sha256"] = "b" * 64
+        (self.packet / "review.json").write_text(json.dumps(self.review))
+        with self.assertRaisesRegex(ValueError, "differs"):
+            self.prepare()
+        self.assertFalse(self.output.exists())
 
 
 class ShadowEvaluationTest(unittest.TestCase):

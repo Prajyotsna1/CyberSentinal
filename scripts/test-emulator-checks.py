@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Host regression tests for the M7 Android test reports and disposable guest checks."""
+import json
 from pathlib import Path
 import runpy
 import unittest
@@ -9,6 +10,7 @@ from xml.etree import ElementTree as ET
 SCRIPTS = Path(__file__).resolve().parent
 CHECK = runpy.run_path(str(SCRIPTS / "check-emulator-tests.py"))
 RELEASE = runpy.run_path(str(SCRIPTS / "test-release-emulator.py"))
+EVIDENCE = SCRIPTS.parent / "docs/evidence"
 
 
 def events(number, method, status):
@@ -108,6 +110,53 @@ class ReportsTest(unittest.TestCase):
             self.assertEqual(control(tree, "app", "Reject blocked numbers", "switch").get("checked"), state)
         self.assertIsNone(control(tree, "other", "Reject blocked numbers", "switch"))
         self.assertIsNone(control(tree, "app", "Unknown", "switch"))
+
+
+class PublishedPreviewTest(unittest.TestCase):
+    """Check the aggregate records without the private packets, Git history or an SDK."""
+
+    def test_review_and_replacement_refer_to_the_recorded_build(self):
+        policy = RELEASE["APK"]["POLICY"]
+        for track in ("standard", "connected"):
+            old = json.loads((EVIDENCE / f"m7-integrity-{track}/build.json").read_bytes())
+            first = None
+            for run in ("m7-closeout", "m7-verification"):
+                folder = EVIDENCE / run / track
+                build = json.loads((folder / "build.json").read_bytes())
+                review = json.loads((folder / "review.json").read_bytes())
+                trial = json.loads((folder / "emulator.json").read_bytes())
+                self.assertEqual(build["track"], track)
+                self.assertIs(build["modified_inputs"], False)
+                self.assertIs(build["reproduced"], True)
+                self.assertEqual(review["build_sha256"], policy["digest"](folder / "build.json"))
+                self.assertEqual(review["scope"]["package"], build["package"])
+                self.assertEqual(review["decision"], "Hold")
+                self.assertIsNone(review["release_apk_sha256"])
+                self.assertIsNone(review["signer_sha256"])
+                self.assertTrue(all(value is None for value in review["evidence_sha256"].values()))
+                self.assertEqual(review["matrix"], {lang: dict.fromkeys(policy["TIERS"], "Hold")
+                                                   for lang in policy["LANGUAGES"]})
+                self.assertEqual((trial["kind"], trial["api"], trial["signing"]), ("emulator", 36, "disposable"))
+                self.assertEqual((trial["package"], trial["revision"]), (build["package"], build["revision"]))
+                self.assertEqual(trial["unsigned_sha256"], build["sha256"]["unsigned.apk"])
+                self.assertCountEqual(trial["offline_help"], policy["LANGUAGES"])
+                self.assertEqual(trial["replacement"]["previous_unsigned_sha256"], old["sha256"]["unsigned.apk"])
+                self.assertEqual(trial["replacement"]["preserved_help_language"], "mr")
+                RELEASE["APK"]["validate_replacement"](old, build)
+                if first is not None:
+                    for name in ("unsigned.apk", "unsigned.aab"):
+                        self.assertEqual(build["sha256"][name], first["sha256"][name])
+                first = build
+
+    def test_each_published_screening_summary_matches_its_own_trials(self):
+        for run in ("m7-closeout", "m7-verification"):
+            folder = EVIDENCE / run / "connected"
+            summary = json.loads((folder / "emulator.json").read_bytes())["screening"]
+            self.assertIs(summary["offline_help_after_disable"], True)
+            for filename, key, n in (("screening", "active", 50), ("disarmed", "after_role_regrant", 3),
+                                     ("disabled", "after_user_disable", 3)):
+                rows = (folder / f"{filename}.csv").read_text()
+                self.assertEqual(RELEASE["validate_calls"](rows, n, key != "active"), summary[key])
 
 
 if __name__ == "__main__":

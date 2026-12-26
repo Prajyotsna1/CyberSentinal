@@ -1,0 +1,12 @@
+--- a/app/src/main/java/com/example/scamcallmonitor/media/IndicReader.kt
++++ b/app/src/main/java/com/example/scamcallmonitor/media/IndicReader.kt
+@@ -58,6 +58,9 @@
+         val negativeIds = words.indices.filter { words[it] == "▁$negative" }
+         val parts = mutableListOf<CtcReading>()
+         OrtSession.SessionOptions().use { options ->
++            if (android.os.Build.VERSION.SDK_INT == 35 && android.os.Build.HARDWARE in setOf("ranchu", "goldfish")) {
++                options.addConfigEntry("mlas.disable_kleidiai", "1")
++            }
+             options.setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1, 3))
+             options.setInterOpNumThreads(1)
+             options.setCPUArenaAllocator(false)

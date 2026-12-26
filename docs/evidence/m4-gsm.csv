@@ -1,0 +1,60 @@
+run,batch,api,avd,gpu,modem,exercise,initial_states,switch_requests,gsm_swap,remote_end_and_replacement,result,failure_step,restored
+raw-1,raw-wire,36,M47_Radio36_A,swiftshader,observe-only,standard,INCOMING ACTIVE HOLDING ACTIVE EMPTY,3,fail,,fail,swap,yes
+raw-2,raw-wire,36,M47_Radio36_A,swiftshader,observe-only,standard,INCOMING ACTIVE EMPTY,1,fail,,fail,hold,yes
+raw-3,raw-wire,36,M47_Radio36_A,swiftshader,observe-only,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+stock-1,stock,36,M47_Radio36_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+stock-2,stock,36,M47_Radio36_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+stock-3,stock,36,M47_Radio36_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+first36-1,preliminary,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+first36-2,preliminary,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+first36-3,preliminary,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35stress-1,initial,35,M47_Radio35_B,swiftshader,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b35gsm-1,initial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35gsm-2,initial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35gsm-3,initial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35gsm-4,initial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36stress-1,initial,36,M47_Radio36_B,swiftshader,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b36gsm-1,initial,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36gsm-2,initial,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36gsm-3,initial,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36gsm-4,initial,36,M47_Radio36_B,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36stress-1,initial,36,M47_Radio36_A,swiftshader,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,fail,fail,replacement snapshot,yes
+a35stress-1,initial,35,M47_Radio35_A,swiftshader,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a35gsm-1,initial,35,M47_Radio35_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a35gsm-2,initial,35,M47_Radio35_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a35gsm-3,initial,35,M47_Radio35_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a35gsm-4,initial,35,M47_Radio35_A,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35finalstress-1,parallel,35,M47_Radio35_B,swiftshader,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a36finalstress-1,parallel,36,M47_Radio36_A,swiftshader,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,fail,conference line,yes
+b35finalstress-2,parallel,35,M47_Radio35_B,swiftshader,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a36finalstress-2,parallel,36,M47_Radio36_A,swiftshader,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b35finalsolostress-1,serial,35,M47_Radio35_B,swiftshader,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b35finalsolostress-2,serial,35,M47_Radio35_B,swiftshader,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b35finalgsm-1,serial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35finalgsm-2,serial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35finalgsm-3,serial,35,M47_Radio35_B,swiftshader,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36finalsolostress-1,serial,36,M47_Radio36_A,swiftshader,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,fail,conference line,yes
+a36finalsolostress-2,serial,36,M47_Radio36_A,swiftshader,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a36finalgsm-1,serial,36,M47_Radio36_A,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36finalgsm-2,serial,36,M47_Radio36_A,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36finalgsm-3,serial,36,M47_Radio36_A,swiftshader,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35hoststress-1,final,35,M47_Radio35_B,host,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b35hoststress-2,final,35,M47_Radio35_B,host,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b35hostgsm-1,final,35,M47_Radio35_B,host,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35hostgsm-2,final,35,M47_Radio35_B,host,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b35hostgsm-3,final,35,M47_Radio35_B,host,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36hoststress-1,final,36,M47_Radio36_A,host,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a36hoststress-2,final,36,M47_Radio36_A,host,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a36hostgsm-1,final,36,M47_Radio36_A,host,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36hostgsm-2,final,36,M47_Radio36_A,host,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a36hostgsm-3,final,36,M47_Radio36_A,host,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36finalstress-1,final,36,M47_Radio36_B,host,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b36finalstress-2,final,36,M47_Radio36_B,host,acknowledgements separated,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+b36finalgsm-1,final,36,M47_Radio36_B,host,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36finalgsm-2,final,36,M47_Radio36_B,host,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+b36finalgsm-3,final,36,M47_Radio36_B,host,acknowledgements separated,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a35finalstress-1,final,35,M47_Radio35_A,host,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a35finalstress-2,final,35,M47_Radio35_A,host,direct,stress,INCOMING ACTIVE HOLDING ACTIVE HOLDING,44,pass,pass,pass,,yes
+a35finalgsm-1,final,35,M47_Radio35_A,host,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a35finalgsm-2,final,35,M47_Radio35_A,host,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes
+a35finalgsm-3,final,35,M47_Radio35_A,host,direct,standard,INCOMING ACTIVE HOLDING ACTIVE HOLDING,3,pass,,pass,,yes

@@ -27,6 +27,8 @@ The [source selection](../app/build.gradle.kts) compiles `pilotShadow` only in t
 
 ## Reproduce the checks
 
+See the [Android 15 and 16 retest](ANDROID_15_16_RETEST.md) for the large-text review and countdown checks. Run the timed exercise on one emulator at a time after builds and lint finish. A gap over 500 ms between visible frames cancels the practice countdown.
+
 Use JDK 21, Android SDK 36, the build tools and `adb` on PATH. Substitute your emulator serial. For the optional interruption script, use a disposable AVD named with the prefix `M48_` and no lock credential. It switches the screen off and on, recreates the activity, deliberately kills the instrumented process during a visible countdown, and checks a fresh process.
 
 ```sh
@@ -45,6 +47,7 @@ To repeat the focused regression after installing both APKs, use the following c
 
 ```sh
 pkg=com.example.scamcallmonitor.pilot
+./scripts/wait-emulator-ui.sh emulator-5588
 adb -s emulator-5588 shell am instrument -w -e class \
   "com.example.scamcallmonitor.PreviewPrivacyTest,com.example.scamcallmonitor.media.ScreenshotFlowTest,$pkg.PilotFlowTest,$pkg.shadow.ShadowFlowTest,$pkg.shadow.ShadowLifecycleTest" \
   "$pkg.test/androidx.test.runner.AndroidJUnitRunner"
