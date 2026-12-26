@@ -1,0 +1,6 @@
+2b9f47e6534b4842b669fe569789626793bd21d9d430987c0d4f2972c012391c  app/build/outputs/apk/standard/debug/app-standard-debug.apk
+1a18aaae9e5ed7567445fe5ca6dba1821399928cec2efae7d8be932e16d0bc52  app/build/outputs/apk/androidTest/standard/debug/app-standard-debug-androidTest.apk
+60e16846208341643bee155265625ab35ecdf2c3b0d4684ce069564dccad777c  app/build/outputs/apk/connected/debug/app-connected-debug.apk
+ba3cb79581a5fb6ccd63c136a347cc4b907525822dbef6eb97d5f26ce7026cc8  app/build/outputs/apk/androidTest/connected/debug/app-connected-debug-androidTest.apk
+2891969e4b08baff604aacd359ce2d36152071e68ffa7400b723c126c709c433  app/build/outputs/apk/lab/debug/app-lab-debug.apk
+253647119a13a66c35c39385dac85b6eb6ef576f4c4694f4859bba7e8260504e  app/build/outputs/apk/androidTest/lab/debug/app-lab-debug-androidTest.apk

@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-27",
+  "kind": "emulator",
+  "signing": "disposable",
+  "api": 36,
+  "image": "BE2A.250530.026.D1",
+  "revision": "79865512690ca91e71eb82db7cc6d67d332c44b2",
+  "package": "com.example.scamcallmonitor",
+  "unsigned_sha256": "a879eb743cba065ac306c7ab28e2d9997932618d46caaa08b9e4c6130eb7cb5b",
+  "installed_sha256": "5c311550b3cfbcd139e01a6e6de114208033703e813b85c003a804fad7e43d15",
+  "offline_help": [
+    "hi",
+    "mr",
+    "hi-Latn",
+    "en"
+  ]
+}

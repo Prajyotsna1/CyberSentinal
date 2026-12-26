@@ -7,7 +7,9 @@
 | Standard · `com.example.scamcallmonitor` | 150 passed | Clean | [Build and hashes](evidence/m7-integrity-standard/build.json) | [Hold](evidence/m7-integrity-standard/review.json) |
 | Connected · `com.example.scamcallmonitor.connected` | 167 passed | Clean | [Build and hashes](evidence/m7-integrity-connected/build.json) | [Hold](evidence/m7-integrity-connected/review.json) |
 
-Both versions are development previews. No release APK has been signed, no approvals have been issued and no controlled rollout has started. English, Hindi, Marathi and Hinglish remain on Hold for each RAM tier. Standard has no phone role. Connected adds optional local number rules, with no internet permission. Accounts, the replacement dialler, live warnings and automatic ending are excluded. Lab, Phone, Pilot and the account sandbox cannot pass this review. Emulator results and the [shadow rehearsal](M6_BUILD48.md) remain development evidence.
+Both versions are development previews. No production APK has been signed, no approvals have been issued and no controlled rollout has started. English, Hindi, Marathi and Hinglish remain on Hold for each RAM tier. Standard has no phone role. Connected adds optional local number rules, with no internet permission. Accounts, the replacement dialler, live warnings and automatic ending are excluded. Lab, Phone, Pilot and the account sandbox cannot pass this review. Emulator results and the [shadow rehearsal](M6_BUILD48.md) remain development evidence.
+
+The [Android 16 emulator checks](M7_EMULATOR_CHECKS.md) passed 84 Standard, 88 Connected and 89 Lab instrumentation tests. Temporary test-signed copies of these two release payloads exercised offline Help in four languages. Connected also passed all 50 simulated incoming decisions and allowed all three fixtures after role withdrawal and regrant. These checks leave D1, D2 and D6 physical qualification open.
 
 ## Source recovery and release identity
 
