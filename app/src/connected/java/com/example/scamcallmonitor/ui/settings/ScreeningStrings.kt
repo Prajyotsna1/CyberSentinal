@@ -25,10 +25,10 @@ internal class ScreeningStrings(private val language: AppStrings) {
         "Android कुछ आने वाले नंबर इसी फ़ोन पर जाँच के लिए देता है। संपर्क और छिपे नंबर छूट सकते हैं। नंबर नकली हो सकते हैं। ऐप आने वाले नंबर सहेजता नहीं है।",
         "Android काही येणारे नंबर याच फोनवर तपासण्यासाठी देते. संपर्क व लपवलेले नंबर वगळले जाऊ शकतात. नंबर बनावट असू शकतात. ॲप येणारे नंबर जतन करत नाही.",
         "Android kuch incoming numbers isi phone par check ke liye deta hai. Contacts aur hidden numbers chhoot sakte hain. Caller ID fake ho sakti hai. App incoming numbers save nahin karta.")
-    val replace = text("Choosing Connected may replace your current caller ID and spam app. You can switch back in Android’s Default apps.",
-        "Connected चुनने पर मौजूदा कॉलर आईडी और स्पैम ऐप बदल सकता है। Android के डिफ़ॉल्ट ऐप में वापस बदल सकते हैं।",
-        "Connected निवडल्यास सध्याचे कॉलर आयडी आणि स्पॅम ॲप बदलू शकते. Android च्या डीफॉल्ट ॲपमध्ये परत बदला.",
-        "Connected chunne se caller ID aur spam app badal sakta hai. Android ke Default apps mein wapas badal sakte hain.")
+    fun replace(app: String) = text("Choosing $app may replace your current caller ID and spam app. You can switch back in Android’s Default apps.",
+        "$app चुनने पर मौजूदा कॉलर आईडी और स्पैम ऐप बदल सकता है। Android के डिफ़ॉल्ट ऐप में वापस बदल सकते हैं।",
+        "$app निवडल्यास सध्याचे कॉलर आयडी आणि स्पॅम ॲप बदलू शकते. Android च्या डीफॉल्ट ॲपमध्ये परत बदला.",
+        "$app chunne se caller ID aur spam app badal sakta hai. Android ke Default apps mein wapas badal sakte hain.")
     val choose = text("Choose screening app", "कॉल जाँच ऐप चुनें", "कॉल तपासणी ॲप निवडा", "Screening app chunein")
     val enable = text("Enable screening", "जाँच चालू करें", "तपासणी सुरू करा", "Screening chalu karein")
     val stop = text("Turn off screening", "जाँच बंद करें", "तपासणी बंद करा", "Screening band karein")

@@ -1,5 +1,7 @@
 # CyberSentinel on the December branch
 
+**Build 50 · CyberSentinel Guard** combines [SIM call protection and an optional private voice gateway](docs/GUARD_BUILD50.md) in a separate app for Android 12+ arm64. Direct calls support local screening, caller warnings and manual call controls. Only calls routed through the configured gateway support live English speech checks and an optional automatic hangup. Neither path needs Shizuku. Test release only.
+
 **M7 · Production review** covers compact Standard and Connected screening. Both remain on Hold. The [review guide](docs/M7_RELEASE_REVIEW.md) covers clean rebuilds, qualification worksheets, signature checks, rollout stages and rollback. Run `python3 scripts/test-release.py`, `python3 scripts/test-evaluation.py` and `python3 scripts/test-emulator-checks.py` for local checks without production credentials.
 
 See the [Android 15 and 16 retest](docs/ANDROID_15_16_RETEST.md) for the integrated speech fix, emulator setup and results for Builds 47 and 48.

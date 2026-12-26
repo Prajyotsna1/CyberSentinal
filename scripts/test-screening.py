@@ -77,17 +77,20 @@ def check(index, case):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial")
+    parser.add_argument("--guard", action="store_true", help="Check the combined Guard dialler and screener")
     parser.add_argument("--calls", type=int, default=3)
     parser.add_argument("--rejection-off", action="store_true",
                         help="expect even the blocked fixture to ring when rejection is disabled")
     options = parser.parse_args()
     serial = options.serial
+    if options.guard:
+        PACKAGE = "com.example.scamcallmonitor.guard"
     if not re.fullmatch(r"emulator-[0-9]+", serial) or adb("shell", "getprop ro.kernel.qemu") != "1":
         parser.error("A local Android emulator is required.")
     if not 1 <= options.calls <= 50:
         parser.error("Use 1 to 50 synthetic calls.")
     if adb("shell", "cmd role get-role-holders android.app.role.CALL_SCREENING") != PACKAGE:
-        parser.error("Select CyberSentinel Connected as the emulator screening app first.")
+        parser.error("Select the requested CyberSentinel build as the emulator screening app first.")
     print("trial,fixture,expected,actual,bound_to_decision_ms", flush=True)
     for trial in range(options.calls):
         label, number, expected = CASES[trial % len(CASES)]

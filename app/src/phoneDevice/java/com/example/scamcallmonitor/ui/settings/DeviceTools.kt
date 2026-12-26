@@ -11,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -18,14 +19,19 @@ import com.example.scamcallmonitor.phone.*
 import com.example.scamcallmonitor.ui.*
 
 @Composable
-internal fun DeviceTools() {
+internal fun DeviceTools(guard: Boolean = false) {
     val context = LocalContext.current
     val strings = LocalStrings.current
     var owner by remember { mutableStateOf(false) }
     var notices by remember { mutableStateOf(false) }
     val notifications = context.getSystemService(NotificationManager::class.java)
+    val phonePermissions = listOf(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_PHONE_STATE)
+    var missing by remember { mutableStateOf(emptyList<String>()) }
     fun refresh() {
         owner = context.ownsPhone()
+        missing = phonePermissions.filter {
+            context.checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
         notices = notifications.areNotificationsEnabled() &&
             notifications.getNotificationChannel(PhoneService.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
@@ -33,11 +39,20 @@ internal fun DeviceTools() {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(strings.copyFor("Device test · Real calls", "डिवाइस परीक्षण · असली कॉल", "फोन चाचणी · खरे कॉल", "Device test · Asli calls"))
-            Text(strings.copyFor("Selecting this test app as your default phone replaces incoming and ongoing call controls. Use a test phone only. Call audio is unavailable.",
-                "डिफ़ॉल्ट फ़ोन चुनने पर यह ऐप कॉल के बटन बदलता है। सिर्फ़ परीक्षण फ़ोन पर आज़माएँ। कॉल की आवाज़ उपलब्ध नहीं है।",
-                "डीफॉल्ट फोन निवडल्यावर हे ॲप कॉलची बटणे बदलते. फक्त चाचणी फोनवर वापरा. कॉलचा आवाज उपलब्ध नाही.",
-                "Default phone chunne par call controls badlenge. Sirf test phone par use karein. Call audio uplabdh nahin hai."))
+            if (guard) {
+                Text(strings.copyFor("SIM call controls", "सिम कॉल नियंत्रण", "सिम कॉल नियंत्रण", "SIM call controls"))
+                Text(strings.copyFor("As your default phone, Guard handles incoming and ongoing calls. Direct SIM calls use caller information only.",
+                    "डिफ़ॉल्ट फ़ोन बनने पर Guard कॉल संभालेगा। सीधी सिम कॉल में सिर्फ़ कॉलर की जानकारी उपलब्ध है।",
+                    "डीफॉल्ट फोन म्हणून Guard कॉल हाताळेल. थेट सिम कॉलवर फक्त कॉलरची माहिती मिळते.",
+                    "Default phone banne par Guard calls sambhalega. Direct SIM par sirf caller ki jaankari milti hai."))
+            } else {
+                Text(strings.copyFor("Device test · Real calls", "डिवाइस परीक्षण · असली कॉल", "फोन चाचणी · खरे कॉल", "Device test · Asli calls"))
+                Text(strings.copyFor("Selecting this test app as your default phone replaces incoming and ongoing call controls. Use a test phone only. Call audio is unavailable.",
+                    "डिफ़ॉल्ट फ़ोन चुनने पर यह ऐप कॉल के बटन बदलता है। सिर्फ़ परीक्षण फ़ोन पर आज़माएँ। कॉल की आवाज़ उपलब्ध नहीं है।",
+                    "डीफॉल्ट फोन निवडल्यावर हे ॲप कॉलची बटणे बदलते. फक्त चाचणी फोनवर वापरा. कॉलचा आवाज उपलब्ध नाही.",
+                    "Default phone chunne par call controls badlenge. Sirf test phone par use karein. Call audio uplabdh nahin hai."))
+            }
+            val choose = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
             if (!notices) {
                 Button(onClick = {
                     if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -51,7 +66,22 @@ internal fun DeviceTools() {
                     Text(strings.copyFor("Allow call alerts", "कॉल अलर्ट की अनुमति दें", "कॉल सूचना चालू करा", "Call alerts allow karein"))
                 }
             }
-            if (owner) Text("✓ CyberSentinel Phone", color = CsColors.Accent)
+            if (guard && notices && !owner) {
+                val roles = context.getSystemService(android.app.role.RoleManager::class.java)
+                if (roles.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER)) {
+                    Button(onClick = { choose.launch(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER)) }) {
+                        Text(strings.copyFor("Choose default phone", "डिफ़ॉल्ट फ़ोन चुनें", "डीफॉल्ट फोन निवडा", "Default phone chunein"))
+                    }
+                }
+            }
+            if (owner) Text("✓ " + stringResource(com.example.scamcallmonitor.R.string.app_name), color = CsColors.Accent)
+            if (guard && owner && missing.isNotEmpty()) {
+                val grants = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
+                Button(onClick = { grants.launch(missing.toTypedArray()) }) {
+                    Text(strings.copyFor("Allow phone controls", "कॉल नियंत्रण की अनुमति दें", "कॉल नियंत्रणासाठी परवानगी द्या",
+                        "Phone controls allow karein"))
+                }
+            }
             val service by PhoneService.bound.collectAsState()
             service?.let { phone ->
                 if (owner && phone.book.calls.collectAsState().value.isNotEmpty()) {
@@ -69,7 +99,8 @@ internal fun DeviceTools() {
                 } }) { Text(strings.copyFor("Call alert settings", "कॉल अलर्ट सेटिंग", "कॉल सूचना सेटिंग", "Call alert settings")) }
             }
             Button(onClick = { context.startActivity(Intent(context, DialActivity::class.java).setAction(Intent.ACTION_DIAL)) }) {
-                Text(strings.copyFor("Open dial pad for real calls", "असली कॉल के लिए डायल पैड खोलें",
+                Text(if (guard) strings.copyFor("Open dial pad", "डायल पैड खोलें", "डायल पॅड उघडा", "Dial pad kholein")
+                    else strings.copyFor("Open dial pad for real calls", "असली कॉल के लिए डायल पैड खोलें",
                     "खऱ्या कॉलसाठी डायल पॅड उघडा", "Asli call ke liye dial pad kholein"))
             }
             val defaults = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)

@@ -11,7 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Only the device build supplies an InCallService. Manual controls are independent of detection.
+ * Guard and the device Phone build supply an InCallService. Manual controls are independent of detection.
  */
 internal class TelecomCalls(
     private val owner: InCallService,

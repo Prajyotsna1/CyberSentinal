@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect offline APKs and bundles or the isolated Phone and Pilot device APKs."""
+"""Inspect offline builds, Guard and the isolated Phone and Pilot device APKs."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -60,6 +60,10 @@ def check_manifest(root, track, debug, device=False):
         require(root.get(ANDROID+"versionCode") == "48", "Stale shadow preview APK")
     permissions = {p.get(ANDROID+"name") for p in root if p.tag.startswith("uses-permission")}
     allowed = {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+    if track == "guard":
+        require(root.get(ANDROID+"versionCode") == "50", "Stale Guard APK")
+        allowed.update("android.permission." + name for name in (
+            "READ_PHONE_STATE", "CALL_PHONE", "USE_FULL_SCREEN_INTENT", "POST_NOTIFICATIONS", "INTERNET"))
     if track == "lab":
         allowed.add("android.permission.READ_PHONE_STATE")
     if device:
@@ -81,7 +85,7 @@ def check_manifest(root, track, debug, device=False):
         exports.update({"androidx.activity.ComponentActivity": None,
                         "androidx.compose.ui.tooling.PreviewActivity": None})
     expected_services = {}
-    if device and track == "phone":
+    if (device and track == "phone") or track == "guard":
         exports[APP + ".phone.DialActivity"] = None
         exports[PHONE] = "android.permission.BIND_INCALL_SERVICE"
         expected_services[PHONE] = ["android.telecom.InCallService"]
@@ -91,7 +95,9 @@ def check_manifest(root, track, debug, device=False):
         expected_services[TELECOM] = ["android.telecom.ConnectionService"]
         expected_services[PILOT] = []
         require(app.get(ANDROID + "usesCleartextTraffic") == "false", "Pilot permits cleartext")
-    elif track == "connected":
+    if track == "guard":
+        require(app.get(ANDROID + "usesCleartextTraffic") == "false", "Guard permits cleartext")
+    if track in ("connected", "guard"):
         exports[SERVICE] = "android.permission.BIND_SCREENING_SERVICE"
         expected_services[SERVICE] = ["android.telecom.CallScreeningService"]
     actual = {c.get(ANDROID+"name"): c.get(ANDROID+"permission") for c in app
@@ -103,7 +109,7 @@ def check_manifest(root, track, debug, device=False):
     require(b"TelemetryInitializer" not in ET.tostring(root), "Unexpected telemetry")
     dial = [c.get(ANDROID+"name") for c in app for action in c.findall("intent-filter/action")
             if action.get(ANDROID+"name") == "android.intent.action.DIAL"]
-    require(dial == ([APP + ".phone.DialActivity"] * 2 if device and track == "phone" else []),
+    require(dial == ([APP + ".phone.DialActivity"] * 2 if (device and track == "phone") or track == "guard" else []),
             "Wrong dialler registration")
 
 
@@ -152,6 +158,7 @@ def inspect(path, track, debug, device=False):
         shadow = False
         policy = False
         live_end = False
+        gateway = False
         for clip in ("near", "far", "advice", "demand"):
             require((prefix + f"assets/{clip}.wav" in names) == (track == "pilot"),
                     "Wrong pilot audio assets")
@@ -161,6 +168,11 @@ def inspect(path, track, debug, device=False):
             if not name.endswith(".dex"):
                 continue
             content = archive.read(name)
+            if track == "guard":
+                for marker in (b"Shizuku", b"/GuardIntegrationTest;", b"fixture.crt", b"guard-pin",
+                               b"TWILIO_AUTH_TOKEN", b"api.twilio.com"):
+                    require(marker not in content, f"Unexpected {marker} in Guard {name}")
+            gateway |= b"Lcom/example/scamcallmonitor/gateway/RoutedCall;" in content
             live_end |= b"Lcom/example/scamcallmonitor/pilot/LiveEndPolicy;" in content
             shadow |= b"Lcom/example/scamcallmonitor/pilot/shadow/" in content
             policy |= b"Lcom/example/scamcallmonitor/pilot/shadow/ShadowPolicy;" in content
@@ -180,13 +192,17 @@ def inspect(path, track, debug, device=False):
             for feature in ("phone", "pilot", "lab"):
                 if f"Lcom/example/scamcallmonitor/{feature}/".encode() in content:
                     isolated.add(feature)
-        require(screening == (track == "connected"), "Wrong screening implementation")
-        require(live_end == voice, "Wrong live disconnection boundary")
+        require(screening == (track in ("connected", "guard")), "Wrong screening implementation")
+        require(gateway == (track == "guard"), "Wrong voice gateway boundary")
+        require(live_end == (voice or gateway), "Wrong live disconnection boundary")
         require(shadow == policy == (track == "pilot" and not device), "Wrong shadow policy boundary")
-        expected_classes = {PILOT, "org.webrtc.PeerConnection"} if voice else ({PHONE} if device else set())
+        expected_classes = {PILOT, "org.webrtc.PeerConnection"} if voice else ({PHONE} if device or gateway else set())
         require(device_classes == expected_classes, f"Wrong device code: {device_classes}")
         require(accounts == (track == "connected"), "Wrong account code boundary")
-        require(isolated == ({track} if track in ("phone", "pilot", "lab") else set()),
+        expected = {track} if track in ("phone", "pilot", "lab") else set()
+        if gateway:
+            expected = {"phone", "pilot"}
+        require(isolated == expected,
                 f"Unexpected call features in {track}: {isolated}")
     if path.suffix == ".apk":
         run("zipalign", "-c", "-P", "16", "4", path)
@@ -232,11 +248,15 @@ def audit(track, debug, device=False, extra_tasks=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("debug", "release"))
-    parser.add_argument("--device-calls", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--device-calls", action="store_true")
+    mode.add_argument("--guard", action="store_true")
     args = parser.parse_args()
     debug = args.mode == "debug"
     tracks = ["standard", "connected", "lab"]
-    if args.device_calls:
+    if args.guard:
+        tracks = ["guard"]
+    elif args.device_calls:
         require(debug, "Device calls are debug only")
         tracks = ["phone", "pilot"]
     elif debug:

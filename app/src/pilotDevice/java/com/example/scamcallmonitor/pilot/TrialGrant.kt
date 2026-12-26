@@ -6,8 +6,6 @@ import java.security.PublicKey
 import java.security.Signature
 import java.util.Base64
 
-internal enum class TrialMode { SHADOW, DISCONNECT }
-
 /** Issued only by the pinned lab host for a single invitation. Never saved. */
 internal class TrialGrant private constructor(
     val mode: TrialMode,

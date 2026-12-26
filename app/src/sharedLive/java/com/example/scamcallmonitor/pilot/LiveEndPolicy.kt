@@ -2,6 +2,8 @@ package com.example.scamcallmonitor.pilot
 
 import com.example.scamcallmonitor.detection.check.*
 
+internal enum class TrialMode { SHADOW, DISCONNECT }
+
 internal enum class EndStage {
     OFF, GUIDE, ENABLED, ARMED, WAITING, COUNTING, RECHECK, SUBMITTED,
     KEPT, CANCELLED, WOULD_END, UNCONFIRMED, CONFIRMED

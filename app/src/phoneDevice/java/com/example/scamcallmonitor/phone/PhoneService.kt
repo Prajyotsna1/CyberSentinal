@@ -190,8 +190,10 @@ class PhoneService : InCallService() {
 
     @RequiresApi(34)
     override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
+        // An endpoint list may be published before the first active endpoint.
+        val current: CallEndpoint? = currentCallEndpoint
         routes.value = availableEndpoints.map { endpoint ->
-            Route(endpoint.endpointName.toString(), endpoint.identifier == currentCallEndpoint?.identifier, endpoint.identifier) {
+            Route(endpoint.endpointName.toString(), endpoint.identifier == current?.identifier, endpoint.identifier) {
                 requestCallEndpointChange(endpoint, mainExecutor, object : OutcomeReceiver<Void, CallEndpointException> {
                     override fun onResult(result: Void?) = Unit
                     override fun onError(error: CallEndpointException) { issue.value = true }

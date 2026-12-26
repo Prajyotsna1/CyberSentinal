@@ -27,7 +27,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.scamcallmonitor.screening.*
-import com.example.scamcallmonitor.state.TestMonitor
 import com.example.scamcallmonitor.ui.CsColors
 import com.example.scamcallmonitor.ui.LocalStrings
 import com.example.scamcallmonitor.ui.help.help
@@ -46,14 +45,7 @@ internal fun androidx.activity.ComponentActivity.refreshCallAccess() {
 }
 
 @Composable
-internal fun SettingsScreen(monitor: TestMonitor, testControls: @Composable () -> Unit = {}) {
-    val protection: (@Composable () -> Unit)? = if (monitor.setupAvailable) null else ({ ScreeningSettings() })
-    MonitoringSettings(monitor.status.collectAsState().value, monitor::setConsent, false,
-        setupAvailable = monitor.setupAvailable, testControls = testControls, protection = protection) {}
-}
-
-@Composable
-internal fun ScreeningSettings() {
+internal fun ScreeningSettings(screeningOnly: Boolean = true) {
     val context = LocalContext.current
     val store = remember(context) { ScreeningStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -112,7 +104,7 @@ internal fun ScreeningSettings() {
                     fontWeight = FontWeight.SemiBold, color = CsColors.Accent)
                 Text(s.disclosure, color = CsColors.TextSecondary)
                 if (access != Access.UNAVAILABLE) {
-                    Text(s.replace, color = CsColors.TextSecondary)
+                    Text(s.replace(if (screeningOnly) "Connected" else "Guard"), color = CsColors.TextSecondary)
                     if (denied && access == Access.MISSING) Text(s.denied, color = CsColors.Warn)
                     Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy, onClick = {
                         if (access == Access.MISSING) {
@@ -146,11 +138,13 @@ internal fun ScreeningSettings() {
                 }
                 if (!automatic) Text(s.allPass, color = CsColors.TextSecondary)
             }
-            HorizontalDivider()
-            listOf(s.controls, s.audio, s.hangup).forEach { label ->
-                Text(label + " · " + s.unavailable, fontWeight = FontWeight.SemiBold)
+            if (screeningOnly) {
+                HorizontalDivider()
+                listOf(s.controls, s.audio, s.hangup).forEach { label ->
+                    Text(label + " · " + s.unavailable, fontWeight = FontWeight.SemiBold)
+                }
+                Text(s.boundary, color = CsColors.TextSecondary)
             }
-            Text(s.boundary, color = CsColors.TextSecondary)
         }
     }
     if (confirming && active) {

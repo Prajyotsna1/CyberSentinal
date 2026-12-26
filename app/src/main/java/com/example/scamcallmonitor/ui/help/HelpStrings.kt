@@ -178,6 +178,18 @@ private val hinglish = HelpStrings(
 internal data class CallHelp(val title: String, val note: String, val returnHint: String, val leave: String)
 
 internal val AppStrings.callHelp: CallHelp
+    get() {
+        val help = defaultCallHelp
+        if (com.example.scamcallmonitor.BuildConfig.FLAVOR != "guard") return help
+        return help.copy(note = when (this) {
+            AppStrings.HI -> "सीधी सिम कॉल की आवाज़ की जाँच नहीं होती। आपसे क्या माँगा गया, यह खुद जाँचें।"
+            AppStrings.MR -> "थेट सिम कॉलचा आवाज तपासला जात नाही. तुमच्याकडे काय मागितले ते तपासा."
+            AppStrings.HINGLISH -> "Direct SIM audio check nahin hota. Caller ne kya maanga? Khud check karein."
+            else -> "Direct SIM calls have no speech checks. You can check what the caller asked for."
+        })
+    }
+
+private val AppStrings.defaultCallHelp: CallHelp
     get() = when (this) {
         AppStrings.HI -> CallHelp("कॉल के दौरान मदद", "कॉल की आवाज़ उपलब्ध नहीं है। बताएं कि आपसे क्या माँगा गया।",
             "कॉल पर लौटने के लिए फ़ोन की चालू कॉल वाली सूचना खोलें।", "ऐप पीछे करें")

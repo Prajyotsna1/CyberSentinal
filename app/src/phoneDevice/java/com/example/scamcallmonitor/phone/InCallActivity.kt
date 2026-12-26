@@ -87,7 +87,7 @@ class InCallActivity : ComponentActivity() {
                 it.state.phase == Phase.ACTIVE -> 1
                 else -> 2
             } }.forEach { row ->
-                key(row.id) { Line(phone, row, s, rows, locked, revision) }
+                key(row.id) { Line(phone, row, s, rows, locked, revision) { scroll.scrollTo(0) } }
             }
             if (phone.issue.collectAsState().value) Text(s.unavailable, color = CsColors.Warn)
             if (!locked) {
@@ -104,7 +104,7 @@ class InCallActivity : ComponentActivity() {
     }
 
     @Composable private fun Line(
-        phone: PhoneService, row: CallView, s: PhoneStrings, all: List<CallView>, locked: Boolean, revision: Int
+        phone: PhoneService, row: CallView, s: PhoneStrings, all: List<CallView>, locked: Boolean, revision: Int, onWarning: suspend () -> Unit
     ) {
         val strings = LocalStrings.current
         val book = phone.book
@@ -126,6 +126,9 @@ class InCallActivity : ComponentActivity() {
                     liveRegion = LiveRegionMode.Polite
                 }, fontWeight = FontWeight.Bold)
                 if (number != null) Text(number)
+                if (!locked && call != null && !row.state.protectedCall) {
+                    LineProtection(phone, row, call, all.size == 1, revision, onWarning = onWarning)
+                }
                 when (row.request) {
                     Request.WAITING -> Text(s.pending)
                     Request.UNCONFIRMED -> Text(s.failed, color = CsColors.Warn)

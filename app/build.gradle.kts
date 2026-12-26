@@ -19,7 +19,7 @@ androidComponents.beforeVariants { variant ->
         (deviceCalls && variant.flavorName !in callPreviews)) {
         variant.enable = false
     } else if (!accountSandbox && variant.buildType == "release" &&
-        variant.flavorName in listOf("standard", "connected")) {
+        variant.flavorName in listOf("standard", "connected", "guard")) {
         // M7 runs the checker and screening suites against the consumer release variants.
         variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
     }
@@ -67,6 +67,12 @@ android {
             applicationIdSuffix = if (accountSandbox) ".connected.sandbox" else ".connected"
             versionNameSuffix = "-connected"
         }
+        create("guard") {
+            dimension = "track"
+            applicationIdSuffix = ".guard"
+            versionCode = 50
+            versionName = "1.25.0-guard"
+        }
         create("lab") {
             dimension = "track"
             applicationIdSuffix = ".lab"
@@ -108,14 +114,30 @@ android {
         sourceSets.getByName("main").kotlin.directories.add("src/accountOff/java")
     }
 
-    // Neither consumer build observes calls for Lab simulations.
-    for (track in listOf("standard", "connected") + callPreviews) {
+    // Only Lab observes calls to interrupt simulations.
+    for (track in listOf("standard", "connected", "guard") + callPreviews) {
         sourceSets.getByName(track).kotlin.directories.add("src/offlineUi/java")
     }
     for (track in callPreviews) {
         sourceSets.getByName(track).kotlin.directories.add("src/callPreview/java")
     }
+    val packagePath = "com/example/scamcallmonitor"
+    sourceSets.getByName("guard").kotlin.directories.addAll(listOf(
+        "src/connected/java/$packagePath/screening", "src/connected/java/$packagePath/ui/settings",
+        "src/phoneDevice/java", "src/sharedLive/java"))
+    for (track in listOf("guard", "phone")) {
+        sourceSets.getByName(track).kotlin.directories.add("src/phoneCore/java")
+    }
+    for (track in listOf("guard", "pilot")) {
+        sourceSets.getByName(track).kotlin.directories.add("src/sharedStream/java")
+    }
+    sourceSets.maybeCreate("testGuard").kotlin.directories.addAll(listOf(
+        "src/testConnected/java/$packagePath/screening",
+        "src/sharedLiveTest/java"))
     if (deviceCalls) {
+        sourceSets.getByName("phone").kotlin.directories.add("src/phoneDevice/standalone")
+        sourceSets.getByName("pilot").kotlin.directories.add("src/sharedLive/java")
+        sourceSets.maybeCreate("testPilot").kotlin.directories.add("src/sharedLiveTest/java")
         sourceSets.maybeCreate("testPilot").kotlin.directories.add("src/pilotDeviceUnitTest/java")
         for (track in callPreviews) {
             sourceSets.maybeCreate(track + "Debug").apply {
@@ -295,6 +317,7 @@ dependencies {
         add("pilotImplementation", "androidx.core:core-telecom:1.1.0")
         add("pilotImplementation", "io.github.webrtc-sdk:android:150.7871.10")
     }
+    add("guardImplementation", "com.squareup.okhttp3:okhttp:5.1.0")
     ocrArtifact(libs.tesseract)
     indicRuntime(libs.onnxruntime)
     implementation(libs.onnxruntime)

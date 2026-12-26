@@ -86,3 +86,9 @@ The four fixed English WAV files under `app/src/lab/assets/exercise/` were gener
 ### Private internet call test
 
 The [Build 47 Pilot](docs/M4_M5_BUILD47.md) uses [AndroidX Core-Telecom](https://developer.android.com/develop/connectivity/telecom/voip-app/telecom) 1.1.0 and [WebRTC Android SDK](https://github.com/webrtc-sdk/android) 150.7871.10. The latter packages the native arm64 WebRTC library. Its Maven distribution declares BSD 3-Clause. Review the upstream [WebRTC license](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) and third-party component notices before any external distribution. These dependencies are confined to the opt-in Pilot debug build.
+
+## Guard and the optional voice gateway
+
+Guard uses [OkHttp 5.1.0](https://github.com/square/okhttp) and [Okio](https://github.com/square/okio) under Apache License 2.0 for HTTPS and WebSockets. Its English speech reader uses the Whisper sources and the separately imported Tiny conversion listed above. The simulator feeds a telephone-band conversion of the existing synthetic demand exercise only during instrumentation.
+
+The [standalone gateway](gateway/package.json) uses [Twilio Node 6.4.1](https://github.com/twilio/twilio-node) and [ws 8.23.4](https://github.com/websockets/ws) under the MIT license. [The lockfile](gateway/package-lock.json) pins the server dependency tree. Preserve the notices distributed with those packages when deploying the server. No Twilio SDK, Twilio auth token or provider test fixtures ship in Guard.
