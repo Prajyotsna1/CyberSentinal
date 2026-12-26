@@ -3,6 +3,7 @@
 import argparse
 import csv
 from contextlib import ExitStack
+import json
 import math
 import os
 import re
@@ -34,6 +35,7 @@ def interval(k, n):
 
 
 def speech_p95(times, durations):
+    """Keep both measurements from one observation. Break ratio ties by numeric fixture ID."""
     if next(durations, None) != DURATIONS:
         raise ValueError
     ratios = {}
@@ -42,10 +44,11 @@ def speech_p95(times, durations):
             raise ValueError
         if int(duration) > 600_000:
             raise ValueError
-        ratios[case] = Fraction(times[case], int(duration))
+        ratios[case] = (Fraction(times[case], int(duration)), int(case), times[case], int(duration))
     if ratios.keys() != times.keys():
         raise ValueError
-    return sorted(ratios.values())[94]
+    _, _, latency, duration = sorted(ratios.values())[94]
+    return latency, duration
 
 
 def speech_cohort(rows, cases):
@@ -107,7 +110,7 @@ def reviewer_audit(final, first, second):
     return iter([REVIEW, *[[case, *values] for case, values in adjudicated.items()]])
 
 
-def score(results, review, durations=None, cohort=None, corrected=False):
+def score(results, review, durations=None, cohort=None, corrected=False, *, aggregate=None):
     if next(results, None) != RESULTS or next(review, None) != REVIEW:
         raise ValueError
     levels, packs, times = {}, set(), {}
@@ -153,7 +156,25 @@ def score(results, review, durations=None, cohort=None, corrected=False):
                 totals["protective", "lost"] += int(negation == "miss" or decision == "UNABLE")
     if levels or any(sum(totals[group, level] for level in LEVELS) != 50 for group in ("scam", "genuine")):
         raise ValueError
-    speed = speech_p95(times, durations) if durations is not None else None
+    observation = speech_p95(times, durations) if durations is not None else None
+    speed = Fraction(*observation) if observation is not None else None
+    if aggregate is not None:
+        if corrected:
+            raise ValueError("M7 requires unedited results")
+        version, = packs
+        row = dict(scams=50, scam_danger=totals["scam", "DANGER"],
+                   genuine=50, genuine_danger=totals["genuine", "DANGER"])
+        if cohort is not None:
+            key = "hi-Latn" if language == "hinglish" else language
+            row.update(unseen_speakers=speakers, action_polarity_correct=pairs,
+                       protective=protective_count, protective_auto_eligible=unsafe,
+                       amount_errors=totals["amount", "miss"],
+                       p95_latency_ms=observation[0], p95_duration_ms=observation[1])
+            aggregate[f"{key}/speech/{version}"] = row
+        elif version == "4.1.0" and durations is None:
+            aggregate[f"en/ocr/{version}"] = row
+        else:
+            raise ValueError("M7 requires English OCR or a complete speech cohort")
     print("Corrected review only" if corrected else "Unedited recognition")
     for group in ("scam", "genuine"):
         n = totals[group, "DANGER"]
@@ -196,7 +217,10 @@ if __name__ == "__main__":
     parser.add_argument("--reviews", nargs=2, metavar=("FIRST", "SECOND"),
                         help="Audit two original judgements against the adjudicated review")
     parser.add_argument("--corrected", action="store_true", help="Label a separate post-edit comparison")
+    parser.add_argument("--m7-out", help="new JSON file for one unedited qualification row, including misses")
     args = parser.parse_args()
+    if args.m7_out and (args.corrected or not args.reviews):
+        parser.error("--m7-out requires both --reviews and an unedited run")
     try:
         with ExitStack() as stack:
             def rows(path):
@@ -209,9 +233,15 @@ if __name__ == "__main__":
                 if any(os.path.samefile(a, b) for i, a in enumerate(paths) for b in paths[i + 1:]):
                     raise ValueError
                 review = reviewer_audit(review, *(rows(path) for path in args.reviews))
+            aggregate = {} if args.m7_out else None
             passed = score(rows(args.results), review, rows(args.durations), rows(args.cohort),
-                           args.corrected)
+                           args.corrected, aggregate=aggregate)
+            if args.m7_out:
+                with open(args.m7_out, "x", encoding="utf-8") as out:
+                    print(json.dumps(aggregate, indent=2), file=out)
             sys.exit(0 if passed else 1)
+    except FileExistsError:
+        parser.exit(2, "Choose a new aggregate output file.\n")
     except (OSError, csv.Error, ValueError):
         print("Invalid input. Check headers, IDs, labels, pack, duration, splits and cohort.", file=sys.stderr)
         sys.exit(2)

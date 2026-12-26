@@ -115,6 +115,22 @@ class Guest:
                             "-a", action)
         require("Status: ok" in result, "Cold start failed")
 
+    def verify_installed(self, digest):
+        path = self.shell("pm", "path", self.package).removeprefix("package:")
+        require(re.fullmatch(r"/data/app/[A-Za-z0-9_.=~/-]+/base.apk", path)
+                and self.shell("sha256sum", path).split()[0] == digest, "Installed APK mismatch")
+
+    def replace(self, signed, digest):
+        self.launch()
+        self.tap("मराठी", attr="content-desc")
+        self.launch(help_now=True)
+        self.see(HELP["मराठी"])
+        require("Success" in self.adb("install", "-r", signed, timeout=120), "Replacement failed")
+        self.verify_installed(digest)
+        self.launch(help_now=True)
+        self.see(HELP["मराठी"])
+        print("Marathi Help survived in-place replacement", flush=True)
+
     def manual_help(self):
         self.launch()
         for language, recovery in HELP.items():
@@ -183,11 +199,35 @@ class Guest:
                 "Rejection unexpectedly re-armed")
         self.shell("input", "keyevent", "HOME")
         disarmed = self.calls(output / "disarmed.csv", 3, True)
-        return {"active": active, "after_role_regrant": disarmed}
+        # Rehearse the local rollback control with the screening role still held.
+        self.launch()
+        self.tap("System")
+        self.tap("Enable screening")
+        self.tap("Reject blocked numbers", attr="switch")
+        self.tap("Reject blocked numbers", last=True)
+        require(self.see("Reject blocked numbers", attr="switch").get("checked") == "true",
+                "Could not prepare screening rollback")
+        self.tap("Turn off screening")
+        self.see("Enable screening")
+        self.launch()
+        self.tap("System")
+        self.see("Number rules (2)")
+        self.see("Enable screening")
+        require(self.see("Reject blocked numbers", attr="switch").get("checked") == "false",
+                "Rejection remained armed after local rollback")
+        self.shell("input", "keyevent", "HOME")
+        disabled = self.calls(output / "disabled.csv", 3, True)
+        self.shell("cmd", "connectivity", "airplane-mode", "enable")
+        self.launch(help_now=True)
+        self.see(HELP["English"])
+        return {"active": active, "after_role_regrant": disarmed, "after_user_disable": disabled,
+                "offline_help_after_disable": True}
 
 
-def run(serial, folder, output):
-    with APK["signed_preview"](folder) as (signed, facts):
+def run(serial, folder, output, previous=None):
+    with APK["signed_previews"](folder, previous) as previews:
+        signed, facts = previews[-1]
+        initial, old = previews[0]
         guest = Guest(serial, facts["package"])
         guest.preflight()
         output.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -197,11 +237,16 @@ def run(serial, folder, output):
                   "api": 36, "image": guest.shell("getprop", "ro.build.id"),
                   "revision": facts["revision"], "package": guest.package,
                   "unsigned_sha256": facts["sha256"]["unsigned.apk"], "installed_sha256": signed_hash}
-        require("Success" in guest.adb("install", signed, timeout=120), "Preview installation failed")
+        require("Success" in guest.adb("install", initial, timeout=120), "Preview installation failed")
         try:
-            path = guest.shell("pm", "path", guest.package).removeprefix("package:")
-            require(re.fullmatch(r"/data/app/[A-Za-z0-9_.=~/-]+/base.apk", path)
-                    and guest.shell("sha256sum", path).split()[0] == signed_hash, "Installed APK mismatch")
+            initial_hash = APK["POLICY"]["digest"](initial)
+            guest.verify_installed(initial_hash)
+            if previous is not None:
+                guest.replace(signed, signed_hash)
+                report["replacement"] = {"previous_unsigned_sha256": old["sha256"]["unsigned.apk"],
+                                         "previous_installed_sha256": initial_hash,
+                                         "previous_code": old["version_code"], "new_code": facts["version_code"],
+                                         "preserved_help_language": "mr"}
             guest.manual_help()
             report["offline_help"] = ["hi", "mr", "hi-Latn", "en"]
             if facts["track"] == "connected":
@@ -223,8 +268,9 @@ if __name__ == "__main__":
     parser.add_argument("serial")
     parser.add_argument("folder", type=Path, help="full private unsigned review")
     parser.add_argument("output", type=Path, help="new directory for development results")
+    parser.add_argument("--previous", type=Path, help="first install this earlier unsigned Hold preview")
     args = parser.parse_args()
     try:
-        run(args.serial, args.folder, args.output)
+        run(args.serial, args.folder, args.output, args.previous)
     except (ValueError, OSError, KeyError, ET.ParseError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Emulator check failed: {error}\n")

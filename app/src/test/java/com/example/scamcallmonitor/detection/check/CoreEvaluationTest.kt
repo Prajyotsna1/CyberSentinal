@@ -74,6 +74,41 @@ class CoreEvaluationTest {
     private fun passes(scam: List<Boolean>, genuine: List<Boolean>) =
         scam.size == 50 && genuine.size == 50 && scam.count { it } >= 45 && genuine.count { it } <= 1
 
+    /** Only aggregate counts leave the evaluator. Device observations belong to independent QA. */
+    private fun qualification(results: Map<String, List<Boolean>>): JSONObject {
+        val text = JSONObject()
+        val upi = JSONObject()
+        for (language in locales.keys) {
+            val scams = results["$language/scam"].orEmpty()
+            val genuine = results["$language/genuine"].orEmpty()
+            val key = if (language == "hinglish") "hi-Latn" else language
+            text.put(key, JSONObject().put("scams", scams.size).put("scam_danger", scams.count { it })
+                .put("genuine", genuine.size).put("genuine_danger", genuine.count { it }))
+        }
+        for (group in groups) {
+            val cases = results[group].orEmpty()
+            upi.put(group, JSONObject().put("trials", cases.size).put("correct", cases.count { it })
+                .put("external_actions", JSONObject.NULL))
+        }
+        return JSONObject().put("text", text).put("upi", upi)
+    }
+
+    @Test fun qualificationPreservesMissesAndLeavesUnobservedActionsUnset() {
+        val data = qualification(mapOf("hinglish/scam" to listOf(false, true),
+            "hinglish/genuine" to listOf(true), "pay" to listOf(false)))
+        val text = data.getJSONObject("text")
+        assertEquals(4, text.length())
+        val mixed = text.getJSONObject("hi-Latn")
+        assertEquals(2, mixed.getInt("scams"))
+        assertEquals(1, mixed.getInt("scam_danger"))
+        assertEquals(1, mixed.getInt("genuine_danger"))
+        assertEquals(0, text.getJSONObject("mr").getInt("scams"))
+        val pay = data.getJSONObject("upi").getJSONObject("pay")
+        assertEquals(1, pay.getInt("trials"))
+        assertEquals(0, pay.getInt("correct"))
+        assertTrue(pay.has("external_actions") && pay.isNull("external_actions"))
+    }
+
     private fun report(group: String, results: List<Boolean>) {
         if (results.isEmpty()) return println("$group missing")
         val n = results.size
@@ -175,6 +210,7 @@ class CoreEvaluationTest {
             report("$group correct", cases)
             if (cases.size < 30 || cases.any { !it }) passed = false
         }
+        println("M7_CORE " + qualification(results))
         assertTrue("Core detection or payment gate unmet", passed)
     }
 }

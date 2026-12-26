@@ -116,6 +116,14 @@ class SourceTest(unittest.TestCase):
             self.snapshot()
         self.assertTrue(self.snapshot(False)["modified_inputs"])
 
+    def test_staged_edits_count_even_after_restoring_only_the_working_file(self):
+        self.gradle.write_text("plugins { /* staged */ }")
+        self.git("add", "app/build.gradle.kts")
+        self.gradle.write_text("plugins { }\n")
+        with self.assertRaisesRegex(ValueError, "differ"):
+            self.snapshot()
+        self.assertTrue(self.snapshot(False)["modified_inputs"])
+
     def test_repacked_source_with_modified_bytes_or_links_fails(self):
         revision = self.snapshot()["revision"]
         for kind in ("modified", "symlink", "duplicate", "absent", "executable"):
@@ -217,7 +225,7 @@ class ReviewTest(unittest.TestCase):
             elif gate == "qualification":
                 path.write_text(json.dumps(qualification(self.facts, APK)))
             else:
-                path.write_text("Synthetic " + gate)
+                path.write_text(f"Synthetic {gate}\n{self.facts['package']}\n{self.review['release_apk_sha256']}\n")
         self.review["evidence_sha256"] = POLICY["evidence_hashes"](self.folder, track, stage)
 
     def operations(self, track, gate):
@@ -272,6 +280,31 @@ class ReviewTest(unittest.TestCase):
         (self.folder / "build.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "Build record"):
             self.check()
+
+    def test_report_text_must_identify_the_exact_candidate_even_after_rehash(self):
+        self.complete()
+        report = self.folder / "evidence/D1.md"
+        for package, apk in ((POLICY["APP"] + ".connected", APK), ("other." + POLICY["APP"], APK),
+                             (POLICY["APP"], PIN), (POLICY["APP"], APK + "b")):
+            report.write_text(f"{package}\n{apk}")
+            self.review["evidence_sha256"]["D1"] = POLICY["digest"](report)
+            with self.subTest(package=package, apk=apk), self.assertRaisesRegex(ValueError, "D1 report"):
+                self.check()
+
+    def test_empty_matrix_is_not_evidence_and_linked_inputs_are_rejected(self):
+        self.complete()
+        matrix_file = self.folder / "evidence/devices.csv"
+        matrix_file.write_text(matrix_file.read_text().splitlines()[0] + "\n")
+        self.assertIsNone(POLICY["evidence_hashes"](self.folder, "standard", 1)["devices"])
+        self.complete()
+        for path in (self.folder / "evidence", self.folder / "evidence/rollback.md", self.folder / "unsigned.apk"):
+            other = self.folder.parent / path.name
+            path.rename(other)
+            path.symlink_to(other)
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Linked"):
+                self.check()
+            path.unlink()
+            other.rename(path)
 
     def test_connected_requires_additional_gates(self):
         self.complete("connected")
@@ -524,6 +557,31 @@ class ReviewTest(unittest.TestCase):
             with patch("subprocess.check_output", quiet), self.assertRaises(subprocess.CalledProcessError):
                 self.check(self.trust)
 
+    def test_preflight_checks_previous_signatures_apk_and_stops_without_authorizing(self):
+        self.complete(stage=5)
+        raw = json.dumps(self.review).encode()
+        (self.folder / "review.json").write_bytes(raw)
+        preflight = partial(POLICY["check"], self.folder, self.trust, preflight=True)
+        env = POLICY["check"].__globals__
+        with patch.dict(env, {"check_signatures": unittest.mock.Mock(), "check_apk": unittest.mock.Mock()}), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual(preflight(), 1)
+            prior = self.folder / "prior/1"
+            env["check_signatures"].assert_called_once_with(prior, (prior / "review.json").read_bytes(), self.trust)
+            env["check_apk"].assert_called_once_with(self.folder, self.review, self.facts, self.trust)
+            self.assertIn("ready for reviewer signatures", log.getvalue())
+            self.assertIn(hashlib.sha256(raw).hexdigest(), log.getvalue())
+            self.assertNotIn("Go for", log.getvalue())
+            log.truncate(0)
+            (self.trust / "stopped-apks.json").write_text(json.dumps({APK: "operator_hold"}))
+            self.assertEqual(preflight(), 1)
+            self.assertIn("stopped", log.getvalue())
+            self.assertNotIn("ready for reviewer signatures", log.getvalue())
+            (self.folder / "evidence/stage-5.json").symlink_to(self.folder / "absent")
+            with self.assertRaisesRegex(ValueError, "Linked"):
+                preflight()
+        self.assertEqual((self.folder / "review.json").read_bytes(), raw)
+
     def test_stage_handoff_preserves_every_signature_and_never_auto_approves(self):
         # Real reviewer signatures on synthetic data. APK identity has a separate integration test.
         self.complete("connected")
@@ -654,6 +712,9 @@ class ReviewTest(unittest.TestCase):
         self.review["release_apk_sha256"] = POLICY["digest"](self.folder / "release.apk")
         devices = self.folder / "evidence/devices.csv"
         devices.write_text(devices.read_text().replace(APK, self.review["release_apk_sha256"]))
+        for gate in POLICY["written_reports"]("standard"):
+            path = POLICY["evidence_path"](self.folder, gate)
+            path.write_text(path.read_text().replace(APK, self.review["release_apk_sha256"]))
         (self.folder / "evidence/qualification.json").write_text(
             json.dumps(qualification(self.facts, self.review["release_apk_sha256"])))
         self.operations("standard", "rollback")
@@ -702,6 +763,9 @@ class ReviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pin"):
             verify(self.folder, self.review, self.facts, self.trust)
         pin.write_text(PIN)
+        certificate = "Signer #1 certificate DN: CN=M7 Disposable Test\nSigner #1 certificate SHA-256 digest: " + PIN
+        with patch("subprocess.check_output", return_value=certificate), self.assertRaisesRegex(ValueError, "Disposable"):
+            verify(self.folder, self.review, self.facts, self.trust)
         with patch("subprocess.check_output", return_value="Signer #1 certificate SHA-256 digest: " + PIN):
             with self.assertRaisesRegex(ValueError, "payload"):
                 verify(self.folder, self.review, self.facts, self.trust)
@@ -748,7 +812,8 @@ class ReviewTest(unittest.TestCase):
 
     def test_missing_engineering_metadata_and_wrong_version_are_rejected(self):
         for field, invalid in [("assets_sha256", {}), ("revision", "HEAD"), ("version_code", 0),
-                               ("release_jvm_passed", 0), ("release_lint_issues", 1)]:
+                               ("release_jvm_passed", 0), ("release_lint_issues", 1),
+                               ("release_lint_issues", False), ("min_sdk", 31.0)]:
             with self.subTest(field=field), patch.dict(self.facts, {field: invalid}):
                 build = self.folder / "build.json"
                 build.write_text(json.dumps(self.facts))

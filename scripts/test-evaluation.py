@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Synthetic boundary and failure checks, never release evidence."""
 import contextlib
+import csv
 import io
+import json
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -198,6 +202,16 @@ class EvaluationTest(unittest.TestCase):
         for data in (self.pilot(51, 44), self.pilot(52, 46), self.pilot(completed=60), self.pilot(help_count=27)):
             self.assertFalse(run(pilot, data))
 
+    def test_m7_pilot_export_preserves_failed_totals_and_omits_participant_data(self):
+        aggregate = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(pilot["score"](iter(self.pilot(help_count=27)), aggregate=aggregate))
+        self.assertEqual(aggregate, {"pilot": {
+            "participants": {"en": 8, "hi": 8, "mr": 8, "hi-Latn": 8},
+            "older": 8, "new_upi": 6, "talkback": 1, "generic_first": 16,
+            "generic_verified": 45, "guided_verified": 52, "generic_completed": 64,
+            "guided_completed": 61, "help_unaided_20s": 27}})
+
     def test_pilot_invalid_cohort_and_rows(self):
         for column, value in [(0, "2"), (1, "mr"), (2, "generic"), (3, "0"), (4, "0"),
                               (5, "0"), (6, "3"), (10, "-1")]:
@@ -319,6 +333,54 @@ class EvaluationTest(unittest.TestCase):
             if row[2] == "20":
                 row[2] = "1"
         self.assertFalse(run(media, *data))
+
+    def test_m7_export_uses_both_measurements_from_the_same_ranked_observation(self):
+        results, review, durations, cohort = self.speech()
+        for i in range(1, 101):
+            results[i][1] = "1.9.5-dev-base"
+            cohort[i+2][4] = "hinglish"
+        # Ratios 0.001 through 0.094, then 0.8, then five larger than 0.8.
+        results[95][3], durations[95][1] = "1600", "2000"
+        for i in range(96, 101):
+            durations[i][1] = "100"
+        row = {}
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(media["score"](iter(results), iter(review), iter(durations),
+                                            iter(cohort), aggregate=row))
+        self.assertEqual(row, {"hi-Latn/speech/1.9.5-dev-base": {
+            "scams": 50, "scam_danger": 45, "genuine": 50, "genuine_danger": 0,
+            "unseen_speakers": 20, "action_polarity_correct": 95, "protective": 30,
+            "protective_auto_eligible": 0, "amount_errors": 0,
+            "p95_latency_ms": 1600, "p95_duration_ms": 2000}})
+
+    def test_m7_media_cli_requires_reviews_and_refuses_corrected_or_incomplete_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            results, review = self.media()
+            for row in results[1:]:
+                row[1] = "4.1.0"
+            for name, rows in (("results", results), ("review", review), ("a", review), ("b", review)):
+                with (root / name).open("w", newline="") as out:
+                    csv.writer(out).writerows(rows)
+
+            def invoke(*args):
+                return subprocess.run([sys.executable, media["__file__"], "results", "review",
+                                       "--m7-out", "row.json", *args], cwd=root, capture_output=True).returncode
+
+            reviews = ("--reviews", "a", "b")
+            self.assertEqual(invoke(), 2)
+            self.assertEqual(invoke(*reviews, "--corrected"), 2)
+            output = root / "row.json"
+            self.assertFalse(output.exists())
+            self.assertEqual(invoke(*reviews), 0)
+            self.assertEqual(json.loads(output.read_bytes()), {"en/ocr/4.1.0": {
+                "scams": 50, "scam_danger": 45, "genuine": 50, "genuine_danger": 1}})
+            self.assertEqual(invoke(*reviews), 2)
+            output.unlink()
+            path = root / "results"
+            path.write_text(path.read_text().replace("4.1.0", "1.9.5-dev-tiny"))
+            self.assertEqual(invoke(*reviews), 2)
+            self.assertFalse(output.exists())
 
     def test_compact_whisper_fallback_is_scored_separately_in_each_language(self):
         for language in ("en", "hi", "mr", "hinglish"):

@@ -23,12 +23,12 @@ def advance(folder, output, trust):
     POLICY["verify_directory"](output, trust)
     if output.exists() or output.is_relative_to(folder):
         raise ValueError("Use a new output directory outside the review")
-    review = json.loads((folder / "review.json").read_bytes(), object_pairs_hook=POLICY["unique"])
+    review = json.loads(POLICY["packet_path"](folder, "review.json").read_bytes(), object_pairs_hook=POLICY["unique"])
     stage = review["stage_percent"]
     if review["decision"] != "Go" or type(stage) is not int or stage not in STAGES[:-1]:
         raise ValueError("Only a Go below 100% can be advanced")
     next_stage = STAGES[STAGES.index(stage) + 1]
-    facts = json.loads((folder / "build.json").read_bytes(), object_pairs_hook=POLICY["unique"])
+    facts = json.loads(POLICY["packet_path"](folder, "build.json").read_bytes(), object_pairs_hook=POLICY["unique"])
     track = facts["track"]
     # Copy only review inputs. Never collect unrelated private files or carry forward unreviewed future data.
     paths = [folder / name for name in (*POLICY["FILES"], "build.json", "release.apk", "review.json", *SIGNATURES)]

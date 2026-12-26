@@ -108,12 +108,15 @@ def snapshot(root, work, output, require_clean=False):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
         files[name] = fingerprint(name, dest.read_bytes(), bool(dest.stat().st_mode & 0o100))
-    if require_clean and files != expected:
+    # A staged edit can be absent from the working copy (for example after
+    # restoring just the working file). Check both views against HEAD.
+    modified = files != expected or scan(root, None, INPUTS) != expected
+    if require_clean and modified:
         raise ValueError("Release inputs differ from the committed revision")
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     (output / "inputs.sha256").write_bytes(manifest(files))
     shutil.make_archive(str(output / "source"), "gztar", work)
-    return {"revision": revision, "modified_inputs": files != expected}
+    return {"revision": revision, "modified_inputs": modified}
 
 
 def verify(root, folder, revision):

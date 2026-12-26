@@ -53,7 +53,18 @@ class ReportsTest(unittest.TestCase):
         for track, extra in (("standard", "FileCohortTest"), ("connected", "ScreeningTest"),
                              ("lab", "ExerciseFlowTest")):
             names = {c.split(".")[-1] for c, _ in CHECK["suite"](track)}
-            self.assertTrue({extra, "PreviewPrivacyTest", "ScreenshotFlowTest", "HelpNowTest"} <= names)
+            self.assertTrue({extra, "PreviewPrivacyTest", "ScreenshotFlowTest", "HelpNowTest", "FileCohortTest"}
+                            <= names)
+
+    def test_replacement_requires_different_payload_and_same_package_without_downgrade(self):
+        validate = RELEASE["APK"]["validate_replacement"]
+        old = {"package": RELEASE["APP"], "version_code": 44, "sha256": {"unsigned.apk": "a" * 64}}
+        new = dict(old, sha256={"unsigned.apk": "b" * 64})
+        validate(old, new)
+        validate(old, dict(new, version_code=45))
+        for bad in (old, dict(new, package=RELEASE["APP"] + ".connected"), dict(new, version_code=43)):
+            with self.assertRaises(ValueError):
+                validate(old, bad)
 
     def test_nearest_rank_and_deadline(self):
         valid = RELEASE["validate_calls"](simulated([499] * 48 + [1500, 1999]), 50, False)

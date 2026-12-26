@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Score the PRD's paired Core pilot from de-identified participant totals."""
+import argparse
 import csv
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -16,7 +18,7 @@ def passes(generic_verified, guided_verified, generic_completed, guided_complete
             and 100 * (guided_completed - generic_completed) >= -5 * 64 and help_unaided >= 28)
 
 
-def score(rows):
+def score(rows, *, aggregate=None):
     if next(rows, None) != HEADER:
         raise ValueError
     seen, counts = set(), Counter()
@@ -45,7 +47,8 @@ def score(rows):
         completed[int(guided) - int(ordinary)] += 1
     if len(seen) != 32 or any(counts[lang, "generic"] + counts[lang, "guided"] != 8 for lang in LANGUAGES):
         raise ValueError
-    if sum(counts[lang, "generic"] for lang in LANGUAGES) != 16:
+    generic_first = sum(counts[lang, "generic"] for lang in LANGUAGES)
+    if generic_first != 16:
         raise ValueError
     if counts["older"] < 8 or counts["new"] < 6 or not counts["reader"]:
         raise ValueError
@@ -57,16 +60,32 @@ def score(rows):
         print(f"{name} generic {total - diff}/64, guided {total}/64, change {100 * diff / 64:+.2f} pp")
         print("Paired task differences " + ", ".join(f"{i:+d} ({distribution[i]})" for i in range(-2, 3)))
     print(f"Unaided help within 20 s {counts['help']}/32")
-    return passes(counts["verified"] - changes["verified"], counts["verified"],
-                  counts["completed"] - changes["completed"], counts["completed"], counts["help"])
+    tasks = dict(generic_verified=counts["verified"] - changes["verified"], guided_verified=counts["verified"],
+                 generic_completed=counts["completed"] - changes["completed"], guided_completed=counts["completed"])
+    if aggregate is not None:
+        participants = {("hi-Latn" if lang == "hinglish" else lang):
+                        counts[lang, "generic"] + counts[lang, "guided"] for lang in LANGUAGES}
+        aggregate["pilot"] = dict(participants=participants, older=counts["older"], new_upi=counts["new"],
+                                  talkback=counts["reader"], generic_first=generic_first,
+                                  help_unaided_20s=counts["help"], **tasks)
+    return passes(**tasks, help_unaided=counts["help"])
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("Supply the de-identified pilot totals CSV.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worksheet", type=Path, help="de-identified pilot totals CSV")
+    parser.add_argument("--m7-out", type=Path, help="new JSON file for aggregate pilot totals, including misses")
+    args = parser.parse_args()
     try:
-        with Path(sys.argv[1]).open(encoding="utf-8", newline="") as source:
-            sys.exit(0 if score(csv.reader(source, strict=True)) else 1)
+        aggregate = {} if args.m7_out else None
+        with args.worksheet.open(encoding="utf-8", newline="") as source:
+            passed = score(csv.reader(source, strict=True), aggregate=aggregate)
+        if args.m7_out:
+            with args.m7_out.open("x", encoding="utf-8") as out:
+                print(json.dumps(aggregate, indent=2), file=out)
+        sys.exit(0 if passed else 1)
+    except FileExistsError:
+        parser.exit(2, "Choose a new aggregate output file.\n")
     except (OSError, csv.Error, ValueError):
         print("Invalid pilot data. Check the schema, paired counts, order and cohort totals.", file=sys.stderr)
         sys.exit(2)

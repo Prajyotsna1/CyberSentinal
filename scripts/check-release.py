@@ -79,6 +79,16 @@ def unique(pairs):
     return obj
 
 
+def packet_path(folder, *parts):
+    """Only read regular files inside the packet, including optional monitoring inputs."""
+    path = folder
+    for part in parts:
+        path = path / part
+        require(not path.is_symlink(), f"Linked review input: {path.name}")
+    require(not path.exists() or path.is_file(), f"Expected a regular file: {path.name}")
+    return path
+
+
 def verify_directory(folder, trust):
     require(trust is not None and not trust.resolve().is_relative_to(folder.resolve())
             and not folder.resolve().is_relative_to(trust.resolve()), "Supply independent --trust directory")
@@ -93,7 +103,7 @@ def read_date(value):
 
 
 def check_build(folder, review):
-    build = folder / "build.json"
+    build = packet_path(folder, "build.json")
     raw = build.read_bytes()
     require(hashlib.sha256(raw).hexdigest() == review["build_sha256"], "Build record changed")
     facts = json.loads(raw, object_pairs_hook=unique)
@@ -102,16 +112,19 @@ def check_build(folder, review):
     require(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", facts["revision"])
             and type(facts["modified_inputs"]) is bool and facts["version_name"].strip()
             and type(facts["version_code"]) is int and facts["version_code"] > 0
+            and type(facts["min_sdk"]) is type(facts["target_sdk"]) is int
             and 31 == facts["min_sdk"] <= facts["target_sdk"]
             and "scam_model.json" in facts["assets_sha256"]
             and all(re.fullmatch("[0-9a-f]{64}", d) for d in facts["assets_sha256"].values()),
             "Incomplete source, SDK or model information")
     require(facts["sha256"].keys() == set(FILES), "Incomplete build inventory")
     for name in FILES:
-        require(digest(folder / name) == facts["sha256"][name], f"Changed {name}")
+        require(digest(packet_path(folder, name)) == facts["sha256"][name], f"Changed {name}")
     require(type(facts["release_jvm_passed"]) is int and facts["release_jvm_passed"] > 0
-            and facts["release_lint_issues"] == 0 and facts["apk_zipalign_kb"] == 16
-            and facts["elf_load_alignment"] and min(facts["elf_load_alignment"].values()) >= 16384,
+            and type(facts["release_lint_issues"]) is int and facts["release_lint_issues"] == 0
+            and type(facts["apk_zipalign_kb"]) is int and facts["apk_zipalign_kb"] == 16
+            and facts["elf_load_alignment"]
+            and all(type(n) is int and n >= 16384 for n in facts["elf_load_alignment"].values()),
             "Incomplete release checks")
     if not facts["modified_inputs"]:
         SOURCE["verify"](ROOT, folder, facts["revision"])
@@ -169,10 +182,10 @@ def devices(rows, track, apk_hash, schema=2):
 
 def evidence_path(folder, gate):
     if gate.startswith("approval-"):
-        return folder / "prior" / gate.removeprefix("approval-") / "review.json"
+        return packet_path(folder, "prior", gate.removeprefix("approval-"), "review.json")
     if gate in ("rollback", "qualification") or gate.startswith("stage-"):
-        return folder / "evidence" / (gate + ".json")
-    return folder / "evidence" / ("devices.csv" if gate == "devices" else gate + ".md")
+        return packet_path(folder, "evidence", gate + ".json")
+    return packet_path(folder, "evidence", "devices.csv" if gate == "devices" else gate + ".md")
 
 
 def operations_template(track, gate):
@@ -192,7 +205,7 @@ def operations_result(folder, gate, record, review, track, current_approval=None
     require(record.keys() == template.keys() and record["package"] == template["package"]
             and re.fullmatch("[a-f0-9]{64}", record["apk_sha256"])
             and record["apk_sha256"] == review["release_apk_sha256"], f"Wrong {gate} scope")
-    report = (folder / "evidence" / (gate + ".md")).read_bytes()
+    report = packet_path(folder, "evidence", gate + ".md").read_bytes()
     require(report.strip() and b"\0" not in report and hashlib.sha256(report).hexdigest() == record["report_sha256"],
             f"Missing or changed {gate} report")
     observed = read_date(record["date"])
@@ -247,7 +260,11 @@ def evidence_hashes(folder, track, stage, schema=2):
     result = {}
     for name in gates(track, stage, schema):
         path = evidence_path(folder, name)
-        result[name] = digest(path) if path.is_file() else None
+        # Preparation creates an empty device worksheet. It is not a result.
+        if not path.is_file() or (name == "devices" and len(path.read_bytes().strip().splitlines()) < 2):
+            result[name] = None
+        else:
+            result[name] = digest(path)
     return result
 
 
@@ -303,6 +320,14 @@ def blockers(folder, review, facts):
         if gate == "devices":
             data = io.StringIO(raw.decode("utf-8"), newline="")
             devices(csv.reader(data, strict=True), track, review["release_apk_sha256"], schema)
+        elif schema == 2 and gate in written_reports(track):
+            # A report copied from a different APK still has a valid file hash.
+            report = raw.decode("utf-8")
+            package = re.escape(facts["package"])
+            apk = review["release_apk_sha256"]
+            require(apk and re.search(rf"(?<![\w.]){package}(?!\w|\.\w)", report)
+                    and re.search(rf"(?<![0-9a-fA-F]){apk}(?![0-9a-fA-F])", report),
+                    f"Wrong or missing package or signed APK digest in {gate} report")
         elif gate == "qualification":
             failures = QUALIFICATION["validate"](json.loads(raw, object_pairs_hook=unique), facts,
                                                   review["release_apk_sha256"], written_reports(track))
@@ -334,13 +359,15 @@ def verify_models(apk, facts):
 
 
 def check_apk(folder, review, facts, trust):
-    final = folder / "release.apk"
+    final = packet_path(folder, "release.apk")
     require(digest(final) == review["release_apk_sha256"], "Release APK changed")
     pin = (trust / "apk-cert.sha256").read_text().strip()
     require(re.fullmatch("[0-9a-f]{64}", pin) and pin == review["signer_sha256"], "Wrong signer pin")
     certs = subprocess.check_output(["apksigner", "verify", "--print-certs", final], text=True)
     require(re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)$", certs, re.M) == [pin]
             and "android debug" not in certs.lower(), "Unexpected APK signer")
+    require("m7 disposable test" not in certs.lower() or "preview" in facts["version_name"].lower(),
+            "Disposable test certificate on a production candidate")
     # With minSdk 31 use APK signing blocks only. No archive entries can be added or replaced.
     with ZipFile(folder / "unsigned.apk") as original, ZipFile(final) as signed:
         require(len(set(signed.namelist())) == len(signed.namelist())
@@ -368,7 +395,7 @@ def check_signatures(folder, raw, trust):
     for role in ROLES:
         result = subprocess.check_output(
             ["ssh-keygen", "-Y", "verify", "-f", trust / "allowed_signers",
-             "-I", role, "-n", "cybersentinel-m7-" + role, "-s", folder / f"{role}.sig"],
+             "-I", role, "-n", "cybersentinel-m7-" + role, "-s", packet_path(folder, f"{role}.sig")],
             input=raw)
         key = re.search(rb"key (SHA256:\S+)", result)
         require(key and key[1] not in keys, "Four distinct reviewer keys required")
@@ -397,8 +424,8 @@ def check_prior_reviews(folder, review, facts, trust):
         check_signatures(path.parent, raw, trust)
 
 
-def check(folder, trust, show_hashes=False, monitor=False):
-    raw = (folder / "review.json").read_bytes()
+def check(folder, trust, show_hashes=False, monitor=False, preflight=False):
+    raw = packet_path(folder, "review.json").read_bytes()
     review = json.loads(raw, object_pairs_hook=unique)
     facts = check_build(folder, review)
     if show_hashes:
@@ -406,7 +433,7 @@ def check(folder, trust, show_hashes=False, monitor=False):
         return 1  # Printing draft values never authorizes a rollout.
     reasons = blockers(folder, review, facts)
     if reasons:
-        if trust is not None and review["decision"] != "Go":
+        if trust is not None and review["decision"] != "Go" and not preflight:
             verify_directory(folder, trust)
             check_signatures(folder, raw, trust)
             print(f"Verified four signatures on {review['decision']}")
@@ -418,14 +445,16 @@ def check(folder, trust, show_hashes=False, monitor=False):
         return 1
     verify_directory(folder, trust)
     SOURCE["scan"](ROOT, facts["revision"])
-    check_signatures(folder, raw, trust)
+    if not preflight:
+        check_signatures(folder, raw, trust)
     check_prior_reviews(folder, review, facts, trust)
     check_apk(folder, review, facts, trust)
     # Current observations follow the signed decision. They can stop a rollout,
     # never increase its scope. The next approval signs their digest.
     gate = f"stage-{review['stage_percent']}"
     path = evidence_path(folder, gate)
-    if monitor or path.exists() or path.with_suffix(".md").exists():
+    report = packet_path(folder, "evidence", gate + ".md")
+    if monitor or path.exists() or report.exists():
         record = json.loads(path.read_bytes(), object_pairs_hook=unique)
         reason = operations_result(folder, gate, record, review, facts["track"], raw)
         if reason:
@@ -433,6 +462,11 @@ def check(folder, trust, show_hashes=False, monitor=False):
             return 1
     if stopped(trust, review, facts):
         print(f"{facts['package']} · no rollout. Operations stopped this APK.")
+        return 1
+    if preflight:
+        print(f"{facts['package']} · ready for reviewer signatures at {review['stage_percent']}% only")
+        print("Review SHA-256", hashlib.sha256(raw).hexdigest())
+        print("Current signatures not checked. No rollout authorized.")
         return 1
     print(f"Go for {facts['package']} at {review['stage_percent']}% only · {review['release_apk_sha256']}")
     return 0
@@ -445,10 +479,12 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--show-hashes", action="store_true", help="print evidence_sha256 for review, exit 1")
     mode.add_argument("--monitor", action="store_true", help="require the current stage monitoring report")
+    mode.add_argument("--preflight", action="store_true",
+                      help="check a proposed Go before collecting its four signatures, never authorize")
     args = parser.parse_args()
     try:
         raise SystemExit(check(args.folder.resolve(), args.trust.resolve() if args.trust else None,
-                               args.show_hashes, args.monitor))
+                               args.show_hashes, args.monitor, args.preflight))
     except (ValueError, TypeError, AttributeError, KeyError, OSError, csv.Error, BadZipFile, EOFError, tarfile.TarError,
             subprocess.CalledProcessError) as error:
         parser.exit(2, f"Invalid release review: {error}\n")
