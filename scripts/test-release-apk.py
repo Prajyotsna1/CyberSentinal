@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise M7 APK verification on temporary copies of clean, unsigned Hold previews."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -14,7 +15,9 @@ import tempfile
 POLICY = runpy.run_path(str(Path(__file__).with_name("check-release.py")))
 
 
-def exercise(folder):
+@contextmanager
+def signed_preview(folder):
+    """Keep the test key private and limit the signed copy to one test run."""
     review = json.loads((folder / "review.json").read_bytes(), object_pairs_hook=POLICY["unique"])
     facts = POLICY["check_build"](folder, review)
     if (review["decision"] != "Hold" or facts["modified_inputs"] or "preview" not in facts["version_name"]
@@ -48,8 +51,16 @@ def exercise(folder):
         pin_file.write_text(pin)
         POLICY["check_apk"](work, identity, facts, trust)
 
+        yield signed, facts
+
+
+def exercise(folder):
+    with signed_preview(folder) as (signed, facts):
+        work = signed.parent
+        trust = work / "trust"
         # The real APK certificate must match even when the supplied record and pin agree.
-        identity["signer_sha256"] = "0" * 64
+        identity = {"release_apk_sha256": POLICY["digest"](signed), "signer_sha256": "0" * 64}
+        pin_file = trust / "apk-cert.sha256"
         pin_file.write_text(identity["signer_sha256"])
         try:
             POLICY["check_apk"](work, identity, facts, trust)

@@ -7,6 +7,7 @@ pack=${2:?Provide the path to ggml-tiny.bin or ggml-base.bin}
 case "$serial" in emulator-*) ;; *) exit 2 ;; esac
 case "${3:-standard}" in
     standard) package=com.example.scamcallmonitor ;;
+    connected) package=com.example.scamcallmonitor.connected ;;
     lab) package=com.example.scamcallmonitor.lab ;;
     *) exit 2 ;;
 esac
@@ -22,7 +23,7 @@ trap 'adb -s "$serial" shell run-as "$package" rm -f "$fixture"' EXIT
 adb -s "$serial" shell -T "run-as $package sh -c 'cat > $fixture'" < "$pack"
 output=$(adb -s "$serial" shell am instrument -w -e exerciseSpeech "$model" \
     -e class com.example.scamcallmonitor.media.AudioFileTest "$package.test/androidx.test.runner.AndroidJUnitRunner")
-if ! printf '%s\n' "$output" | grep -q 'OK (2 tests)'; then
+if ! printf '%s\n' "$output" | tr -d '\r' | grep -qx 'OK (3 tests)'; then
     printf '%s\n' "$output" >&2
     exit 1
 fi

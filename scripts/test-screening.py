@@ -78,6 +78,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial")
     parser.add_argument("--calls", type=int, default=3)
+    parser.add_argument("--rejection-off", action="store_true",
+                        help="expect even the blocked fixture to ring when rejection is disabled")
     options = parser.parse_args()
     serial = options.serial
     if not re.fullmatch(r"emulator-[0-9]+", serial) or adb("shell", "getprop ro.kernel.qemu") != "1":
@@ -88,4 +90,5 @@ if __name__ == "__main__":
         parser.error("Select CyberSentinel Connected as the emulator screening app first.")
     print("trial,fixture,expected,actual,bound_to_decision_ms", flush=True)
     for trial in range(options.calls):
-        check(trial + 1, CASES[trial % len(CASES)])
+        label, number, expected = CASES[trial % len(CASES)]
+        check(trial + 1, (label, number, "Allow" if options.rejection_off else expected))

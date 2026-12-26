@@ -7,8 +7,9 @@ pack=${2:?Provide the path to eng.traineddata from tessdata_fast 4.1.0}
 case "$serial" in emulator-*) ;; *) echo 'Expected an emulator serial' >&2; exit 2;; esac
 case "${3:-standard}" in
     standard) package=com.example.scamcallmonitor ;;
+    connected) package=com.example.scamcallmonitor.connected ;;
     lab) package=com.example.scamcallmonitor.lab ;;
-    *) echo 'Use standard or lab' >&2; exit 2 ;;
+    *) echo 'Use standard, connected or lab' >&2; exit 2 ;;
 esac
 digest=7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2
 [ "$(shasum -a 256 "$pack" | awk '{print $1}')" = "$digest" ] || { echo 'Unexpected pack digest' >&2; exit 1; }
