@@ -1,0 +1,48 @@
+{
+  "revision": "108fe92899c90d756c72e58f7ff7a916845f96c3",
+  "modified_inputs": false,
+  "track": "connected",
+  "package": "com.example.scamcallmonitor.connected",
+  "version_code": 44,
+  "version_name": "1.19.0-dec-preview-connected",
+  "min_sdk": 31,
+  "target_sdk": 36,
+  "release_jvm_passed": 167,
+  "release_lint_issues": 0,
+  "apk_zipalign_kb": 16,
+  "assets_sha256": {
+    "indic-check-8k.dat": "787d5c0b16caca956b1fd22779f51635cb8f28b48e8ba56a6433eec1360dcd3c",
+    "indic-check.dat": "359390d6a538cd9e4171a4759e6dd881251e35a1a07d28f2ddc9d327377ba0dc",
+    "indic-check.txt": "c7d3edc680c6d56f3bbfb0e8bc8c7c72d679bae0290cd608bc2fbd6ca0eec467",
+    "indic-notices.txt": "ab61edb9017ad513cd7473e5b1cd6009e56a0d5c4742b571d3f6fa67444a449c",
+    "indic-tokens.txt": "ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2",
+    "indic-words-8k.dat": "99b0d46e47de5def188cf36d82b61c8ea8efbb85aebeb0e72284db0040fe40af",
+    "indic-words.dat": "7b2e8deadb902270ba400881280b753180ccf00b9912bfbf68d2d7b536f4a711",
+    "indic-words.txt": "25aab27b0fbf43e1a0acda18d1cc8e5b84b08f12953e00edd767095954f39fe4",
+    "scam_model.json": "9f107476a32a8f1fd8fd4d552f80b3bad3fb00cc9e5567f5bdf81b39ddf7da13",
+    "speech-base.blocks": "993d2daa190ad693fad735f9c4f3fa191b9b40acc4d1744e34b35581123f85d3",
+    "speech-check.wav": "5aef4e7bc7a0002851b7e20617f1a4494b147836c7fd9b3f1c32b285bdc7a136",
+    "speech-hi.wav": "93efd8629a99ef231ccb77dc62fcb592ddc91dfb2f169eba5167b75d21cd2b2c",
+    "speech-hindi.blocks": "26e5dd164282555f020f17a8a7ebb8520752f14e01492168249293ca20f2995f",
+    "speech-marathi.blocks": "5d177752e7706e08c31018864bdfdf8583a5f448877eb6c2f43e5c3a6bc86a49",
+    "speech-mr.wav": "0a10899a580039fbc3d3d76b186963337307a9f88567219a42eac5d15e7337a8",
+    "speech-tiny.blocks": "74502fb5f73210be266393cabab310842c8871988cd93ccda18b432173682acf"
+  },
+  "elf_load_alignment": {
+    "libandroidx.graphics.path.so": 16384,
+    "libcs_media.so": 16384,
+    "libjpeg.so": 16384,
+    "libleptonica.so": 16384,
+    "libonnxruntime.so": 16384,
+    "libonnxruntime4j_jni.so": 16384,
+    "libpngx.so": 16384,
+    "libtesseract.so": 16384
+  },
+  "sha256": {
+    "unsigned.apk": "b098b01e443b7866f294f281c7efbb830e88d5dd717f180e50983154b9a12e2e",
+    "unsigned.aab": "8f331570ea32e1393bc1643d28293d81b35155da885a59d00b5fa8f0b45fd501",
+    "source.tar.gz": "549b99b0f2bdedc2eee334d9c3fe6f92833ae9e5679b05fb5f4643ec9eb62e30",
+    "inputs.sha256": "6da927f74365e6c30e76051685b56a3596a9639e98d1829c3e7068104a82c9e5",
+    "dependencies.txt": "168bf6bfed6743ee1f2c717d0b054304e2b6d07a462dba48103627fce798529c"
+  }
+}

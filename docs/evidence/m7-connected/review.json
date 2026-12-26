@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "build_sha256": "bd6474de8f35b21e601e2de6a7d27908e2f5884923207e33761e1092518f1813",
+  "scope": {
+    "package": "com.example.scamcallmonitor.connected",
+    "channel": "direct-apk",
+    "provider": "android-call-screening",
+    "features": [
+      "offline-checks",
+      "manual-help",
+      "incoming-screening"
+    ],
+    "excluded": [
+      "accounts",
+      "dialler",
+      "live-warnings",
+      "automatic-ending",
+      "lab",
+      "pilot"
+    ],
+    "limitations": "Compact arm64. Optional file readers require verified local packs. No call audio."
+  },
+  "decision": "Hold",
+  "date": "2026-12-27",
+  "stage_percent": 1,
+  "release_apk_sha256": null,
+  "signer_sha256": null,
+  "matrix": {
+    "en": {
+      "4GB": "Hold",
+      "6-8GB": "Hold",
+      "above-8GB": "Hold"
+    },
+    "hi": {
+      "4GB": "Hold",
+      "6-8GB": "Hold",
+      "above-8GB": "Hold"
+    },
+    "mr": {
+      "4GB": "Hold",
+      "6-8GB": "Hold",
+      "above-8GB": "Hold"
+    },
+    "hi-Latn": {
+      "4GB": "Hold",
+      "6-8GB": "Hold",
+      "above-8GB": "Hold"
+    }
+  },
+  "evidence_sha256": {
+    "devices": null,
+    "M0": null,
+    "M2-core": null,
+    "M2-media": null,
+    "M2-speed": null,
+    "M2-usability": null,
+    "D1": null,
+    "D6": null,
+    "accessibility": null,
+    "two-speaker-review": null,
+    "help-destinations": null,
+    "licences": null,
+    "privacy-legal": null,
+    "signing": null,
+    "channel": null,
+    "closed-testing": null,
+    "rollback": null,
+    "M1": null,
+    "D2": null,
+    "screening-policy": null
+  },
+  "rollback_owner": null,
+  "open_defects": [],
+  "stop_events": []
+}
