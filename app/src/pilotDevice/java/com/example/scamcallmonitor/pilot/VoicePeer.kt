@@ -11,7 +11,8 @@ import java.nio.ByteBuffer
 
 internal enum class Signal(val language: Spoken? = null) {
     ENGLISH(Spoken.EN), VERIFIED, STOP, ALIVE, END,
-    HINDI(Spoken.HI), MARATHI(Spoken.MR), HINGLISH(Spoken.MIXED), DECLINE, MISMATCH, REPEAT
+    HINDI(Spoken.HI), MARATHI(Spoken.MR), HINGLISH(Spoken.MIXED), DECLINE, MISMATCH, REPEAT,
+    OPT_SHADOW, OPT_DISCONNECT, VERIFIED_AUDIO, RECHECK, READY
 }
 
 /** One audio transceiver and a reliable, ordered control channel on this peer connection.

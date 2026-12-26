@@ -78,8 +78,8 @@ android {
                 applicationIdSuffix = if (deviceCalls) ".$track.device" else ".$track"
                 when {
                     deviceCalls -> {
-                        versionCode = 47
-                        versionName = "1.22.0-dec-device-$track"
+                        versionCode = if (track == "pilot") 49 else 47
+                        versionName = if (track == "pilot") "1.24.0-dec-device-pilot" else "1.22.0-dec-device-$track"
                     }
                     track == "pilot" -> {
                         versionCode = 48
@@ -116,6 +116,7 @@ android {
         sourceSets.getByName(track).kotlin.directories.add("src/callPreview/java")
     }
     if (deviceCalls) {
+        sourceSets.maybeCreate("testPilot").kotlin.directories.add("src/pilotDeviceUnitTest/java")
         for (track in callPreviews) {
             sourceSets.maybeCreate(track + "Debug").apply {
                 val dir = "src/${track}Device"

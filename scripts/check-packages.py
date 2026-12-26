@@ -55,7 +55,7 @@ def check_manifest(root, track, debug, device=False):
         package += ".device"
     require(root.get("package") == package, "Wrong application ID")
     if device:
-        require(root.get(ANDROID+"versionCode") == "47", "Stale device test APK")
+        require(root.get(ANDROID+"versionCode") == ("49" if track == "pilot" else "47"), "Stale device test APK")
     elif track == "pilot":
         require(root.get(ANDROID+"versionCode") == "48", "Stale shadow preview APK")
     permissions = {p.get(ANDROID+"name") for p in root if p.tag.startswith("uses-permission")}
@@ -151,6 +151,7 @@ def inspect(path, track, debug, device=False):
         isolated = set()
         shadow = False
         policy = False
+        live_end = False
         for clip in ("near", "far", "advice", "demand"):
             require((prefix + f"assets/{clip}.wav" in names) == (track == "pilot"),
                     "Wrong pilot audio assets")
@@ -160,6 +161,7 @@ def inspect(path, track, debug, device=False):
             if not name.endswith(".dex"):
                 continue
             content = archive.read(name)
+            live_end |= b"Lcom/example/scamcallmonitor/pilot/LiveEndPolicy;" in content
             shadow |= b"Lcom/example/scamcallmonitor/pilot/shadow/" in content
             policy |= b"Lcom/example/scamcallmonitor/pilot/shadow/ShadowPolicy;" in content
             for marker in (b"rikka/shizuku", b"scrcpy", b"/IShellService;", b"/ShellService;",
@@ -179,6 +181,7 @@ def inspect(path, track, debug, device=False):
                 if f"Lcom/example/scamcallmonitor/{feature}/".encode() in content:
                     isolated.add(feature)
         require(screening == (track == "connected"), "Wrong screening implementation")
+        require(live_end == voice, "Wrong live disconnection boundary")
         require(shadow == policy == (track == "pilot" and not device), "Wrong shadow policy boundary")
         expected_classes = {PILOT, "org.webrtc.PeerConnection"} if voice else ({PHONE} if device else set())
         require(device_classes == expected_classes, f"Wrong device code: {device_classes}")
@@ -214,7 +217,7 @@ def audit(track, debug, device=False, extra_tasks=()):
     root = inspect(apk, track, debug, device)
     if device:
         # Gradle may clean a previous variant's outputs when the device flag changes.
-        saved = ROOT / "out/m47/apks"
+        saved = ROOT / ("out/m49/apks" if track == "pilot" else "out/m47/apks")
         saved.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(apk, saved / path)
     bundle = None

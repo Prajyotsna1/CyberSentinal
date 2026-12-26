@@ -4,6 +4,8 @@ import com.example.scamcallmonitor.media.SpeechDraft
 import com.example.scamcallmonitor.media.SpeechSpan
 import kotlin.math.abs
 
+internal fun ShortArray.voiced() = count { abs(it.toInt()) > 200 } >= 32
+
 /**
  * The worker sees 100 ms of mono PCM per step. Re-decode growing windows while the speaker
  * is talking. Only silence or an independently repeated, complete timed sentence can finalize.
@@ -21,7 +23,7 @@ internal class SpeechWindows {
 
     fun append(block: ShortArray, end: Long, streaming: Boolean): Window? {
         require(block.size == 1600)
-        val voiced = block.count { abs(it.toInt()) > 200 } >= 32
+        val voiced = block.voiced()
         when {
             voiced -> { voice++; quiet = 0 }
             voice == 0 -> {
@@ -82,7 +84,7 @@ internal class SpeechWindows {
             val last = minOf(offset + 1600, length)
             if ((offset until last).count { abs(data[it].toInt()) > 200 } >= 32) voice++
         }
-        return Speech(window.first, window.first + consumed, text, true)
+        return Speech(window.first, window.first + consumed, text, true, endpoint = false)
     }
 
     fun reset() {

@@ -1,6 +1,7 @@
 package com.example.scamcallmonitor.pilot.shadow
 
 import com.example.scamcallmonitor.detection.check.*
+import com.example.scamcallmonitor.pilot.EndEvidence
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -146,28 +147,10 @@ internal class ShadowPolicy(
             }) return cancel()
         previousEnd = segment.endMs
         window.addLast(e.copy(facts = e.facts.toList()))
-        if (qualifies()) {
+        if (EndEvidence.qualifies(window)) {
             displayBy = segment.endMs + 5_000
             mutable.value = ShadowView(Phase.WAITING_FOR_DISPLAY)
         }
-    }
-
-    private fun qualifies(): Boolean {
-        val decision = Detector.evaluate(window)
-        if (decision.level != Level.DANGER || decision.limitations.isNotEmpty()) return false
-        val facts = window.flatMap { it.facts }
-        return facts.any { demand ->
-            demand.kind in highHarm && facts.any { cue ->
-                cue.kind in corroboration && distinct(demand, cue)
-            }
-        }
-    }
-
-    private fun distinct(demand: Fact, cue: Fact): Boolean {
-        val a = demand.range ?: return false
-        val b = cue.range ?: return false
-        return !a.isEmpty() && !b.isEmpty() && a.first >= 0 && b.first >= 0 &&
-            (demand.itemId != cue.itemId || a.last < b.first || b.last < a.first)
     }
 
     /** A false presentation before the first visible frame never starts the clock.
@@ -192,16 +175,11 @@ internal class ShadowPolicy(
                 when {
                     now < deadline -> mutable.value = ShadowView(Phase.COUNTING, ((deadline - now + 999) / 1000).toInt())
                     phase == Phase.RECHECK && now > deadline ->
-                        finish(if (qualifies()) Phase.WOULD_END else Phase.CANCELLED)
+                        finish(if (EndEvidence.qualifies(window)) Phase.WOULD_END else Phase.CANCELLED)
                     else -> mutable.value = ShadowView(Phase.RECHECK)
                 }
             }
             else -> Unit
         }
-    }
-
-    private companion object {
-        val highHarm = setOf(Kind.GIVE_CODE, Kind.GIVE_PIN, Kind.PIN_FOR_RECEIPT, Kind.SEND_MONEY, Kind.SHARE_SCREEN)
-        val corroboration = setOf(Kind.THREAT, Kind.SECRECY, Kind.CLAIMED_ROLE, Kind.BYPASS_WARNING)
     }
 }

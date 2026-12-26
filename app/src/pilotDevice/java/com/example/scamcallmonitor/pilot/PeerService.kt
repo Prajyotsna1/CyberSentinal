@@ -12,6 +12,7 @@ import android.telecom.DisconnectCause
 import androidx.core.telecom.*
 import com.example.scamcallmonitor.R
 import com.example.scamcallmonitor.ScamCallApplication
+import com.example.scamcallmonitor.detection.check.Level
 import com.example.scamcallmonitor.media.SpeechModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,15 +36,22 @@ internal data class PeerView(
     val calibrated: Boolean = false,
     val stopped: Loss? = null,
     val warning: Warning? = null,
-    val warnings: Int = 0
+    val warnings: Int = 0,
+    val trial: TrialMode? = null,
+    val trialActor: Boolean = false,
+    val canArm: Boolean = false,
+    val auto: EndView = EndView()
 ) {
     val localConsent get() = localLanguage != null
     val peerConsent get() = peerLanguage != null
-    val knownRoute get() = when (route?.type) {
-        CallEndpointCompat.TYPE_EARPIECE, CallEndpointCompat.TYPE_SPEAKER,
-        CallEndpointCompat.TYPE_WIRED_HEADSET, CallEndpointCompat.TYPE_BLUETOOTH -> true
-        else -> false
+    val routeName get() = when (route?.type) {
+        CallEndpointCompat.TYPE_EARPIECE -> "earpiece"
+        CallEndpointCompat.TYPE_SPEAKER -> "speaker"
+        CallEndpointCompat.TYPE_WIRED_HEADSET -> "wired"
+        CallEndpointCompat.TYPE_BLUETOOTH -> "bluetooth"
+        else -> null
     }
+    val knownRoute get() = routeName != null
 }
 
 internal const val FIRST_PHRASE = "This is a simple test message."
@@ -96,6 +104,12 @@ class PeerService : Service() {
     private var systemMute = false
     private var ending = false
     private var calibrating = 0L
+    private var grant: TrialGrant? = null
+    private var peerOpt: TrialMode? = null
+    private var peerAudioAt = 0L
+    private val policy = LiveEndPolicy()
+    private var armedControl: CallControlScope? = null
+    private var platformGone = false
     private var state: PeerView
         get() = view.value
         set(value) { if (current === this) view.value = value }
@@ -163,7 +177,12 @@ class PeerService : Service() {
                         val rtc = VoicePeer(applicationContext, ::activate, ::receive, { end(failure = true) })
                         voice = rtc
                         withTimeout(90_000) {
-                            invitation.exchange(applicationContext, rtc)
+                            invitation.exchange(applicationContext, rtc) {
+                                if (!ending) {
+                                    grant = it
+                                    state = state.copy(trial = it?.mode, trialActor = it?.actor == true)
+                                }
+                            }
                             rtc.waitForPeer()
                         }
                     } catch (_: Exception) { end(failure = true) }
@@ -206,7 +225,7 @@ class PeerService : Service() {
                     }
                     // A withdrawal takes precedence over the heartbeat on the ordered
                     // channel. A transient send failure must never directly hang up.
-                    val next = pendingStop ?: Signal.ALIVE
+                    val next = pendingStop ?: if (healthyTrial(now)) Signal.VERIFIED_AUDIO else Signal.ALIVE
                     if (voice?.send(next) == true) pendingStop = null
                     else stopAnalysis(Loss.GAP)
                     if (now - lastAlive > 1_500) stopAnalysis(Loss.GAP)
@@ -215,6 +234,7 @@ class PeerService : Service() {
                     }
                     if (audio != null && !state.calibrated && now - calibrating > 25_000) stopAnalysis(Loss.ONE_SIDE)
                     audio?.tick()
+                    refreshTrial(now)
                     delay(500)
                 }
             } catch (_: Exception) { end(failure = true) }
@@ -255,7 +275,29 @@ class PeerService : Service() {
     private fun receive(message: Signal) {
         if (ending) return
         when (message) {
-            Signal.ALIVE -> lastAlive = SystemClock.elapsedRealtime()
+            Signal.ALIVE -> {
+                lastAlive = SystemClock.elapsedRealtime()
+                peerAudioAt = 0
+                if (policy.monitoring) {
+                    policy.cancel(reason = DisarmReason.PEER)
+                    state = state.copy(auto = policy.view)
+                }
+            }
+            Signal.VERIFIED_AUDIO -> {
+                lastAlive = SystemClock.elapsedRealtime()
+                peerAudioAt = lastAlive
+                refreshTrial(lastAlive)
+            }
+            Signal.OPT_SHADOW, Signal.OPT_DISCONNECT -> {
+                if (state.stopped != null || state.peerConsent || peerOpt != null) return
+                peerOpt = if (message == Signal.OPT_SHADOW) TrialMode.SHADOW else TrialMode.DISCONNECT
+            }
+            Signal.RECHECK -> {
+                val now = SystemClock.elapsedRealtime()
+                if (grant?.actor == false && healthyTrial(now) && verifiedPair(now))
+                    voice?.send(Signal.READY)
+            }
+            Signal.READY -> policy.acknowledge()
             Signal.END -> end()
             Signal.DECLINE -> stopAnalysis(Loss.DECLINED, send = false)
             Signal.MISMATCH -> stopAnalysis(Loss.LANGUAGE, send = false)
@@ -280,7 +322,8 @@ class PeerService : Service() {
 
     private fun eligible() = !ending && state.link == Link.TALKING && state.stopped == null &&
         state.knownRoute && !state.muted && alertsAvailable() && PeerActivity.visible &&
-        !getSystemService(KeyguardManager::class.java).isDeviceLocked
+        !getSystemService(KeyguardManager::class.java).isDeviceLocked &&
+        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     internal fun agree(language: Spoken = Spoken.EN) {
         if (!eligible() || state.localConsent || state.checkingPack) return
@@ -298,6 +341,11 @@ class PeerService : Service() {
             if (!ready) return@launch stopAnalysis(Loss.MODEL)
             if (!eligible()) return@launch stopAnalysis(Loss.INELIGIBLE)
             state = state.copy(localLanguage = language)
+            // Ordered before the vote. A legacy client or missing grant can only warn.
+            if (grant?.current() == true) {
+                val opt = if (state.trial == TrialMode.SHADOW) Signal.OPT_SHADOW else Signal.OPT_DISCONNECT
+                if (voice?.send(opt) != true) return@launch stopAnalysis(Loss.GAP)
+            }
             if (voice?.send(Signal.entries.single { it.language == language }) != true) return@launch stopAnalysis(Loss.GAP)
             startAnalysis()
         }
@@ -317,6 +365,14 @@ class PeerService : Service() {
             if ((!state.host || state.heardMe) && !state.heardOther && voice?.send(Signal.REPEAT) != true) {
                 stopAnalysis(Loss.GAP)
             }
+        }, verifiedQuiet = {
+            verifiedPair(SystemClock.elapsedRealtime())
+        }, onFinal = { segment, facts, captured ->
+            if (policy.monitoring) {
+                val now = SystemClock.elapsedRealtime()
+                policy.accept(segment, facts, captured, now)
+                refreshTrial(now)
+            }
         }) { warning, count, _ ->
             if (!eligible()) stopAnalysis(Loss.ALERTS)
             else if (state.calibrated) state = state.copy(warning = warning, warnings = count)
@@ -331,14 +387,102 @@ class PeerService : Service() {
         }
     }
 
-    fun keep() { audio?.dismiss() }
+    private fun healthyTrial(now: Long): Boolean {
+        val trial = grant ?: return false
+        return current === this && control != null && !platformGone && trial.current() &&
+            peerOpt == trial.mode && trial.language == state.localLanguage?.code &&
+            state.localLanguage == state.peerLanguage && (!trial.actor || trial.route == state.routeName) &&
+            state.calibrated && audio?.fresh(now) == true && PeerActivity.focused && eligible()
+    }
+
+    private fun verifiedPair(now: Long): Boolean = peerAudioAt != 0L && now - peerAudioAt in 0..1_250L &&
+        grant?.current() == true && audio?.fresh(now) == true
+
+    private fun authorized(now: Long): Boolean {
+        if (grant?.actor != true || !verifiedPair(now) || !healthyTrial(now)) return false
+        if (!policy.monitoring) return true
+        val first = policy.firstEvidence ?: return control === armedControl
+        val through = policy.lastFinal.takeIf { policy.view.counting }
+        if (audio?.clearSince(first, through) != true) {
+            policy.cancel(reason = DisarmReason.AUDIO)
+            return false
+        }
+        return control === armedControl
+    }
+
+    private fun refreshTrial(now: Long) {
+        if (ending || grant?.actor != true) return
+        val ready = authorized(now)
+        policy.check(now, ready && (!policy.view.counting || state.warning != null ||
+            policy.view.stage == EndStage.WAITING))
+        state = state.copy(canArm = ready, auto = policy.view)
+    }
+
+    fun guide() {
+        if (authorized(SystemClock.elapsedRealtime()) && state.warning == null) policy.guide()
+        state = state.copy(auto = policy.view)
+    }
+
+    fun enable() {
+        if (authorized(SystemClock.elapsedRealtime()) && state.warning == null) policy.enable()
+        state = state.copy(auto = policy.view)
+    }
+
+    fun arm() {
+        val input = audio ?: return
+        if (authorized(SystemClock.elapsedRealtime()) && state.warning == null) {
+            armedControl = control
+            policy.arm(input.samplePosition)
+            state = state.copy(auto = policy.view)
+        }
+    }
+
+    fun disarm(keep: Boolean = false) {
+        policy.cancel(keep)
+        state = state.copy(auto = policy.view)
+    }
+
+    fun keep() {
+        disarm(keep = true)
+        audio?.dismiss()
+    }
+
+    fun warningFrame(visible: Boolean) {
+        val mode = grant?.mode ?: return
+        if (!policy.view.counting || ending) return
+        val now = SystemClock.elapsedRealtime()
+        val previous = policy.view.stage
+        policy.frame(now, visible, state.warning?.level == Level.DANGER &&
+            authorized(now), mode)
+        if (previous != EndStage.RECHECK && policy.view.stage == EndStage.RECHECK &&
+            voice?.send(Signal.RECHECK) != true) policy.cancel()
+        state = state.copy(auto = policy.view)
+        if (policy.view.stage == EndStage.SUBMITTED) submit()
+    }
+
+    // No suspension between the final checks and calling this exact call's provider.
+    private fun submit() {
+        val owner = requireNotNull(armedControl)
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val confirmed = runCatching {
+                withTimeout(4_000) {
+                    owner.disconnect(DisconnectCause(DisconnectCause.LOCAL)) is CallControlResult.Success
+                }
+            }.getOrDefault(false)
+            policy.result(confirmed)
+            state = state.copy(auto = policy.view)
+            if (confirmed || platformGone) end(failure = !confirmed, platform = true)
+            // An unconfirmed request leaves manual controls available. Never retry it here.
+        }
+    }
 
     internal fun stopAnalysis(reason: Loss, send: Boolean = true) {
         if (state.stopped != null || ending) return
+        disarm()
         voice?.analysis = null
         audio?.close()
         audio = null
-        state = state.copy(stopped = reason, localLanguage = null, peerLanguage = null, checkingPack = false,
+        state = state.copy(stopped = reason, canArm = false, localLanguage = null, peerLanguage = null, checkingPack = false,
             receivingAudio = false, calibrated = false, warning = null, warnings = 0, vibrate = false,
             heardMe = false, heardOther = false, repeatPhrase = false)
         val signal = when (reason) {
@@ -351,7 +495,12 @@ class PeerService : Service() {
 
     fun end(failure: Boolean = false, platform: Boolean = false) {
         if (ending) return
+        if (policy.view.stage == EndStage.SUBMITTED) {
+            if (platform || failure) platformGone = true
+            return
+        }
         ending = true
+        policy.cancel()
         state = PeerView(Link.ENDING)
         release()
         scope.launch {
@@ -360,7 +509,9 @@ class PeerService : Service() {
                     control?.disconnect(DisconnectCause(DisconnectCause.LOCAL)) is CallControlResult.Success
                 }
             }.getOrDefault(false)
-            state = PeerView(if (failure || !result) Link.FAILED else Link.ENDED)
+            state = PeerView(if (failure || !result) Link.FAILED else Link.ENDED,
+                auto = if (policy.view.stage in listOf(EndStage.CONFIRMED, EndStage.UNCONFIRMED))
+                    policy.view else EndView())
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -380,7 +531,7 @@ class PeerService : Service() {
         release()
         scope.cancel()
         if (current === this) {
-            if (state.link != Link.ENDED) state = PeerView(Link.FAILED)
+            if (state.link != Link.ENDED && state.link != Link.FAILED) state = PeerView(Link.FAILED)
             current = null
         }
         super.onDestroy()

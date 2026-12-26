@@ -1,6 +1,6 @@
-// One private test pair per process. Only complete WebRTC session descriptions cross this link.
+// One private test pair per process. SDP and optional scoped trial permissions only.
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes, sign } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { isIPv4 } from 'node:net'
@@ -47,10 +47,28 @@ function init(address) {
   writeFileSync(dir + 'public/pilot-origin.txt', 'https://' + address + ':8643')
 }
 
+// The client also checks the installed APK, invitation, route and time on device.
+// Nothing in the peer-supplied SDP can opt a phone into the trial.
+export function trial(args, key, now = Date.now()) {
+  if (!args.length) return null
+  const [flag, mode, actor, language, route, apk] = args
+  if (args.length !== 6 || flag !== '--trial' || !['shadow', 'disconnect'].includes(mode) ||
+      !['A', 'B'].includes(actor) || !['en', 'hi', 'mr', 'hi-Latn'].includes(language) ||
+      !['earpiece', 'speaker', 'wired', 'bluetooth'].includes(route))
+    throw new Error('Expected --trial shadow|disconnect A|B language route path-to-approved-apk')
+  const digest = data => createHash('sha256').update(data).digest('hex')
+  const scope = ['pilot-webrtc-49', mode, actor, language, route, digest(readFileSync(apk)), now, now + 300_000]
+  return code => {
+    const value = [...scope, digest(code)].join('|')
+    return value + '.' + sign('sha256', Buffer.from(value), key).toString('base64')
+  }
+}
+
 function serve() {
   const config = { key: readFileSync(dir + 'host.key'), cert: readFileSync(dir + 'public/pilot-host.pem'),
     minVersion: 'TLSv1.2', requestTimeout: 6000, headersTimeout: 5000, maxHeaderSize: 2048 }
   const host = new URL(readFileSync(dir + 'public/pilot-origin.txt', 'utf8')).hostname
+  const permit = trial(process.argv.slice(3), config.key)
   const link = pair()
   const server = createServer(config, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -66,6 +84,7 @@ function serve() {
         if (data.length > limit) return res.writeHead(413).end()
       }
       const [status, value] = link.exchange(code, req.url, data)
+      if (status === 200 && permit) res.setHeader('X-Pilot-Trial', permit(code))
       res.writeHead(status).end(value, 'latin1')
       if (link.done()) server.close()
     } catch { res.destroy() }

@@ -122,8 +122,8 @@ def main(serials, mode, rounds=1, both_directions=False, reverse=False):
         raise SystemExit("Use the loopback pairing host for this test")
     if rounds < 1:
         raise SystemExit("Use at least one round")
-    if reverse and mode not in ("consent", "transfer", "advice"):
-        raise SystemExit("Reverse roles applies to consent, transfer and advice")
+    if reverse and mode not in ("consent", "transfer", "advice") and not mode.startswith("auto-"):
+        raise SystemExit("Reverse roles applies to consent, transfer, advice and auto scenarios")
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         list(pool.map(install, serials))
         for index in range(1, rounds + 1):
@@ -133,7 +133,12 @@ def main(serials, mode, rounds=1, both_directions=False, reverse=False):
                     check_local_audio(pair)
                 wait_for_pair(pair, pool)
                 print(f"round={index} mode={mode} A={pair[0]} B={pair[1]} reverse={reverse}", flush=True)
-                with subprocess.Popen(["node", "scripts/pilot-pair.mjs", "start"], cwd=ROOT,
+                command = ["node", "scripts/pilot-pair.mjs", "start"]
+                if mode.startswith("auto-"):
+                    command.extend(["--trial", "shadow" if mode == "auto-shadow" else "disconnect",
+                                    "B" if reverse else "A", "en", "speaker",
+                                    str(ART / "pilot/debug/app-pilot-debug.apk")])
+                with subprocess.Popen(command, cwd=ROOT,
                                       stdout=subprocess.PIPE, text=True) as host:
                     try:
                         host.stdout.readline()
@@ -156,6 +161,7 @@ if __name__ == "__main__":
                         help="Run synthetic audio checks and two independent votes with Tiny")
     choice.add_argument("--scenario", dest="mode", choices=[
         "transfer", "advice", "retry", "mute", "route", "background", "decline",
+        "auto-end", "auto-keep", "auto-stop", "auto-shadow", "auto-advice", "auto-overlap",
         "mismatch", "hindi", "marathi", "hinglish", "hold", "death"])
     args = parser.parse_args()
     main(args.serials, args.mode or "yes", args.rounds, args.both_directions, args.reverse_roles)

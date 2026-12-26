@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import com.example.scamcallmonitor.ScamCallApplication
+import com.example.scamcallmonitor.detection.check.Evidence
 import com.example.scamcallmonitor.media.SpeechModel
 import com.example.scamcallmonitor.media.SpeechDraft
 import kotlinx.coroutines.*
@@ -91,6 +92,8 @@ internal class CallAudio(
     private val stop: (Loss) -> Unit,
     private val language: Spoken = Spoken.EN,
     private val retry: () -> Unit,
+    verifiedQuiet: () -> Boolean = { false },
+    onFinal: (Speech, Evidence, Long) -> Unit = { _, _, _ -> },
     publish: (Warning?, Int, Int) -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
@@ -99,11 +102,25 @@ internal class CallAudio(
     private val local = ArrayDeque<ShortArray>()
     private val remote = ArrayDeque<ShortArray>()
     private val windows = SpeechWindows()
-    private val stream = PilotStream(scope, SystemClock::elapsedRealtime, stop, publish)
+    private val stream = PilotStream(scope, SystemClock::elapsedRealtime, stop, verifiedQuiet, onFinal, publish)
     val processedSpeech get() = stream.processedSpeech
     val lastVoiceMs get() = stream.lastVoiceMs
     private val expected = (if (host) SECOND_PHRASE else FIRST_PHRASE).lowercase().trimEnd('.')
     private var next = 0L
+    val samplePosition get() = next
+    private var lastLocalSpeech = 0L
+    private var lastRemoteSpeech = 0L
+
+    @Synchronized fun fresh(now: Long) = !closed && verified && now - lastPair in 0..350L &&
+        local.size <= 1 && remote.size <= 1
+
+    // Include speech queued during recognition before allowing any action.
+    @Synchronized fun clearSince(first: Long, final: Long?): Boolean {
+        if (lastLocalSpeech > first || local.any { it.voiced() }) return false
+        // Before a decisive final, queued remote speech is the input we want to analyse.
+        return final == null || (lastRemoteSpeech <= final && remote.none { it.voiced() })
+    }
+
     private var scheduled = false
     private var lastPair = SystemClock.elapsedRealtime()
     @Volatile private var closed = false
@@ -172,6 +189,10 @@ internal class CallAudio(
         val first = next
         next += 1600
         val eligible = verified
+        if (eligible) {
+            if (local.first().voiced()) lastLocalSpeech = next
+            if (remote.first().voiced()) lastRemoteSpeech = next
+        }
         return AudioPair(first, local.removeFirst(), remote.removeFirst()) { pcm ->
             val window = append(pcm, eligible, first + pcm.size) ?: return@AudioPair null
             try {

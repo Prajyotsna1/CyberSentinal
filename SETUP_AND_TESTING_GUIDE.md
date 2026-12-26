@@ -4,9 +4,11 @@
 
 See the [Android 15 and 16 retest](docs/ANDROID_15_16_RETEST.md) for the integrated speech fix, emulator setup and results for Builds 47 and 48.
 
+**Build 49 · Private WebRTC calls** adds [a controlled automatic hangup trial](docs/M6_BUILD49.md) to the device Pilot. Regular invitations still give warnings and manual controls. A trial needs two consenting clients and an explicit grant from the private pairing host. The normal app and cellular calls have no speech-triggered hangup.
+
 **Build 48 · Automatic ending practice** adds the [M6 shadow exercise](docs/M6_BUILD48.md) to the offline Pilot only. Run `./scripts/preview-emulator.sh emulator-5554 pilot` with your emulator serial and open **System → Automatic ending · practice**. The ten-second timer reports what would have happened. It cannot disconnect a call. Use the normal build without `-PdeviceCalls=true`.
 
-**Build 47 · Phone and Pilot** extends the two internal device apps. Follow the [Build 47 setup and tests](docs/M4_M5_BUILD47.md) for the emulator modem, paired internet calls and spoken language options. The two device APKs are in `out/m47/apks/` after the device package checks. Standard, Connected, Lab and the offline previews keep their separate package IDs.
+**Build 47 · Phone and Pilot** extends the two internal device apps. Follow the [Build 47 setup and tests](docs/M4_M5_BUILD47.md) for the emulator modem, paired internet calls and spoken language options. Current package checks put Phone in `out/m47/apks/` and Pilot in `out/m49/apks/`. Standard, Connected, Lab and the offline previews keep their separate package IDs.
 
 **Build 46 · Device tests** adds [manual Android Telecom controls and a private two-client internet call](docs/M4_M5_BUILD46.md). These require `-PdeviceCalls=true` and use separate debug app IDs. Use disposable test devices. The Phone build can replace your default dialler. The Pilot build uses the microphone and network for a joined call.
 

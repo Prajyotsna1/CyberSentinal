@@ -21,7 +21,7 @@ internal class Invitation(private val code: String) {
         fun valid(value: String) = value.matches(Regex("[AB][a-f0-9]{32}"))
     }
 
-    suspend fun exchange(context: Context, rtc: VoicePeer) {
+    suspend fun exchange(context: Context, rtc: VoicePeer, onGrant: (TrialGrant?) -> Unit) {
         val origin = context.assets.open("pilot-origin.txt").bufferedReader().use { it.readText() }
         require(origin.matches(Regex("""https://[0-9.]+:8643""")))
         val cert = context.assets.open("pilot-host.pem").use {
@@ -53,6 +53,10 @@ internal class Invitation(private val code: String) {
                 when (conn.responseCode) {
                     204 -> null
                     200 -> conn.inputStream.use { input ->
+                        val grant = conn.getHeaderField("X-Pilot-Trial")?.let {
+                            TrialGrant.verify(it, cert.publicKey, code, context.applicationInfo.sourceDir)
+                        }
+                        withContext(Dispatchers.Main.immediate) { onGrant(grant) }
                         val buffer = ByteArray(32769)
                         var count = 0
                         while (count < buffer.size) {

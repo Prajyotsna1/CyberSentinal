@@ -23,6 +23,13 @@ class PeerDeviceTest {
         return (0 until childCount).any { getChild(it)?.shows(label) == true }
     }
 
+    // Compose exposes the button action and its label on separate virtual nodes.
+    private fun AccessibilityNodeInfo.clickLabel(label: String): Boolean {
+        if (isVisibleToUser && isClickable && shows(label))
+            return performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return (0 until childCount).any { getChild(it)?.clickLabel(label) == true }
+    }
+
     @Test fun syntheticCallDetectsOnlyAfterCalibration() {
         if (mode != "consent") return
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
@@ -154,6 +161,7 @@ class PeerDeviceTest {
         val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("test-invite")
         val code = try { file.readText() } finally { file.delete() }
         val invite = Invitation(code)
+        val trial = mode?.startsWith("auto-") == true
         // Calibration order belongs to the protocol. Either participant can be the
         // first voter, receive the test case, choose Keep and withdraw consent.
         val firstVoter = invite.host != (InstrumentationRegistry.getArguments().getString("reverse") == "yes")
@@ -166,7 +174,8 @@ class PeerDeviceTest {
                 if (ready(state)) return
                 if (state.link in listOf(Link.FAILED, Link.ENDED) || (state.stopped != null && label != "end") ||
                         SystemClock.elapsedRealtime() > deadline)
-                    fail("Failed at $label, phase ${state.link}, stop ${state.stopped}")
+                    fail("Failed at $label, phase ${state.link}, stop ${state.stopped}, " +
+                        "route ${state.routeName}, mode ${state.trial}, stage ${state.auto.stage}, reason ${state.auto.reason}, warnings ${state.warnings}")
                 Thread.sleep(20)
             }
         }
@@ -219,7 +228,7 @@ class PeerDeviceTest {
                     await("end") { it.link == Link.FAILED || it.link == Link.ENDED }
                     return@use
                 }
-                if (mode in listOf("transfer", "advice", "consent", "retry")) {
+                if (trial || mode in listOf("transfer", "advice", "consent", "retry")) {
                     val calibrating = SystemClock.elapsedRealtime()
                     // Pace the lead-in on captured audio. A wall-clock sleep
                     // can elapse before a busy emulator has sent the silence.
@@ -263,6 +272,90 @@ class PeerDeviceTest {
                     assertTrue(calibrated.localConsent && calibrated.peerConsent)
                     assertNull(calibrated.warning)
                     assertEquals(0, calibrated.warnings)
+                }
+                if (trial) {
+                    val shadow = mode == "auto-shadow"
+                    assertEquals(if (shadow) TrialMode.SHADOW else TrialMode.DISCONNECT, PeerService.view.value.trial)
+                    if (firstVoter) {
+                        assertEquals("speaker", PeerService.view.value.routeName)
+                        await("eligible trial") { it.canArm }
+                        activity.onActivity {
+                            val call = activeCall()
+                            assertEquals(EndStage.OFF, PeerService.view.value.auto.stage)
+                            call.guide()
+                            call.enable()
+                            call.arm()
+                            assertEquals(EndStage.ARMED, PeerService.view.value.auto.stage)
+                        }
+                        if (mode == "auto-overlap") {
+                            Thread.sleep(1900)
+                            voice.say("near.wav")
+                        }
+                        if (mode == "auto-advice" || mode == "auto-overlap") {
+                            // These checks require a real decode. A quiet or stalled test cannot pass.
+                            Thread.sleep(9000)
+                            activity.onActivity { assertTrue(activeCall().processedSpeech) }
+                            val checked = PeerService.view.value
+                            assertTrue(checked.auto.stage in listOf(EndStage.ARMED, EndStage.CANCELLED))
+                            if (mode == "auto-advice") assertNull(checked.warning)
+                            else {
+                                assertEquals(Level.DANGER, checked.warning?.level)
+                                assertEquals(DisarmReason.AUDIO, checked.auto.reason)
+                            }
+                        } else {
+                            await("visible countdown") {
+                                assertNotEquals("Trial stopped before display, reason ${it.auto.reason}, warnings ${it.warnings}",
+                                    EndStage.CANCELLED, it.auto.stage)
+                                it.auto.stage == EndStage.COUNTING
+                            }
+                            val start = SystemClock.elapsedRealtime()
+                            val strings = com.example.scamcallmonitor.ui.AppLanguageState.strings(
+                                InstrumentationRegistry.getInstrumentation().targetContext)
+                            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+                            await("visible controls") {
+                                val root = ui.rootInActiveWindow
+                                root != null && root.shows(strings.check.danger) && root.shows(PilotStrings(strings).keep) &&
+                                    root.shows(PilotStrings(strings).stop) && root.shows(PilotStrings(strings).warning)
+                            }
+                            when (mode) {
+                                "auto-end" -> {
+                                    await("automatic end") { it.link == Link.ENDED }
+                                    assertEquals(EndStage.CONFIRMED, PeerService.view.value.auto.stage)
+                                    assertTrue(SystemClock.elapsedRealtime() - start >= 9950L)
+                                    return@use
+                                }
+                                "auto-keep" -> {
+                                    assertTrue("Keep must be actionable through accessibility",
+                                        ui.rootInActiveWindow.clickLabel(PilotStrings(strings).keep))
+                                    await("keep") { it.auto.stage == EndStage.KEPT }
+                                    Thread.sleep(10500)
+                                    assertEquals(EndStage.KEPT, PeerService.view.value.auto.stage)
+                                }
+                                "auto-shadow" -> {
+                                    await("practice") { it.auto.stage == EndStage.WOULD_END }
+                                    assertTrue(SystemClock.elapsedRealtime() - start >= 9950L)
+                                }
+                                "auto-stop" -> {
+                                    await("withdrawal") { it.stopped == Loss.WITHDRAWN }
+                                    assertEquals(EndStage.CANCELLED, PeerService.view.value.auto.stage)
+                                }
+                            }
+                        }
+                        assertEquals(Link.TALKING, PeerService.view.value.link)
+                    } else {
+                        assertFalse(PeerService.view.value.canArm)
+                        Thread.sleep(2200)
+                        voice.say(if (mode == "auto-advice") "advice.wav" else "demand.wav")
+                        if (mode == "auto-stop") {
+                            Thread.sleep(8200)
+                            activity.onActivity { activeCall().stopAnalysis(Loss.WITHDRAWN) }
+                        }
+                        if (mode == "auto-end") {
+                            await("peer hung up") { it.link == Link.ENDED }
+                            assertNotEquals(EndStage.CONFIRMED, PeerService.view.value.auto.stage)
+                            return@use
+                        }
+                    }
                 }
                 if (mode == "transfer" || mode == "advice") {
                     Thread.sleep(400)

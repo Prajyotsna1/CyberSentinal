@@ -29,6 +29,7 @@ class PeerActivity : ComponentActivity() {
     internal companion object {
         private var foreground: PeerActivity? = null
         val visible get() = foreground != null
+        val focused get() = foreground?.hasWindowFocus() == true
     }
 
     override fun onResume() { super.onResume(); foreground = this }
@@ -38,6 +39,11 @@ class PeerActivity : ComponentActivity() {
             PeerService.current?.let { if (PeerService.view.value.link == Link.TALKING) it.stopAnalysis(Loss.ALERTS) }
         }
         super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && foreground === this) PeerService.current?.disarm()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +86,7 @@ class PeerActivity : ComponentActivity() {
                 "कॉल उपलब्ध नाही किंवा तुटला. दोन्ही फोन तपासा व नवीन आमंत्रणे वापरा.",
                 "Call nahin lagi ya kat gayi. Dono phone check karein aur naye invites lein."), color = CsColors.Warn)
             if (state.link == Link.ENDED) Text(s.ended)
+            AutoControls(state, call)
             Join()
             TextButton(onClick = { finish() }) { Text(strings.close) }
             return
@@ -88,15 +95,20 @@ class PeerActivity : ComponentActivity() {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(if (state.link == Link.ENDING) s.end else t("Connecting…", "जोड़ रहे हैं…", "जोडत आहोत…", "Connect ho raha hai…"))
         } else {
-            state.warning?.let { warning ->
-                WarningNotice(warning, onKeep = { call?.keep() },
-                    onStop = { call?.stopAnalysis(Loss.WITHDRAWN) }, onEnd = { call?.end() })
+            if (state.auto.stage == EndStage.SUBMITTED) {
+                AutoControls(state, call)
+                OutlinedButton(onClick = { call?.stopAnalysis(Loss.WITHDRAWN) }) { Text(s.stop) }
+                return
             }
+            if (state.warning != null) CallWarning(state, call)
+            if (state.trial != null && (state.localConsent || state.auto.stage == EndStage.UNCONFIRMED))
+                AutoControls(state, call)
             Text(if (state.link == Link.HELD) t("On hold", "होल्ड पर", "होल्डवर", "Hold par") else strings.statusOnCall)
             if (state.stopped != null) {
                 Text(s.stopped + " " + s.loss(state.stopped), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             } else if (state.link == Link.TALKING && state.warning == null) {
                 if (!state.localConsent) {
+                    state.trial?.let { TrialDisclosure(it) }
                     var language by remember(call) { mutableStateOf(Spoken.EN) }
                     Text(t("Optional scam check. Each phone processes the other voice locally after both people agree. No audio or transcript is saved. Either person can stop. Use a headset. Both phones need Tiny for the English voice check.",
                         "धोखाधड़ी की जाँच वैकल्पिक है। सहमति के बाद हर फ़ोन दूसरे की आवाज़ यहीं जाँचता है। आवाज़ या टेक्स्ट सेव नहीं होगा। कोई भी रोक सकता है। हेडसेट इस्तेमाल करें। अंग्रेज़ी जाँच के लिए दोनों फ़ोन में Tiny चाहिए।",
@@ -196,7 +208,7 @@ class PeerActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun WarningNotice(warning: Warning, onKeep: () -> Unit, onStop: () -> Unit, onEnd: () -> Unit) {
+internal fun WarningNotice(warning: Warning, onKeep: () -> Unit, onStop: () -> Unit, onEnd: () -> Unit, endLabel: String? = null) {
     val strings = LocalStrings.current
     val s = remember(strings) { PilotStrings(strings) }
     Card(colors = CardDefaults.cardColors(containerColor = CsColors.DangerContainer)) {
@@ -214,5 +226,5 @@ internal fun WarningNotice(warning: Warning, onKeep: () -> Unit, onStop: () -> U
     Button(onClick = onKeep, modifier = button) { Text(s.keep) }
     OutlinedButton(onClick = onStop, modifier = button) { Text(s.stop) }
     Button(onClick = onEnd, modifier = button,
-        colors = ButtonDefaults.buttonColors(CsColors.DangerStrong, CsColors.OnDanger)) { Text(s.end) }
+        colors = ButtonDefaults.buttonColors(CsColors.DangerStrong, CsColors.OnDanger)) { Text(endLabel ?: s.end) }
 }

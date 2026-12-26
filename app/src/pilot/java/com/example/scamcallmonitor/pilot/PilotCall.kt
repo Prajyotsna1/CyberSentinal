@@ -140,13 +140,15 @@ internal class AudioPair(
     }
 }
 
-internal class Speech(val first: Long, val end: Long, val text: String, val final: Boolean)
+internal class Speech(val first: Long, val end: Long, val text: String, val final: Boolean, val endpoint: Boolean = true)
 
 /** No provider or call-control handle is available to the analysis worker. */
 internal class PilotStream(
     private val scope: CoroutineScope,
     private val now: () -> Long,
     private val fail: (Loss) -> Unit,
+    private val verifiedQuiet: () -> Boolean = { false },
+    private val onFinal: (Speech, Evidence, Long) -> Unit = { _, _, _ -> },
     private val publish: (Warning?, Int, Int) -> Unit
 ) {
     private class Work(val frame: AudioPair, val deadline: Long)
@@ -223,8 +225,14 @@ internal class PilotStream(
             lastRemote = frame.end
             lastVoiceMs = work.deadline - 2_000
         }
-        if (frame.end - maxOf(lastLocal, lastRemote) >= 16_000 * 5) return fail(Loss.SILENCE)
-        if (frame.end - minOf(lastLocal, lastRemote) >= 16_000 * 10) return fail(Loss.ONE_SIDE)
+        // A verified WebRTC pair can remain quiet during a 10-second warning.
+        // This never relaxes the frame, skew, queue or decode deadlines.
+        val quiet = frame.end - maxOf(lastLocal, lastRemote)
+        val oneSide = frame.end - minOf(lastLocal, lastRemote)
+        if (quiet >= 80_000 || oneSide >= 160_000) {
+            if (quiet >= 320_000 || oneSide >= 480_000 || !verifiedQuiet())
+                return fail(if (quiet >= 80_000) Loss.SILENCE else Loss.ONE_SIDE)
+        }
         expire(frame.end / 16)
         if (segment == null || !segment.final || segment.end <= finalEnd) return
         if (segment.first < 0 || segment.first >= segment.end || segment.end > frame.end ||
@@ -243,6 +251,7 @@ internal class PilotStream(
         val old = Detector.evaluate(window.map { it.data }).level
         val previous = demands()
         window.addLast(Reading(evidence, work.deadline - 2_000 + 60_000))
+        onFinal(segment, evidence, work.deadline - 2_000 - (frame.end - segment.end) / 16)
         val result = Detector.evaluate(window.map { it.data })
         if (result.level != Level.CAUTION && result.level != Level.DANGER) return
         val distinct = demands() - previous
