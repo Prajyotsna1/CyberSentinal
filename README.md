@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="#test-a-live-sim-call">Live SIM setup</a> &nbsp;·&nbsp;
   <a href="#choose-your-apk">APKs</a> &nbsp;·&nbsp;
   <a href="#try-a-check">Try a check</a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
@@ -19,9 +20,19 @@
 
 ![The gold shield on first launch, the offline Home checker and a practice message asking for an OTP](docs/launch/screens.png)
 
-## Choose your APK
+## Test a live SIM call
 
-For the **[one-phone SIM transcription experiment](app/src/onPhone/README.md)**, build the opt-in APK from this branch. It bundles local English speech recognition and scam warnings. Each 45-second test requires explicit Android Wireless debugging pairing and visible consent. Automatic background listening is unavailable. The prebuilt preview downloads below do not include this experiment.
+**No “Live SIM test” on Home?** The preview downloads and Guard don’t transcribe ordinary SIM calls. Install the team’s `CyberSentinel-OnPhone.apk` or [build it from `dec_month`](app/src/onPhone/README.md#local-build). This English-only test starts manually and lasts up to 45 seconds.
+
+1. **Pair.** On trusted Wi-Fi, enable **Developer options → Wireless debugging**. Open **Home → Live SIM test** beside Settings in split screen. Enter the **connection port** from the Wireless debugging page. Tap **Pair device with pairing code**. Keep the dialog open, enter its separate **pairing port** and code in CyberSentinel, then tap **Pair on this phone**.
+2. **Call.** Once **Ready for one agreed test call** appears, exit split screen and make a SIM call. Get everyone’s consent to transcribe and save text. Once connected, return to CyberSentinel full screen, tap **Open test during a call**, check consent and tap **Start 45-second test**.
+3. **Verify.** At **Listening**, ask the other person to say “Your bank account will be blocked. Tell me your one-time password immediately.” Pause and look for a transcript and **Possible scam** warning. Never share real codes.
+
+**Troubleshooting.** Re-pair after an app restart. Locking the screen or switching apps stops detection. [Testing so far](scripts/sim-audio-check/README.md) covers a USB-launched SIM call and standalone pairing on an emulator. Phone-only SIM detection still needs verification.
+
+Pairing grants broad access. After testing, tap **Disconnect**, forget **CyberSentinel-local-test** in Settings and turn off Wireless debugging.
+
+## Choose your APK
 
 [**1.31.0 Preview 1**](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1) runs on **Android 12 or newer** with a **64-bit ARM** processor. Both editions work without an account or an internet permission.
 
