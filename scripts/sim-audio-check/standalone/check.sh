@@ -32,6 +32,6 @@ device install -t --no-incremental "$work/verify.apk"
 installed=true
 result="$(device shell am instrument -w dev.cybersentinel.test/.Verify)"
 printf '%s\n' "$result"
-for test in model-and-consent-gate idle-refusal encrypted-roundtrip-and-delete; do
+for test in model-and-consent-gate idle-refusal encrypted-roundtrip-and-delete encrypted-pages-and-upgrade duration-display; do
     grep -q "INSTRUMENTATION_RESULT: $test=true" <<<"$result"
 done

@@ -22,11 +22,29 @@ public class Verify extends Instrumentation {
       save.invoke(t,"dummy text for testing");
       if(!"dummy text for testing".equals(read.invoke(ctor.newInstance(ctx))))throw new AssertionError();
       if(new String(java.nio.file.Files.readAllBytes(new File(ctx.getNoBackupFilesDir(),"last-test").toPath())).contains("dummy text"))throw new AssertionError();
+      Method append=file.getDeclaredMethod("append",String.class);
+      append.setAccessible(true);
+      String longRow="long synthetic text ".repeat(500);
+      append.invoke(t,longRow);
+      append.invoke(t,"after rotation");
+      append.invoke(ctor.newInstance(ctx),"next session");
+      String expected="dummy text for testing\n\n—  New call test  —\n\n"+longRow+"\n\nafter rotation\n\n—  New call test  —\n\nnext session";
+      if(!expected.equals(read.invoke(ctor.newInstance(ctx))))throw new AssertionError("pages");
+      for(File f:ctx.getNoBackupFilesDir().listFiles()){
+        if(f.getName().startsWith("test-page-") && new String(java.nio.file.Files.readAllBytes(f.toPath())).contains("synthetic"))
+          throw new AssertionError("plaintext");
+      }
+      b.putBoolean("encrypted-pages-and-upgrade",true);
       clear.invoke(t);
       if(!"".equals(read.invoke(t)))throw new AssertionError();
       b.putBoolean("encrypted-roundtrip-and-delete",true);
       Activity a=startActivitySync(new Intent().setClassName(ctx,"dev.cybersentinel.transcript.TestScreen").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("review",false));
       Class<?> cl=a.getClass();
+      Method elapsed=cl.getDeclaredMethod("elapsed",long.class);
+      elapsed.setAccessible(true);
+      if(!"0:46".equals(elapsed.invoke(null,46000L)) || !"1:02".equals(elapsed.invoke(null,62000L))
+          || !"1:01:01".equals(elapsed.invoke(null,3661000L)))throw new AssertionError("elapsed");
+      b.putBoolean("duration-display",true);
       Field button=cl.getDeclaredField("stop"); button.setAccessible(true);
       Field consent=cl.getDeclaredField("consent");consent.setAccessible(true);
       Field running=cl.getDeclaredField("running");running.setAccessible(true);

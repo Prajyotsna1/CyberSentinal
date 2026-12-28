@@ -27,7 +27,9 @@
 
 Open the downloaded APK on your test phone and tap **Install**. If you already have the matching test viewer, tap **Update** to keep its saved text. Finish or skip the tour, then look for **Live SIM test** on Home. Standard, Connected and Guard don’t include this feature.
 
-The English speech model is bundled. Each test starts manually and lasts up to 45 seconds. Pairing grants broad debugging access. Use a trusted test phone and keep the pairing code private.
+**The linked release is OnPhone 1.** It includes the English speech model and has a 45-second limit. The [OnPhone 2 source build](app/src/onPhone/README.md) removes that timer and adds optional call reminders. With an active connection, tap the reminder, confirm everyone's consent and choose **Start for this call**. Keep the transcript visible. The same pairing works across calls while the app process and debugging connection stay active.
+
+Pairing grants broad debugging access. Use a trusted test phone and keep the pairing code private.
 
 1. **Pair.** On trusted Wi-Fi, enable **Developer options → Wireless debugging**. Open **Home → Live SIM test** beside Settings in split screen. Enter the **connection port** from the Wireless debugging page. Tap **Pair device with pairing code**. Keep the dialog open, enter its separate **pairing port** and code in CyberSentinel, then tap **Pair on this phone**.
 2. **Call.** Once **Ready for one agreed test call** appears, exit split screen and make a SIM call. Get everyone’s consent to transcribe and save text. Once connected, return to CyberSentinel full screen, tap **Open test during a call**, check consent and tap **Start 45-second test**.

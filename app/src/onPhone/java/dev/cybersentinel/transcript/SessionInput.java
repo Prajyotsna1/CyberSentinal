@@ -31,13 +31,15 @@ public final class SessionInput {
         classes.loadClass("com.genymobile.scrcpy.Workarounds").getMethod("apply").invoke(null);
         return (Context)classes.loadClass("com.genymobile.scrcpy.FakeContext").getMethod("get").invoke(null);
     }
-    // Only filtered eligibility flags are read. No phone numbers or call logs leave Telecom.
-    private static boolean eligible() throws Exception {
-        String flags="dumpsys telecom | sed -n '1,/mCallAudioManager:/p' | grep -F '[Call id=' | grep -ioE 'state=[A-Z_]+|emergency|voip=true'";
+    // Read a temporary Telecom ID and eligibility flags to prevent crossing into another call. No phone numbers or call logs leave Telecom.
+    private static String activeCall() throws Exception {
+        String flags="dumpsys telecom | sed -n '1,/mCallAudioManager:/p' | grep -F '[Call id=' | grep -ioE 'Call id=TC@[0-9]+|state=[A-Z_]+|emergency|voip=true'";
         java.lang.Process p=new ProcessBuilder("/system/bin/sh","-c",flags).start();
-        if(!p.waitFor(800,TimeUnit.MILLISECONDS)){p.destroy();return false;}
+        if(!p.waitFor(800,TimeUnit.MILLISECONDS)){p.destroy();return null;}
         try(BufferedReader r=new BufferedReader(new InputStreamReader(p.getInputStream()))){
-            return "state=ACTIVE".equals(r.readLine()) && r.readLine()==null;
+            String id=r.readLine();
+            return id!=null && id.matches("Call id=TC@[0-9]+") && "state=ACTIVE".equals(r.readLine())
+                && r.readLine()==null ? id : null;
         }
     }
     private static boolean request(ContentProviderClient ui,String token,short[] frame)throws Exception{
@@ -45,6 +47,17 @@ public final class SessionInput {
         if(frame!=null)input.putShortArray("block",frame);
         Bundle result=ui.call(frame==null?"gate":"frame",token,input);
         return result!=null && result.getBoolean("accepted");
+    }
+    // A stalled Binder request must never leave an input running unattended.
+    private static volatile long lastApproval;
+    private static void watchApprovals() {
+        lastApproval=SystemClock.elapsedRealtime();
+        Thread watchdog=new Thread(()->{
+            while(SystemClock.elapsedRealtime()-lastApproval<2500)SystemClock.sleep(250);
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }, "foreground timeout");
+        watchdog.setDaemon(true);
+        watchdog.start();
     }
     private static boolean run(String token)throws Exception {
         if(android.os.Process.myUid()!=2000)return false;
@@ -55,7 +68,8 @@ public final class SessionInput {
         if(!check)UUID.fromString(token);
         try(ContentProviderClient ui=context.getContentResolver().acquireContentProviderClient(Uri.parse(AUTHORITY))){
             if(ui==null)return false;
-            if(!check && (!eligible() || !request(ui,token,null)))return false;
+            String call=check?null:activeCall();
+            if(!check && (call==null || !request(ui,token,null)))return false;
             AudioFormat format=new AudioFormat.Builder().setSampleRate(48000).setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build();
             AudioRecord rec=new AudioRecord.Builder().setContext(context).setAudioSource(MediaRecorder.AudioSource.VOICE_DOWNLINK)
@@ -65,13 +79,18 @@ public final class SessionInput {
                 if(rec.getState()!=AudioRecord.STATE_INITIALIZED || rec.getAudioSource()!=MediaRecorder.AudioSource.VOICE_DOWNLINK)return false;
                 if(check)return true;  // No recording during connection check.
                 if(!request(ui,token,null))return false;
+                watchApprovals();
                 rec.startRecording();
                 int used=0;
-                long start=SystemClock.elapsedRealtime(), last=start, next=start+900;
-                while(SystemClock.elapsedRealtime()-start<44500){
+                long last=SystemClock.elapsedRealtime(), next=last+900;
+                while(true){
                     long now=SystemClock.elapsedRealtime();
                     if(now-last>450)return false;
-                    if(now>=next){if(!eligible() || !request(ui,token,null))return false;next=now+1000;}
+                    if(now>=next){
+                        if(!call.equals(activeCall()))return true;
+                        if(!request(ui,token,null))return false;
+                        next=now+1000;
+                    }
                     int got=rec.read(raw,used,raw.length-used,AudioRecord.READ_NON_BLOCKING);
                     if(got<0)return false;
                     if(got==0){Thread.sleep(5);continue;}
@@ -88,9 +107,8 @@ public final class SessionInput {
                     Arrays.fill(raw,(short)0);
                     if(!request(ui,token,mono))return false;
                     Arrays.fill(mono,(short)0);
-                    last=SystemClock.elapsedRealtime();
+                    last=lastApproval=SystemClock.elapsedRealtime();
                 }
-                return true;
             } finally {rec.release();Arrays.fill(raw,(short)0);Arrays.fill(mono,(short)0);}
         }
     }
