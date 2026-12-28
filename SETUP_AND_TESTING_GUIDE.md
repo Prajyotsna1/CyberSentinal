@@ -1,8 +1,8 @@
 # Complete Setup & Testing Guide: ScamCallMonitor on Android (From Scratch)
 
-## OnPhone 3 setup
+## OnPhone 4 setup
 
-For the Shizuku-free live SIM build, [download the OnPhone 3 prerelease and follow its Wireless debugging setup](https://github.com/Prajyotsna1/CyberSentinal/blob/v1.31.0-onphone.3/SETUP_AND_TESTING_GUIDE.md#live-sim-scam-detection-with-onphone-3).
+Install just the [combined OnPhone 4 APK](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.4/CyberSentinel-OnPhone.apk) for live SIM checks, Guard screening and call controls, Pilot Wi-Fi calls and speakerphone checks, and offline checks. The [OnPhone 4 setup guide](https://github.com/Prajyotsna1/CyberSentinal/blob/v1.31.0-onphone.4/SETUP_AND_TESTING_GUIDE.md#install-onphone-4) covers Wireless debugging for SIM audio and the optional permissions for Guard and Pilot.
 
 ## Original prototype setup
 
