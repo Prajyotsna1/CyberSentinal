@@ -82,6 +82,7 @@ class PreviewPrivacyTest {
             "ANSWER_PHONE_CALLS", "RECORD_AUDIO", "MANAGE_ONGOING_CALLS", "POST_NOTIFICATIONS")
         val permissions = info.requestedPermissions.orEmpty().map { it.substringAfterLast('.') }
         assertEquals(devicePilot || guard, "INTERNET" in permissions)
+        assertEquals(guard, "PACKAGE_USAGE_STATS" in permissions)
         assertEquals(devicePhone || guard || BuildConfig.FLAVOR == "lab", "READ_PHONE_STATE" in permissions)
         val exceptions = when {
             devicePhone || guard -> setOf("CALL_PHONE", "POST_NOTIFICATIONS")

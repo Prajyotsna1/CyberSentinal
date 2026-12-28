@@ -9,6 +9,7 @@ import android.telecom.*
 import androidx.annotation.RequiresApi
 import com.example.scamcallmonitor.R
 import com.example.scamcallmonitor.ui.AppLanguageState
+import com.example.scamcallmonitor.ui.settings.copyFor
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.UUID
@@ -43,6 +44,7 @@ class PhoneService : InCallService() {
     internal val issue = MutableStateFlow(false)
     internal val canAdd = MutableStateFlow(false)
     internal val requestedPad = MutableStateFlow<Long?>(null)
+    internal val simAlerts = SimAlerts(this)
     private val buttons = mutableMapOf<String, Pair<CallView, Control>>()
     private var shown: CallView? = null
 
@@ -50,6 +52,7 @@ class PhoneService : InCallService() {
         super.onCreate()
         ensureChannel(manager)
         bound.value = this
+        simAlerts.observe(scope)
         scope.launch {
             book.calls.collect { rows ->
                 val main = rows.firstOrNull { it.state.phase == Phase.RINGING }
@@ -112,6 +115,7 @@ class PhoneService : InCallService() {
 
     private fun clear() {
         book.clear()
+        simAlerts.clear()
         buttons.clear()
         requestedPad.value = null
         routes.value = emptyList()
@@ -142,7 +146,13 @@ class PhoneService : InCallService() {
         if (book.tap(row, control) && control == Control.ANSWER) onBringToForeground(false)
     }
 
-    private fun show(row: CallView) {
+    /** Update the existing controls. A second notification can hide the warning in a group. */
+    internal fun updateWarning(row: CallView, message: String?, channel: String) {
+        if (shown !== row || bound.value !== this || book.calls.value.none { it === row }) return
+        show(row, message, channel)
+    }
+
+    private fun show(row: CallView, warning: String? = null, warningChannel: String = CHANNEL) {
         val strings = AppLanguageState.strings(this)
         val s = PhoneStrings(strings)
         val incoming = row.state.phase == Phase.RINGING && row.permits(Control.ANSWER)
@@ -157,15 +167,29 @@ class PhoneService : InCallService() {
             .setSmallIcon(R.drawable.ic_launcher_monochrome).setContentIntent(open)
             .setCategory(Notification.CATEGORY_CALL).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setContentTitle(label)
-        if (incoming) {
-            builder.setStyle(Notification.CallStyle.forIncomingCall(person,
-                button(row, Control.DECLINE), button(row, Control.ANSWER)))
+        val ringing = if (incoming) Notification.CallStyle.forIncomingCall(person,
+            button(row, Control.DECLINE), button(row, Control.ANSWER)) else null
+        if (ringing != null) {
+            builder.setStyle(ringing)
             builder.setFullScreenIntent(open, true)
         } else if (row.permits(Control.END)) {
             // InCallService is system-bound. An ongoing CallStyle may require a foreground
             // service or a full-screen intent, neither of which belongs on an active line.
             builder.setContentText(s.backToCall).setOnlyAlertOnce(true)
                 .addAction(Notification.Action.Builder(null, s.end, button(row, Control.END)).build())
+        }
+        if (warning != null) {
+            // Keep the original answer/end buttons and generic text available on a locked phone.
+            builder.setPublicVersion(builder.build().clone()).setVisibility(Notification.VISIBILITY_PRIVATE)
+            if (ringing != null) {
+                ringing.setVerificationText(warning)
+                builder.setOnlyAlertOnce(true)
+            } else {
+                builder.setChannelId(warningChannel).setOnlyAlertOnce(false)
+                    .setContentTitle(strings.copyFor("Possible scam · Pause and verify",
+                        "संभावित धोखा · रुकें और जाँचें", "फसवणुकीची शक्यता · थांबा आणि तपासा", "Scam ho sakta hai · Ruk kar verify karein"))
+                    .setContentText(warning).setStyle(Notification.BigTextStyle().bigText(warning))
+            }
         }
         try {
             if (manager.areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE) {

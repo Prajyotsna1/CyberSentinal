@@ -27,7 +27,37 @@ internal fun notice(rule: Rule?, screening: Boolean, failed: Boolean, protected:
     else -> null
 }
 
-private class Check(val notice: CallerNotice?, val connection: Connection?)
+internal fun CallerNotice.message(strings: AppStrings): String {
+    val t = strings::copyFor
+    return when (this) {
+        CallerNotice.BLOCK_MATCH -> t("This number is on your block list. Caller ID can be spoofed.",
+            "यह नंबर आपकी ब्लॉक सूची में है। नंबर नकली भी हो सकता है।",
+            "हा नंबर ब्लॉक यादीत आहे. नंबर बनावट असू शकतो.", "Yeh number block list mein hai. Caller ID fake ho sakti hai.")
+        CallerNotice.VERIFICATION_FAILED -> t("Carrier verification failed. Check the caller independently before sharing anything.",
+            "नेटवर्क नंबर की पुष्टि नहीं कर सका। जानकारी देने से पहले खुद जाँचें।",
+            "नेटवर्क पडताळणी अयशस्वी झाली. माहिती देण्याआधी स्वतंत्र तपासणी करा.",
+            "Network verification fail hua. Kuch share karne se pehle caller ko verify karein.")
+    }
+}
+
+internal class CallerCheck(val notice: CallerNotice?, val connection: Connection?)
+
+internal fun PhoneService.lookupCaller(raw: String, failed: Boolean): CallerCheck {
+    // Verification failure is a carrier signal even for national-format caller IDs.
+    // Only an exact canonical match may select a rule or a gateway.
+    val number = runCatching { incomingNumber(raw) }.getOrNull()
+    if (number == null) {
+        val ordinary = runCatching {
+            raw.matches(Regex("""\+?[0-9]{7,15}""")) &&
+                !getSystemService(TelephonyManager::class.java).isEmergencyNumber(raw)
+        }.getOrDefault(false)
+        return CallerCheck(notice(null, false, failed, !ordinary), null)
+    }
+    val rules = runCatching { ScreeningStore(this).update() }.getOrNull()
+    val config = runCatching { Connection.load(this) }.getOrNull()
+    return CallerCheck(notice(rules?.entries?.get(number), rules?.enabled == true, failed, false),
+        config?.takeIf { !failed && it.number == number && rules?.entries?.get(number) != Rule.ALLOW })
+}
 
 /** No current line can authorize a provider action on another line. Direct calls stay manual. */
 @Composable
@@ -38,6 +68,20 @@ internal fun LineProtection(phone: PhoneService, row: CallView, call: Call, sing
                             },
                             onWarning: suspend () -> Unit) {
     val activity = LocalActivity.current ?: return
+    val strings = LocalStrings.current
+    if (single && row.state.canManage) {
+        val alert by phone.simAlerts.current.collectAsState()
+        alert?.takeIf { it.line == row.id }?.let {
+            val message = it.risk?.message(strings)
+            if (message != null) {
+                Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = CsColors.Warn)
+            } else {
+                Text(strings.copyFor("App warnings on · No speech analysis", "ऐप चेतावनी चालू · बातचीत नहीं सुनी जाती",
+                    "ॲप सूचना सुरू · संभाषण ऐकले जात नाही", "App alerts on · Speech check nahin hota"),
+                    color = CsColors.TextSecondary)
+            }
+        }
+    }
     val details = call.details
     if (details.callDirection != Call.Details.DIRECTION_INCOMING ||
         details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED ||
@@ -46,36 +90,14 @@ internal fun LineProtection(phone: PhoneService, row: CallView, call: Call, sing
         details.hasProperty(Call.Details.PROPERTY_CONFERENCE) || row.state.participant) return
     val raw = details.handle?.schemeSpecificPart ?: return
     val failed = details.callerNumberVerificationStatus == android.telecom.Connection.VERIFICATION_STATUS_FAILED
-    val check by produceState<Check?>(null, call, raw, failed, revision) {
-        value = withContext(Dispatchers.IO) {
-            // Verification failure is a carrier signal even for national-format caller IDs.
-            // Only an exact canonical match may select a rule or a gateway.
-            val number = runCatching { phone.incomingNumber(raw) }.getOrNull()
-            if (number == null) {
-                val ordinary = runCatching {
-                    raw.matches(Regex("""\+?[0-9]{7,15}""")) &&
-                        !phone.getSystemService(TelephonyManager::class.java).isEmergencyNumber(raw)
-                }.getOrDefault(false)
-                return@withContext Check(notice(null, false, failed, !ordinary), null)
-            }
-            val rules = runCatching { ScreeningStore(phone).update() }.getOrNull()
-            val config = runCatching { Connection.load(phone) }.getOrNull()
-            Check(notice(rules?.entries?.get(number), rules?.enabled == true, failed, false),
-                config?.takeIf { !failed && it.number == number && rules?.entries?.get(number) != Rule.ALLOW })
+    val rulesVersion by ScreeningStore.revision.collectAsState()
+    val check by key(call, raw, failed) {
+        produceState<CallerCheck?>(null, revision, rulesVersion) {
+            value = withContext(Dispatchers.IO) { phone.lookupCaller(raw, failed) }
         }
     }
-    val t = LocalStrings.current::copyFor
     check?.notice?.let { kind ->
-        val message = when (kind) {
-            CallerNotice.BLOCK_MATCH -> t("This number is on your block list. Caller ID can be spoofed.",
-                "यह नंबर आपकी ब्लॉक सूची में है। नंबर नकली भी हो सकता है।",
-                "हा नंबर ब्लॉक यादीत आहे. नंबर बनावट असू शकतो.", "Yeh number block list mein hai. Caller ID fake ho sakti hai.")
-            CallerNotice.VERIFICATION_FAILED -> t("Carrier verification failed. Check the caller independently before sharing anything.",
-                "नेटवर्क नंबर की पुष्टि नहीं कर सका। जानकारी देने से पहले खुद जाँचें।",
-                "नेटवर्क पडताळणी अयशस्वी झाली. माहिती देण्याआधी स्वतंत्र तपासणी करा.",
-                "Network verification fail hua. Kuch share karne se pehle caller ko verify karein.")
-        }
-        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = CsColors.Warn)
+        Text(kind.message(strings), Modifier.semantics { liveRegion = LiveRegionMode.Assertive }, color = CsColors.Warn)
     }
     val config = check?.connection ?: return
     if (!single || !row.state.canManage || row.request != Request.NONE) return

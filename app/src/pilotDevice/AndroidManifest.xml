@@ -11,6 +11,8 @@
     <application android:usesCleartextTraffic="false">
         <activity android:name=".pilot.PeerActivity" android:exported="false"
             android:launchMode="singleTop" android:excludeFromRecents="true" />
+        <activity android:name=".pilot.SpeakerActivity" android:exported="false"
+            android:excludeFromRecents="true" />
         <service android:name=".pilot.PeerService" android:exported="false"
             android:foregroundServiceType="microphone|phoneCall" android:stopWithTask="true" />
     </application>

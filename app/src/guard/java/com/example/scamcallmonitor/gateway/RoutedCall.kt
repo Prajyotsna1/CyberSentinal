@@ -54,7 +54,7 @@ internal class RoutedCall(
     private val stream = PilotStream(scope, now, { loss = it; close(LinkState.UNAVAILABLE) },
         verifiedQuiet = { fresh() },
         onFinal = { speech, facts, captured ->
-            if (withdrawal.containsMatchIn(speech.text)) {
+            if (withdrawsConsent(speech.text)) {
                 loss = Loss.WITHDRAWN
                 close(LinkState.STOPPED)
             }
@@ -252,9 +252,5 @@ internal class RoutedCall(
         socket?.close(1000, null)
         socket = null
         scope.cancel()
-    }
-
-    private companion object {
-        val withdrawal = Regex("""\b(stop|cancel|disable|end) (the )?(analysis|checking|recording|monitoring|scam check)\b|\bi withdraw (my )?consent\b""", RegexOption.IGNORE_CASE)
     }
 }

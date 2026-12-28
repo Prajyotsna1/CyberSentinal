@@ -4,18 +4,38 @@ Guard is a separate test app for Android 12 and newer on arm64. Its package is `
 
 | Call route | What Guard can do |
 | --- | --- |
-| Ordinary SIM number, including a direct outgoing call | Act as the Android phone app. Answer, decline or end a call manually. On eligible incoming calls, warn about a local block match or failed carrier verification. Optionally reject an exact blocked number before it rings. |
+| Ordinary SIM number, including a direct outgoing call | Act as the Android phone app. Answer, decline or end a call manually. On eligible incoming calls, warn about a local block match or failed carrier verification. Optionally reject an exact blocked number before it rings. On Android 15+ also offer automatic warnings when selected apps come to the foreground during a call. |
 | Private gateway number or approved gateway callback | Ring the subscriber's SIM through Twilio. After consent and pairing, check the other person's English speech on the phone, show warnings and optionally request that the provider end that routed call. |
 
 Android [restricts access to call audio](https://developer.android.com/media/platform/sharing-audio-input#voice_call_ordinary_app). Selecting a [default phone](https://developer.android.com/reference/android/telecom/InCallService) or [screening service](https://developer.android.com/reference/android/telecom/CallScreeningService) does not unlock a direct SIM conversation. An incoming call to the existing mobile number still uses the first row. Dial emergency numbers directly from the phone. Never send them through this gateway.
 
 ## A · Direct SIM calls
 
+Guard cannot read the words in Android Live Caption. On the tested Redmi 15 5G, the installed Xiaomi subtitles package also reported offline subtitles unsupported. The [phone checks](../scripts/sim-audio-check/README.md#live-caption-on-the-redmi-15-5g) document the firmware, the earlier transcript prototype and how to retest after an update.
+
+A [separate, one-call diagnostic](../scripts/sim-audio-check/README.md#one-consented-call-with-the-debugging-account) detected the simulated scam on that Redmi using its debugging account and local speech model. This required a USB launch and participant consent. Installing Guard or making it the default dialler does not enable that diagnostic.
+
 1. Install the debug APK on a test handset. Open **System → SIM call controls**. Allow call alerts, then select **Choose default phone** and confirm Guard in Android. On some devices incoming calls appear in a notification. Check the call alert settings if needed. Selecting Guard replaces the existing phone app for incoming and ongoing calls.
-2. Under **Call protection**, select **Choose screening app**. Confirm Guard as the caller ID and spam app, then tap **Enable screening**. This is a separate role. The Phone role alone still provides call controls.
+2. For optional local number rules, under **Call protection**, select **Choose screening app**. Confirm Guard as the caller ID and spam app, then tap **Enable screening**. You can skip this role and keep your existing screening app for the warnings in section B.
 3. Open **Number rules**. Add an international number with its country code and mark it Block or Allow. Rules stay encrypted on this device. Turn on **Reject blocked numbers** and confirm only if you want exact block matches rejected before ringing. A disabled switch lets calls through. Losing the screening role disarms rejection.
 4. Check incoming and ongoing calls on the unlocked call screen. A failed carrier check is a warning only. Android can omit contacts, hidden numbers or caller verification. Local matching requires a complete international number or an unambiguous Indian mobile on a single Indian SIM and network. Unknown or ambiguous input, a lookup error or a timeout lets the call through. A displayed number can be spoofed.
 5. To undo the change, turn off screening, remove the rules if desired and restore both previous apps in **Android Settings → Default apps**. Verify your regular dialler and incoming notifications again.
+
+## B · Automatic app warnings
+
+With Guard as the default phone and call notifications enabled, use **Call setup → Automatic app warnings → Open Usage access**. Android’s Usage access can reveal app history. On Android 15+, Guard uses a [package and event filter](https://developer.android.com/reference/android/app/usage/UsageEventsQuery.Builder) to ask only for foreground openings of these apps.
+
+| Type | Supported apps |
+| --- | --- |
+| Payments and banking | Google Pay India, PhonePe, Paytm, BHIM, YONO SBI, ICICI iMobile, Axis Mobile |
+| Remote support | AnyDesk, TeamViewer QuickSupport, TeamViewer Host |
+| Verification codes | Google Authenticator, Microsoft Authenticator |
+
+Android binds the phone service even when Guard’s main screen is closed. During one eligible active SIM call, Guard checks about once per second, with up to four seconds of overlap for late events. No query starts before the active interval. App checks skip screen-off and locked queries, short or hidden numbers, emergencies and callbacks, held calls, conferences and overlapping lines. A new interval starts after a hold or interruption. Older Android versions lack the package filter and get no app checks.
+
+Only category flags and a warning stay in memory for this interval. Guard writes no event history and sends no usage events to the gateway. Android maintains its own usage and notification records. Guard checks neither screen contents nor messages. Alerts describe app openings and cannot confirm a scam, screen sharing, an OTP request or a payment. An app already open before connection may be missed. Calls can be scams even without any warning.
+
+To test, close Guard, then during a normal call with a trusted person bring a supported payment app to the foreground. No payment, sign-in, screenshot or code is needed. Check the call notification for **Verify before paying**. End the call and check that the warning disappears. Android notification settings and Do Not Disturb can affect delivery. Revoke **Usage access** to stop app checks. You can restore the previous default phone independently.
 
 ## C · Optional private provider route
 
@@ -34,7 +54,9 @@ cp -n .env.example .env
 openssl rand -hex 32
 ```
 
-Store the generated value securely as `DEVICE_TOKEN`. Protect the environment file and never commit it. Configure these values from [the template](../gateway/.env.example).
+The template defaults to `GATEWAY_MODE=local`. In this mode `npm start` runs a loopback self-test with synthetic media and exits. It has no carrier connection. Run `npm run local` to force this test independently of the environment. For free phone-only options see [real calls](../SETUP_AND_TESTING_GUIDE.md#real-calls).
+
+Only for a separately provisioned provider, change `GATEWAY_MODE` to `provider`. Store the generated value securely as `DEVICE_TOKEN`. Protect the environment file and never commit it. Configure these values from [the template](../gateway/.env.example).
 
 | Setting | Value |
 | --- | --- |
@@ -88,7 +110,9 @@ For [the Android test](../scripts/test-guard.py), use an idle, disposable Androi
 python3 -B scripts/test-guard.py emulator-5574 --tiny /path/to/ggml-tiny.bin
 ```
 
-The script installs test packages, grants permissions, temporarily changes both default roles, replaces disposable rules and pairs a test gateway. It leaves the app, test data and model on that emulator. It exercises synthetic blocked, allowed and unknown GSM calls, answers and ends a simulated call, then feeds a synthetic narrowband demand over a loopback TLS connection through the Android speech reader. Provider REST operations use a fake. The certificate override exists only in instrumentation. Repeat with `--keep` to cancel during the countdown and verify zero provider hangups. Omit `--tiny` for SIM-only tests. A slow device may miss the two-second speech deadline and disable analysis. Do not lengthen the deadline to force a passing result.
+The script installs test packages, grants permissions, temporarily changes both default roles and Usage access, and replaces disposable rules. It checks blocked, allowed and unknown GSM calls, the ringing warning with rejection disabled, and the ongoing warning during a simulated call. An instrumentation-only observer maps Android Settings to a payment event so the test needs no bank app. It verifies lock-screen redaction, the End button and cleanup.
+
+With `--tiny`, the script also pairs a test gateway and feeds a synthetic narrowband demand over a loopback TLS connection through the Android speech reader. Provider REST operations use a fake. The certificate override exists only in instrumentation. Repeat with `--keep` to cancel during the countdown and verify zero provider hangups. Omit `--tiny` for SIM-only tests. The script leaves the app, test data and any model on that emulator. A slow device may miss the two-second speech deadline and disable analysis. Do not lengthen the deadline to force a passing result.
 
 ## Local verification for Build 50
 

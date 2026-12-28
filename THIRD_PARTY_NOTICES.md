@@ -32,6 +32,10 @@ The privileged call and shell components below are retained as prototype source 
 - **Source Repository**: [https://github.com/Genymobile/scrcpy](https://github.com/Genymobile/scrcpy)
 - **License**: Apache License 2.0
 
+### Optional local call test
+
+Only the opt-in `onPhoneTest` build packages [scrcpy-server 4.0](https://github.com/Genymobile/scrcpy/releases/tag/v4.0) with the multilingual Whisper Tiny model described below. Its loopback pairing uses [libadb-android 3.1.1](https://github.com/MuntashirAkon/libadb-android/tree/3.1.1) and [spake2-android 2.2.1](https://github.com/MuntashirAkon/spake2-java), [Conscrypt Android 2.5.3](https://github.com/google/conscrypt/tree/2.5.3) and the [Bouncy Castle Java provider 1.81](https://www.bouncycastle.org/about/license/). These pairing dependencies are excluded from ordinary Standard builds. This test APK is for local development and has not undergone distribution review.
+
 ## QR code decoding
 
 [ZXing Core 3.5.4](https://github.com/zxing/zxing/releases/tag/zxing-3.5.4) uses the [Apache License 2.0](https://github.com/zxing/zxing/blob/zxing-3.5.4/LICENSE). The Home checker uses its Java decoder on one user-selected image. The resolved JAR has SHA-256 `71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13`.
@@ -108,6 +112,8 @@ Builds 38 and 39 also evaluate spontaneous speech from [VoiceArena Monsoon Hindi
 The four fixed English WAV files under `app/src/lab/assets/exercise/` were generated locally with the same eSpeak NG 1.52.0 and espeakng-loader 0.2.4 described above. No participant voice is included. The two check phrases use en-us+f3 and en-us at rate 140. The demand and control use en-us+f3 at rate 155. All four are mono 16 kHz PCM. Lab and the debug Pilot packages reuse these fixtures. The exercise uses the existing optional Whisper runtime and user-imported pack. Its Vosk case uses a synthetic final-result payload without a Vosk runtime or model.
 
 ### Private internet call test
+
+Pilot Device also uses [ZXing Android Embedded 4.3.0](https://github.com/journeyapps/zxing-android-embedded) for optional camera scanning, ZXing Core for invitation codes, [OkHttp and OkHttp TLS 5.1.0](https://github.com/square/okhttp) for ephemeral TLS credentials and [Okio](https://github.com/square/okio). These packages use Apache License 2.0.
 
 The [Build 47 Pilot](docs/M4_M5_BUILD47.md) uses [AndroidX Core-Telecom](https://developer.android.com/develop/connectivity/telecom/voip-app/telecom) 1.1.0 and [WebRTC Android SDK](https://github.com/webrtc-sdk/android) 150.7871.10. The latter packages the native arm64 WebRTC library. Its Maven distribution declares BSD 3-Clause. Review the upstream [WebRTC license](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) and third-party component notices before any external distribution. These dependencies are confined to the opt-in Pilot debug build.
 

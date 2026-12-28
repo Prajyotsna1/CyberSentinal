@@ -71,7 +71,11 @@ internal fun GatewaySettings() {
                 "वैकल्पिक। सिर्फ़ गेटवे कॉल की जाँच होती है। Twilio दोनों आवाज़ें ले जाता है। सहमति के बाद गेटवे ऑडियो इस फ़ोन पर भेजता है। शुल्क लग सकता है। आपातकाल में इस्तेमाल न करें।",
                 "ऐच्छिक. फक्त गेटवे कॉल तपासता येतात. Twilio दोन्ही आवाज वाहते. संमतीनंतर गेटवे आवाज या फोनवर पाठवतो. शुल्क लागू शकते. आणीबाणीसाठी वापरू नका.",
                 "Sirf gateway calls check hongi. Twilio dono awaazein carry karta hai. Consent ke baad audio is phone par aata hai. Charges lag sakte hain. Emergency mein use na karein."))
-            GatewayChecklist(status, compact = false)
+            if (active != null) GatewayChecklist(status, compact = false)
+            else Text(t("Free options need no gateway. Use Guard’s in-call word check, or Pilot on a second phone with everyone’s permission.",
+                "मुफ़्त विकल्पों को गेटवे नहीं चाहिए। कॉल में शब्द खुद जाँचें या सबकी सहमति से दूसरे फ़ोन पर Pilot इस्तेमाल करें।",
+                "मोफत पर्यायांसाठी गेटवे लागत नाही. कॉलवर शब्द स्वतः तपासा किंवा सर्वांच्या संमतीने दुसऱ्या फोनवर Pilot वापरा.",
+                "Free options ke liye gateway nahin chahiye. Guard mein words check karein ya sabki permission se doosre phone par Pilot use karein."))
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (active == null) {
                 GlowButton(t("Connect gateway", "गेटवे जोड़ें", "गेटवे जोडा", "Gateway jodein"),

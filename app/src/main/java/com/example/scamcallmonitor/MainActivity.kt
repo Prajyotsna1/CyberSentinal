@@ -215,6 +215,7 @@ internal fun CyberSentinelApp(
                             share = share, onConsumed = onConsumed,
                             onPractice = ::openPractice,
                             onCheckIn = ::openCheckIn,
+                            onCallSetup = { selectTab(3) },
                             onOpenHistory = {
                                 monitor.demo.stop()
                                 selectedTab = 1
@@ -316,6 +317,7 @@ internal fun LiveDefenseScreen(
     onConsumed: () -> Unit,
     onPractice: () -> Unit,
     onCheckIn: () -> Unit,
+    onCallSetup: () -> Unit,
     onRecovery: (Set<Exposure>) -> Unit = {},
     onOpenHistory: () -> Unit = {}
 ) {
@@ -344,7 +346,7 @@ internal fun LiveDefenseScreen(
         }
 
         ScamCheckCard(
-            intro = { ProtectionDashboard() },
+            intro = { ProtectionDashboard(onCallSetup) },
             onReset = { scope.launch { scroll.scrollTo(0) } },
             onHelp = onHelp, onRecovery = onRecovery,
             share = share, onConsumed = onConsumed, onCheckIn = onCheckIn, history = history,

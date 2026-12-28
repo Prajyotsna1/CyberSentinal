@@ -20,9 +20,10 @@ import kotlinx.coroutines.*
 /** Local prerequisites only. Neither a network probe nor consent to analyse a call. */
 internal data class GatewayReadiness(
     val paired: Boolean, val phone: Boolean, val alerts: Boolean, val model: SpeechModel?,
-    val rulesPermit: Boolean
+    val rulesPermit: Boolean, val phonePermissions: Boolean = true
 ) {
-    val ready get() = paired && phone && alerts && model == SpeechModel.Tiny && rulesPermit
+    val controlsReady get() = phone && phonePermissions && alerts
+    val ready get() = paired && controlsReady && model == SpeechModel.Tiny && rulesPermit
 }
 
 internal fun Rules.permitAnalysis(gateway: String, target: String? = null): Boolean =
@@ -42,7 +43,9 @@ internal suspend fun localReadiness(context: Context, config: Connection?, targe
             ScreeningStore(context).update().permitAnalysis(config.number, target)
         }.getOrDefault(false)
         val model = runCatching { ScamCallApplication.instance.speech.current() }.getOrNull()
-        GatewayReadiness(config != null, phone, alerts, model, rulesPermit)
+        val grants = listOf(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_PHONE_STATE)
+            .all { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        GatewayReadiness(config != null, phone, alerts, model, rulesPermit, grants)
     }
 
 @Composable
@@ -72,6 +75,7 @@ internal fun GatewayChecklist(status: GatewayReadiness?, compact: Boolean) {
     val paired = t("Gateway paired", "गेटवे जुड़ा है", "गेटवे जोडला आहे", "Gateway paired")
     val pair = t("Connect a gateway in System", "सिस्टम में गेटवे जोड़ें", "सिस्टममध्ये गेटवे जोडा", "System mein gateway jodein")
     val choose = t("Choose Guard as default phone", "Guard को डिफ़ॉल्ट फ़ोन चुनें", "Guard डीफॉल्ट फोन निवडा", "Guard ko default phone chunein")
+    val grant = t("Allow phone controls", "कॉल नियंत्रण की अनुमति दें", "कॉल नियंत्रणासाठी परवानगी द्या", "Phone controls allow karein")
     val alerts = t("Enable call alerts", "कॉल सूचनाएँ चालू करें", "कॉल सूचना सुरू करा", "Call alerts chalu karein")
     val tiny = if (status.model == SpeechModel.Base)
         t("Replace Base with Tiny for live checks", "लाइव जाँच के लिए Base की जगह Tiny लगाएँ", "थेट तपासणीसाठी Base ऐवजी Tiny बसवा", "Live check ke liye Base ki jagah Tiny lagaayein")
@@ -80,8 +84,9 @@ internal fun GatewayChecklist(status: GatewayReadiness?, compact: Boolean) {
     if (compact) {
         val detail = when {
             !status.paired -> pair
-            !status.phone -> choose
             !status.alerts -> alerts
+            !status.phone -> choose
+            !status.phonePermissions -> grant
             status.model != SpeechModel.Tiny -> tiny
             !status.rulesPermit -> rules
             else -> t("Setup complete · Consent needed per call", "सेटअप पूरा · हर कॉल पर सहमति ज़रूरी", "सेटअप पूर्ण · प्रत्येक कॉलवर संमती आवश्यक", "Setup poora · Har call par consent zaroori")
@@ -92,7 +97,11 @@ internal fun GatewayChecklist(status: GatewayReadiness?, compact: Boolean) {
     val ready = t("Ready", "तैयार", "तयार", "Taiyaar")
     Column {
         ProtectionLine(label, if (status.paired) paired else pair, status.paired)
-        ProtectionLine(t("Phone", "फ़ोन", "फोन", "Phone"), if (status.phone) ready else choose, status.phone)
+        ProtectionLine(t("Phone", "फ़ोन", "फोन", "Phone"), when {
+            !status.phone -> choose
+            !status.phonePermissions -> grant
+            else -> ready
+        }, status.phone && status.phonePermissions)
         ProtectionLine(t("Call alerts", "कॉल सूचनाएँ", "कॉल सूचना", "Call alerts"),
             if (status.alerts) ready else alerts, status.alerts)
         ProtectionLine("Tiny", if (status.model == SpeechModel.Tiny) ready else tiny, status.model == SpeechModel.Tiny)

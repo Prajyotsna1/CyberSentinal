@@ -17,6 +17,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.scamcallmonitor.phone.*
 import com.example.scamcallmonitor.ui.*
+import com.example.scamcallmonitor.ui.help.help
 
 @Composable
 internal fun DeviceTools(guard: Boolean = false) {
@@ -24,6 +25,8 @@ internal fun DeviceTools(guard: Boolean = false) {
     val strings = LocalStrings.current
     var owner by remember { mutableStateOf(false) }
     var notices by remember { mutableStateOf(false) }
+    var askedAlerts by remember { mutableStateOf(false) }
+    var askedPhone by remember { mutableStateOf(false) }
     val notifications = context.getSystemService(NotificationManager::class.java)
     val phonePermissions = listOf(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_PHONE_STATE)
     var missing by remember { mutableStateOf(emptyList<String>()) }
@@ -36,15 +39,18 @@ internal fun DeviceTools(guard: Boolean = false) {
             notifications.getNotificationChannel(PhoneService.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        askedAlerts = !it
+        refresh()
+    }
     Box(Modifier.fillMaxWidth().glassPanel()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (guard) {
                 Text(strings.copyFor("SIM call controls", "सिम कॉल नियंत्रण", "सिम कॉल नियंत्रण", "SIM call controls"), style = MaterialTheme.typography.titleLarge)
-                Text(strings.copyFor("As your default phone, Guard handles incoming and ongoing calls. Direct SIM calls use caller information only.",
-                    "डिफ़ॉल्ट फ़ोन बनने पर Guard कॉल संभालेगा। सीधी सिम कॉल में सिर्फ़ कॉलर की जानकारी उपलब्ध है।",
-                    "डीफॉल्ट फोन म्हणून Guard कॉल हाताळेल. थेट सिम कॉलवर फक्त कॉलरची माहिती मिळते.",
-                    "Default phone banne par Guard calls sambhalega. Direct SIM par sirf caller ki jaankari milti hai."))
+                Text(strings.copyFor("As your default phone, Guard replaces your call screen and warns automatically if carrier verification fails. It can’t hear SIM calls.",
+                    "डिफ़ॉल्ट फ़ोन बनने पर Guard आपकी कॉल स्क्रीन बदलता है और नेटवर्क सत्यापन विफल होने पर चेतावनी देता है। यह सिम कॉल नहीं सुन सकता।",
+                    "डीफॉल्ट फोन म्हणून Guard कॉल स्क्रीन बदलते आणि नेटवर्क पडताळणी अयशस्वी झाल्यास सूचना देते. ते सिम कॉल ऐकू शकत नाही.",
+                    "Default phone banne par Guard call screen badlega aur carrier verification fail hone par alert dega. SIM call sun nahin sakta."))
             } else {
                 Text(strings.copyFor("Device test · Real calls", "डिवाइस परीक्षण · असली कॉल", "फोन चाचणी · खरे कॉल", "Device test · Asli calls"), style = MaterialTheme.typography.titleLarge)
                 Text(strings.copyFor("Selecting this test app as your default phone replaces incoming and ongoing call controls. Use a test phone only. Call audio is unavailable.",
@@ -55,7 +61,7 @@ internal fun DeviceTools(guard: Boolean = false) {
             val choose = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
             if (!notices) {
                 Button(onClick = {
-                    if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    if (!askedAlerts && Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                         permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     } else runCatching {
@@ -69,16 +75,26 @@ internal fun DeviceTools(guard: Boolean = false) {
             if (guard && notices && !owner) {
                 val roles = context.getSystemService(android.app.role.RoleManager::class.java)
                 if (roles.isRoleAvailable(android.app.role.RoleManager.ROLE_DIALER)) {
-                    Button(onClick = { choose.launch(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER)) }) {
+                    Button(onClick = {
+                        runCatching { choose.launch(roles.createRequestRoleIntent(android.app.role.RoleManager.ROLE_DIALER)) }
+                            .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } }
+                    }) {
                         Text(strings.copyFor("Choose default phone", "डिफ़ॉल्ट फ़ोन चुनें", "डीफॉल्ट फोन निवडा", "Default phone chunein"))
                     }
                 }
             }
             if (owner) Text("✓ " + stringResource(com.example.scamcallmonitor.R.string.app_name), color = CsColors.Accent)
             if (guard && owner && missing.isNotEmpty()) {
-                val grants = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refresh() }
-                Button(onClick = { grants.launch(missing.toTypedArray()) }) {
-                    Text(strings.copyFor("Allow phone controls", "कॉल नियंत्रण की अनुमति दें", "कॉल नियंत्रणासाठी परवानगी द्या",
+                val grants = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+                    refresh()
+                    askedPhone = missing.isNotEmpty()
+                }
+                Button(onClick = {
+                    if (!askedPhone) grants.launch(missing.toTypedArray())
+                    else runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null))) }
+                }) {
+                    Text(if (askedPhone) strings.help.settings else strings.copyFor("Allow phone controls", "कॉल नियंत्रण की अनुमति दें", "कॉल नियंत्रणासाठी परवानगी द्या",
                         "Phone controls allow karein"))
                 }
             }

@@ -54,11 +54,12 @@ internal fun ShieldArt(modifier: Modifier) {
 }
 
 @Composable
-internal fun ProtectionDashboard() {
+internal fun ProtectionDashboard(onCallSetup: () -> Unit) {
     val s = LocalStrings.current
     val c = CsColors
     // Guard and Connected can report several independent setup states.
-    val detailedStatus = BuildConfig.FLAVOR == "guard" || BuildConfig.FLAVOR == "connected"
+    val detailedStatus = BuildConfig.FLAVOR == "guard" || BuildConfig.FLAVOR == "connected" ||
+        (BuildConfig.FLAVOR == "pilot" && BuildConfig.APPLICATION_ID.endsWith(".device"))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val compact = LocalDensity.current.fontScale > 1.32f || maxWidth < 286.dp
         val art = if (compact) 0.dp else (maxWidth * .445f).coerceAtMost(184.dp)
@@ -88,6 +89,11 @@ internal fun ProtectionDashboard() {
         Column(Modifier.fillMaxWidth().glassPanel().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CallProtectionRows()
+            OutlinedButton(onClick = onCallSetup, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.Settings, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(s.localized("Call setup", "कॉल सेटअप", "कॉल सेटअप", "Call setup"))
+            }
         }
     }
 }

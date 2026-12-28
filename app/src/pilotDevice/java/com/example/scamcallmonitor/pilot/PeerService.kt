@@ -60,16 +60,23 @@ class PeerService : Service() {
     internal companion object {
         private const val CHANNEL = "pilot-call"
         private const val ID = 4602
-        private var pending: Invitation? = null
+        private var pending: Pairing? = null
         var current: PeerService? = null
             private set
         val view = MutableStateFlow(PeerView())
+        val invitationCode = MutableStateFlow<String?>(null)
+
+        fun alertsEnabled(context: Context): Boolean {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            // The first join creates the channel. An existing muted channel requires Android settings.
+            return manager.areNotificationsEnabled() &&
+                manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+        }
 
         fun permitted(context: Context) = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED && context.getSystemService(NotificationManager::class.java)
-            .areNotificationsEnabled()
+            PackageManager.PERMISSION_GRANTED && alertsEnabled(context)
 
-        fun join(context: Context, invitation: Invitation) {
+        fun join(context: Context, invitation: Pairing) {
             if (current != null || pending != null || !permitted(context)) return
             pending = invitation
             view.value = PeerView(Link.CONNECTING, invitation.host)
@@ -92,6 +99,7 @@ class PeerService : Service() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val manager by lazy { getSystemService(NotificationManager::class.java) }
     private val hangup = UUID.randomUUID().toString()
+    private var pairing: Job? = null
     private var control: CallControlScope? = null
     private var voice: VoicePeer? = null
     private var audio: CallAudio? = null
@@ -148,7 +156,7 @@ class PeerService : Service() {
 
     private external fun protectDiagnostics()
 
-    private suspend fun register(invitation: Invitation) {
+    private suspend fun register(invitation: Pairing) {
         try {
             System.loadLibrary("cs_media")
             protectDiagnostics()
@@ -166,7 +174,7 @@ class PeerService : Service() {
                 onSetInactive = { withContext(Dispatchers.Main.immediate) { pauseMedia() } }
             ) {
                 val telecom = this
-                scope.launch {
+                pairing = scope.launch {
                     if (ending) {
                         telecom.disconnect(DisconnectCause(DisconnectCause.LOCAL))
                         return@launch
@@ -177,7 +185,9 @@ class PeerService : Service() {
                         val rtc = VoicePeer(applicationContext, ::activate, ::receive, { end(failure = true) })
                         voice = rtc
                         withTimeout(90_000) {
-                            invitation.exchange(applicationContext, rtc) {
+                            invitation.exchange(applicationContext, rtc, show = { code ->
+                                if (!ending) invitationCode.value = code
+                            }) {
                                 if (!ending) {
                                     grant = it
                                     state = state.copy(trial = it?.mode, trialActor = it?.actor == true)
@@ -522,6 +532,9 @@ class PeerService : Service() {
     }
 
     private fun release() {
+        invitationCode.value = null
+        pairing?.cancel()
+        pairing = null
         voice?.analysis = null
         audio?.close()
         audio = null

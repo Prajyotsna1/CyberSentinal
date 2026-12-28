@@ -26,7 +26,8 @@ class GatewayReadinessTest {
 
     @Test fun localFailuresStopBeforeNetwork() {
         for (state in listOf(ready.copy(paired = false), ready.copy(phone = false), ready.copy(alerts = false),
-            ready.copy(model = null), ready.copy(model = SpeechModel.Base), ready.copy(rulesPermit = false))) {
+            ready.copy(phonePermissions = false), ready.copy(model = null), ready.copy(model = SpeechModel.Base),
+            ready.copy(rulesPermit = false))) {
             var probed = false
             assertThrows(IllegalStateException::class.java) {
                 runBlocking { verifyCallback(active, { state }) { probed = true; active } }

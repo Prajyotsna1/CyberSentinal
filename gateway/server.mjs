@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
+import { spawnSync } from 'node:child_process'
 import { WebSocketServer } from 'ws'
 import twilio from 'twilio'
 import { configuration, provider } from './provider.mjs'
@@ -80,6 +81,14 @@ export function gateway(cfg, api = provider(cfg)) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { server } = gateway(configuration(process.env))
-  server.listen(Number(process.env.PORT ?? 8080), '127.0.0.1', () => console.log('Voice gateway listening on loopback'))
+  const mode = process.env.GATEWAY_MODE ?? (process.env.TWILIO_ACCOUNT_SID ? 'provider' : 'local')
+  if (mode === 'local') {
+    console.log('Local gateway self-test. No phone number or carrier connection. Exits after checking both audio tracks.')
+    const check = spawnSync(process.execPath, ['--test', 'test/local.test.mjs'],
+      { cwd: new URL('.', import.meta.url), stdio: 'inherit' })
+    process.exitCode = check.status ?? 1
+  } else if (mode === 'provider') {
+    const { server } = gateway(configuration(process.env))
+    server.listen(Number(process.env.PORT ?? 8080), '127.0.0.1', () => console.log('Voice gateway listening on loopback'))
+  } else throw Error('Unknown gateway mode')
 }

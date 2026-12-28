@@ -14,14 +14,15 @@ import javax.net.ssl.TrustManagerFactory
 
 /** The operator gives each device a different single-use bearer invitation. No user-supplied
  * host, redirect, cleartext fallback, query parameter, disk cache or general trust store. */
-internal class Invitation(private val code: String) {
+internal class Invitation(private val code: String) : Pairing {
     init { require(valid(code)) }
-    val host = code.startsWith('A')
+    override val host = code.startsWith('A')
     companion object {
         fun valid(value: String) = value.matches(Regex("[AB][a-f0-9]{32}"))
     }
 
-    suspend fun exchange(context: Context, rtc: VoicePeer, onGrant: (TrialGrant?) -> Unit) {
+    override suspend fun exchange(context: Context, rtc: VoicePeer, show: (String?) -> Unit, onGrant: (TrialGrant?) -> Unit) {
+        check(com.example.scamcallmonitor.BuildConfig.DESKTOP_PAIRING)
         val origin = context.assets.open("pilot-origin.txt").bufferedReader().use { it.readText() }
         require(origin.matches(Regex("""https://[0-9.]+:8643""")))
         val cert = context.assets.open("pilot-host.pem").use {

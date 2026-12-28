@@ -1,5 +1,55 @@
 # CyberSentinel on the December branch
 
+## Real calls
+
+### Live transcription on one test phone
+
+Follow the [on-phone build and pairing guide](app/src/onPhone/README.md) for a short, consented English SIM call test. This experimental APK includes the speech model, local scam detector and encrypted transcript viewer. Pairing gives the app broad debugging access. Use a trusted test phone, then disconnect and forget the pairing. The [device test report](scripts/sim-audio-check/README.md) distinguishes the USB-launched live call from the standalone emulator test.
+
+### Other test builds
+
+Use the separate **Guard** and **Pilot · Device** builds below for testing. Standard provides manual help and Connected adds optional number screening. The ordinary Pilot preview runs simulations. The Android [call audio restrictions](https://developer.android.com/media/platform/sharing-audio-input#voice_call_ordinary_app) apply even when Guard is the default phone.
+
+### SIM calls and incoming screening
+
+Build with `./gradlew :app:assembleGuardDebug`. Install `app/build/outputs/apk/guard/debug/app-guard-debug.apk`. On first launch, choose a language and finish or skip the tour.
+
+1. On Home choose **Call setup → Allow call alerts → Choose default phone**. Confirm Guard in Android and grant phone controls if requested. This replaces the current dialler. Before selection, **Dial pad** hands the reviewed number to your current phone app. During a call, Home offers **Return to call**.
+2. On **Android 15 or newer**, choose **Automatic app warnings → Open Usage access**. Select **CyberSentinel Guard** if Android shows a list, then enable Usage access. This system permission can reveal app history. Guard queries only the listed apps during a single connected SIM call. You can keep your current caller ID and spam app.
+3. Close Guard. Android starts the phone service for incoming and outgoing calls. A failed carrier verification can trigger a caller warning. Opening a supported payment, authenticator or remote support app while connected can change the ongoing call notification to a warning. If remote support and a payment or authenticator app both open, the warning advises stopping screen sharing. The **End call** button stays under your control. No second phone, gateway, internet connection, speech model or extra subscription is needed. Your normal carrier plan applies.
+4. For optional number rules, separately choose **Call protection → Choose screening app**. Confirm the caller ID and spam app change, then tap **Enable screening**. Add rules under **Number rules**. Rejection requires a separate opt-in.
+5. For a manual speech-related check, unlock the screen and tap **Check caller’s words** during one active ordinary call. Tap requests such as **Asked for OTP** and **Urgent**, or enter a short phrase without private details. The offline result updates as you edit. **Close and clear**, leaving the screen, switching lines, holding the call or locking the phone clears the entry.
+
+**Limits and privacy.** Guard cannot hear SIM conversations, read codes, see screens, confirm a transfer or determine if a caller asked you to open an app. Legitimate activity may trigger an alert. Calls with no matching signal may still be scams. Android can delay or suppress notifications. To turn off app checks, revoke Guard’s **Usage access** in Android Settings. To restore your previous phone app, use **Settings → Apps → Default apps → Phone app**. See [supported apps and test procedure](docs/GUARD_BUILD50.md#b--automatic-app-warnings).
+
+### Listen to a speakerphone call with a second phone
+
+1. Use the Pilot Device APK below on a **separate idle phone**. Install the [verified Tiny model](THIRD_PARTY_NOTICES.md#optional-file-transcription) in Pilot under **System → Offline speech**. No gateway, internet connection, special Android role or app on the calling phone is needed.
+2. Ask everyone on the call and within earshot for permission. In a private setting put the calling phone on speaker. Open **Pilot → Speakerphone check** on the second phone. Allow the microphone, confirm everyone agrees and tap **Start check**. Keep the screen visible near the speaker. Check the sound indicator and the number of processed phrases.
+3. This experimental English check uses the second phone’s microphone. It cannot distinguish the caller from nearby voices. It can miss scams and flag innocent speech. It displays warnings only. Pilot stores no recording or transcript. **Stop check** as soon as anyone withdraws or the call ends. The listener cannot see when the other phone hangs up. Leaving the screen, locking it, a detected withdrawal or the 15-minute limit also stops the check.
+
+### Wi-Fi calls between two phones
+
+Use the same Pilot Device build on two Android 12+ arm64 phones on trusted private Wi-Fi. Both must be able to reach each other on the same IPv4 subnet. Guest networks may block this. There is no desktop pairing service, provider, public server or phone number. This mode does not place SIM or emergency calls.
+
+```sh
+./gradlew -PdeviceCalls=true -PpilotLan=true :app:assemblePilotDebug
+```
+
+Install `app/build/lanCalls/outputs/apk/pilot/debug/app-pilot-debug.apk` on both phones. Guard Home can open Pilot when both apps share a signing certificate.
+
+1. Open **Pilot → Wi-Fi call** on both phones. Allow microphone and call alerts. For optional English warnings install Tiny under **System → Offline speech** on both phones.
+2. On one phone select **Create call**. On the other tap **Scan invitation QR**, allow camera access and scan within 90 seconds. Tap **Join call**. Alternatively use **Share private invitation** and paste it in the invitation field on the other phone. Only send it privately to the intended caller. A messaging app or keyboard may retain a copy. Anyone on this network with the invitation can join once.
+3. The phones use a short-lived certificate and random secret from the QR to exchange WebRTC connection details over TLS. Call audio goes directly between the phones. Each can see the other’s network address. Voice checks start only after both choose the same language, agree and read the prompted phrases in order. Keep the call screen visible and use headsets. Either person can stop checks or end the call. No automatic hangup trials are available in this build. See [Pilot language packs](docs/M4_M5_BUILD47.md#setup) for further languages. The desktop invitation steps in older lab guides apply only to the separate lab build.
+
+### Optional gateway and tests
+
+The free modes above work independently of the gateway. From `gateway/` run `npm ci --ignore-scripts` if needed and `npm run local` to check a synthetic two-track stream, pairing, withdrawal and disabled callbacks on loopback. It exits when done. A local test cannot route ordinary SIM audio. A [real provider route](docs/GUARD_BUILD50.md#c--optional-private-provider-route) requires a public HTTPS host, a carrier gateway number, credentials and consent. Charges may apply.
+
+For Android integration checks use two disposable emulators with Tiny installed. Add `:app:assemblePilotDebugAndroidTest` to the LAN build and run `python3 -B scripts/test-pilot-pair.py --lan --scenario transfer emulator-5574 emulator-5576` with your emulator serials. This checks QR encoding and decoding, pairing, calibration, a spoken fixture and a visible warning. Run the `SpeakerTest` instrumentation class on a microphone-disabled emulator with Tiny. For [Guard](docs/GUARD_BUILD50.md#build-and-reproduce-the-checks), add `--warn` to the Tiny exercise to check live warnings without automatic hangup.
+
+## Preview and earlier builds
+
 **Compose UI preview** uses [Compose BOM 2026.12.00](https://developer.android.com/develop/ui/compose/bom), Material 3 1.5.0 and four [Suiss Kotlin components](https://suiss.app/ui/docs/installation). Dark mode is the default. **System → Appearance** also offers Light and Device, and keeps existing selections. Windows at least 600 dp wide use a navigation rail. The [component sources](app/src/main/java/com/example/scamcallmonitor/ui/suiss) use Material colors and typography directly. No separate command is needed to install them.
 
 **First launch** plays a silent, seven-second introduction with the gold glass crest. The four screens cover manual checks, an example OTP request, a sample UPI payment and access. Use the language menu at any step. **Skip** and **Finish** both dismiss the tour on future launches. **System → Replay the tour** opens the explanation again without asking for permissions. Android’s animation setting controls playback. The Help shortcut and shared text go straight to their respective screens.

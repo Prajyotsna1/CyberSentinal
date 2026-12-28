@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.cybersentinel.test">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36"/>
+    <application android:testOnly="true"/>
+    <instrumentation android:name=".Verify" android:targetPackage="dev.cybersentinel.transcript"/>
+</manifest>

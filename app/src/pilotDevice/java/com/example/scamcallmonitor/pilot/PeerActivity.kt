@@ -2,9 +2,14 @@ package com.example.scamcallmonitor.pilot
 
 import com.example.scamcallmonitor.PrivateEditor
 import com.example.scamcallmonitor.protectPrivateWindow
+import com.example.scamcallmonitor.BuildConfig
 import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,8 +26,11 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.scamcallmonitor.detection.check.*
 import com.example.scamcallmonitor.ui.*
+import com.example.scamcallmonitor.ui.help.help
 import com.example.scamcallmonitor.ui.settings.copyFor
 
 class PeerActivity : ComponentActivity() {
@@ -75,7 +83,9 @@ class PeerActivity : ComponentActivity() {
         val t = strings::copyFor
         val s = remember(strings) { PilotStrings(strings) }
         val call = PeerService.current
-        ScreenTitle(t("Private test call", "निजी परीक्षण कॉल", "खास चाचणी कॉल", "Private test call"))
+        if (state.localConsent && state.stopped == null) KeepCheckVisible()
+        ScreenTitle(if (BuildConfig.DESKTOP_PAIRING) t("Private test call", "निजी परीक्षण कॉल", "खास चाचणी कॉल", "Private test call")
+            else t("Wi-Fi call", "वाई-फ़ाई कॉल", "वाय-फाय कॉल", "Wi-Fi call"))
         if (state.link in listOf(Link.IDLE, Link.ENDED, Link.FAILED)) {
             if (state.link == Link.FAILED) Text(t("Call unavailable or interrupted. Check both devices and use new invitations.",
                 "कॉल उपलब्ध नहीं या कट गई। दोनों फ़ोन जाँचें और नए आमंत्रण लें।",
@@ -89,6 +99,8 @@ class PeerActivity : ComponentActivity() {
             return
         }
         if (state.link == Link.CONNECTING || state.link == Link.ENDING) {
+            val code by PeerService.invitationCode.collectAsState()
+            code?.let { ShowInvite(it) }
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(if (state.link == Link.ENDING) s.end else t("Connecting…", "जोड़ रहे हैं…", "जोडत आहोत…", "Connect ho raha hai…"))
         } else {
@@ -177,15 +189,52 @@ class PeerActivity : ComponentActivity() {
         val t = LocalStrings.current::copyFor
         var token by remember { mutableStateOf("") }
         var granted by remember { mutableStateOf(PeerService.permitted(this)) }
+        var denied by remember { mutableStateOf(false) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = PeerService.permitted(this) }
         val access = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             granted = PeerService.permitted(this)
+            denied = !granted
         }
-        Text(t("Internal test only. Join starts an encrypted voice call using the microphone. The other tester and the pairing host can see your network address. Analysis is separate.",
-            "सिर्फ़ आंतरिक परीक्षण। जुड़ने पर माइक से एन्क्रिप्टेड कॉल शुरू होगी। दूसरा परीक्षक और सर्वर आपका नेटवर्क पता देख सकते हैं। जाँच अलग है।",
-            "फक्त अंतर्गत चाचणी. सामील झाल्यावर माइकद्वारे एन्क्रिप्टेड कॉल सुरू होईल. दुसरा परीक्षक व सर्व्हर तुमचा नेटवर्क पत्ता पाहू शकतात. तपासणी वेगळी आहे.",
-            "Sirf internal test. Join se mic ke saath encrypted call lagegi. Doosra tester aur server network address dekh sakte hain. Jaanch alag hai."))
+        if (!BuildConfig.DESKTOP_PAIRING) {
+            Text(t("Use the same trusted Wi-Fi. Create a call on one phone and scan its QR code on the other. Joining shares your network address and starts an encrypted microphone call. Voice checks are optional.",
+                "एक ही भरोसेमंद वाई-फ़ाई पर एक फ़ोन से कॉल बनाएँ और दूसरे से QR स्कैन करें। जुड़ने पर नेटवर्क पता साझा होगा और माइक से एन्क्रिप्टेड कॉल शुरू होगी। जाँच वैकल्पिक है।",
+                "एकाच विश्वासू वाय-फायवर एक फोन कॉल सुरू करेल व दुसरा QR स्कॅन करेल. जोडल्यावर नेटवर्क पत्ता शेअर होईल व माइकने एन्क्रिप्टेड कॉल सुरू होईल. तपासणी ऐच्छिक आहे.",
+                "Same trusted Wi-Fi par ek phone se call banayein aur doosre se QR scan karein. Join se network address share hoga aur encrypted mic call shuru hogi. Check optional hai."))
+        } else Text(t("Lab pairing shares your network address with the host and peer. Joining starts an encrypted microphone call.",
+            "लैब में सर्वर और साथी को नेटवर्क पता दिखेगा। जुड़ने पर माइक से एन्क्रिप्टेड कॉल शुरू होगी।",
+            "लॅबमध्ये सर्व्हर व साथीला नेटवर्क पत्ता दिसेल. जोडल्यावर माइकने एन्क्रिप्टेड कॉल सुरू होईल.",
+            "Lab mein host aur peer network address dekhenge. Join se encrypted mic call shuru hogi."))
+        if (!granted) {
+            val missing = buildList {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                    add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            val settings = denied || missing.isEmpty()
+            Button(onClick = {
+                if (!settings) access.launch(missing.toTypedArray())
+                else {
+                    val intent = if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+                    else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    runCatching { startActivity(intent) }
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (settings) LocalStrings.current.help.settings else
+                    t("Allow microphone and call alerts", "माइक और कॉल अलर्ट की अनुमति दें", "माइक व कॉल सूचना चालू करा", "Mic aur call alerts allow karein"))
+            }
+        }
+        if (!BuildConfig.DESKTOP_PAIRING) {
+            DirectJoin(granted, token) { token = it }
+        }
+        val pairing = remember(token) {
+            if (BuildConfig.DESKTOP_PAIRING) {
+                if (Invitation.valid(token)) Invitation(token) else null
+            } else runCatching { PhonePair(PhoneTicket.parse(token)) }.getOrNull()
+        }
         PrivateEditor {
-            OutlinedTextField(token, { if (it.length <= 34) token = it.trim() },
+            OutlinedTextField(token, { if (it.length <= 1202) token = it.trim() },
                 modifier = Modifier.fillMaxWidth(),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                 label = { Text(t("Invitation", "आमंत्रण", "आमंत्रण", "Invite")) },
@@ -193,19 +242,15 @@ class PeerActivity : ComponentActivity() {
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                     autoCorrectEnabled = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
         }
+        if (token.isNotBlank() && pairing == null) Text(t("Invalid or expired invitation", "आमंत्रण गलत या समाप्त", "आमंत्रण अवैध किंवा कालबाह्य", "Invite galat ya expire ho gaya"), color = CsColors.Warn)
         Button(onClick = {
-            if (!PeerService.permitted(this)) {
-                access.launch(buildList {
-                    add(Manifest.permission.RECORD_AUDIO)
-                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                }.toTypedArray())
-            } else if (visible && Invitation.valid(token)) {
-                PeerService.join(this, Invitation(token))
+            granted = PeerService.permitted(this)
+            if (granted && visible && pairing != null) {
+                PeerService.join(this, pairing)
                 token = ""
             }
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = Invitation.valid(token)) {
-            Text(if (granted) t("Join call", "कॉल से जुड़ें", "कॉलमध्ये सामील व्हा", "Call join karein")
-                else t("Allow microphone and call alerts", "माइक और कॉल अलर्ट की अनुमति दें", "माइक व कॉल सूचना चालू करा", "Mic aur call alerts allow karein"))
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = granted && pairing != null) {
+            Text(t("Join call", "कॉल से जुड़ें", "कॉलमध्ये सामील व्हा", "Call join karein"))
         }
     }
 }

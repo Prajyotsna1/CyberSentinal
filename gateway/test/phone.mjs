@@ -7,7 +7,9 @@ import { harness, packet, parent } from './harness.mjs'
 
 const dir = new URL('../../out/guard/', import.meta.url)
 const withdrawal = process.argv[2] === 'withdraw'
-const h = await harness({ clock: () => performance.now(), smsWithdrawal:withdrawal })
+const warn = process.argv[2] === 'warn'
+const h = await harness({ clock: () => performance.now(), smsWithdrawal:withdrawal,
+  mode: warn ? 'warn' : 'disconnect' })
 const continuous = process.argv[2] === 'continuous'
 function fixture(name, ms) {
   const wav = readFileSync(new URL('../../app/src/lab/assets/exercise/' + name + '.wav', import.meta.url))
@@ -60,10 +62,16 @@ for (let t=0; t<32000 && media.readyState === 1; t+=20) {
 }
 await wait(300)
 const kept = h.bridge.current?.kept
+const counted = h.bridge.current?.count != null
+const stopped = h.bridge.current?.stopped
 const withdrawn = h.bridge.current?.consent === false && h.bridge.current?.stopped
 h.close()
 tunnel.close()
-if (withdrawal) {
+if (warn) {
+  if (!kept || counted || !stopped || h.events.ends.length || h.events.stopped.length !== 1)
+    throw Error('Expected a warning dismissal and a manual stop without provider disconnect')
+  console.log('Warning dismissed and checks stopped without a disconnect')
+} else if (withdrawal) {
   if (!withdrawn || h.events.ends.length || h.events.stopped.length !== 1)
     throw Error('Expected a withdrawal and no disconnect')
   console.log('Signed synthetic withdrawal stopped the stream during countdown, no provider disconnect')

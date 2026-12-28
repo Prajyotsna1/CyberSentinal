@@ -163,6 +163,10 @@ class InCallActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (!locked && call != null && all.size == 1 && row.state.canManage &&
+                    row.request == Request.NONE && !call.details.hasProperty(Call.Details.PROPERTY_CONFERENCE)) {
+                    key(call) { InCallCheck() }
+                }
                 if (!locked && row.state.participant && row.state.canSeparate && !row.state.protectedCall &&
                     row.request == Request.NONE) {
                     OutlinedButton(onClick = {

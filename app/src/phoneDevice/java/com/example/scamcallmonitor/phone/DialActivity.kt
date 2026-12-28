@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.scamcallmonitor.ui.*
 import com.example.scamcallmonitor.ui.settings.copyFor
 
@@ -40,12 +42,14 @@ class DialActivity : ComponentActivity() {
         AppLanguageState.init(this)
         val digits = if (savedInstanceState == null) requestedDigits(intent) else ""
         setIntent(Intent(this, DialActivity::class.java))
-        val owner = ownsPhone()
         setContent {
+            var owner by remember { mutableStateOf(ownsPhone()) }
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { owner = ownsPhone() }
             SaffronTheme {
                 Box(Modifier.fillMaxSize().sentinelBackdrop()) {
-                    DialPad(digits, owner) { value ->
-                        if (ownsPhone() == owner && submit(value, owner)) { finish(); true } else false
+                    val displayedOwner = owner
+                    DialPad(digits, displayedOwner) { value ->
+                        if (ownsPhone() == displayedOwner && submit(value, displayedOwner)) { finish(); true } else false
                     }
                 }
             }

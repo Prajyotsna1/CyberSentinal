@@ -22,15 +22,16 @@ def main():
     parser.add_argument("--tiny", type=Path, help="Run the English gateway test with this Tiny model")
     parser.add_argument("--skip-sim", action="store_true")
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--warn", action="store_true", help="Check the default warning-only gateway route")
     scenario.add_argument("--withdraw", action="store_true", help="Simulate remote withdrawal during the countdown")
     scenario.add_argument("--continuous", action="store_true", help="Check a 20-second synthetic speech turn")
     scenario.add_argument("--keep", action="store_true", help="Cancel automatic hangup during the real countdown")
     args = parser.parse_args()
-    if (args.keep or args.continuous or args.withdraw) and not args.tiny:
+    if (args.warn or args.keep or args.continuous or args.withdraw) and not args.tiny:
         parser.error("Voice tests require --tiny")
     if not re.fullmatch("emulator-[0-9]+", args.serial):
         parser.error("Use a disposable emulator")
-    mode = "withdraw" if args.withdraw else "continuous" if args.continuous else "keep" if args.keep else "end"
+    mode = next((name for name in ("warn", "withdraw", "continuous", "keep") if getattr(args, name)), "end")
     adb = ["adb", "-s", args.serial]
 
     def run(*command):
@@ -143,6 +144,14 @@ def main():
         check(launch("configureDisposableScreening", "sim"))
         subprocess.run([sys.executable, "-B", ROOT / "scripts/test-screening.py", args.serial, "--guard"], check=True)
         with_sim("answerAndDisconnectEmulatedSim", "+16505550124")
+        with_sim("blockedMatchWithoutRejectionWarnsWhileRinging", "+16505550123")
+        previous_access = run("shell", "cmd", "appops", "get", APP, "GET_USAGE_STATS")
+        match = re.search(r"GET_USAGE_STATS: (allow|ignore|deny|default|foreground)", previous_access)
+        try:
+            run("shell", "cmd", "appops", "set", APP, "GET_USAGE_STATS", "allow")
+            with_sim("automaticAppWarningOnEmulatedSim", "+16505550125")
+        finally:
+            run("shell", "cmd", "appops", "set", APP, "GET_USAGE_STATS", match[1] if match else "default")
         voice()
     finally:
         for role, previous in old.items():

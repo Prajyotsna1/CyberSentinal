@@ -1,7 +1,11 @@
 package com.example.scamcallmonitor
 
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.*
@@ -12,9 +16,11 @@ import com.example.scamcallmonitor.pilot.EndStage
 import com.example.scamcallmonitor.screening.*
 import com.example.scamcallmonitor.ui.SaffronTheme
 import com.example.scamcallmonitor.ui.AppStrings
+import com.example.scamcallmonitor.ui.AppLanguageState
 import com.example.scamcallmonitor.ui.LocalStrings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.*
 import okhttp3.WebSocket
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -81,15 +87,28 @@ class GuardIntegrationTest {
             ui.onNode(hasSetTextAction()).performTextInput(code)
             ui.onNodeWithText("I agree, start checks").performClick()
             val call = requireNotNull(link)
-            ui.waitUntil(10000) { call.mode != null || call.state == LinkState.UNAVAILABLE }
-            assertEquals(LinkState.LIVE, call.state)
-            ui.waitUntil(4000) { shown("Automatic hangup · Off") }
-            ui.onNodeWithText("Automatic hangup · Off").assertIsDisplayed().performClick()
-            ui.onNodeWithText("Automatic hangup · I understand, enable").performClick()
-            ui.onNodeWithText("Automatic hangup · Arm for this call").performClick()
-            ui.waitUntil(3000) { call.auto.stage == EndStage.ARMED }
             val scenario = InstrumentationRegistry.getArguments().getString("scenario")
-            if (scenario == "continuous") {
+            ui.waitUntil(10000) { call.state == LinkState.LIVE || call.state == LinkState.UNAVAILABLE }
+            assertEquals(LinkState.LIVE, call.state)
+            if (scenario != "warn") {
+                ui.waitUntil(4000) { shown("Automatic hangup · Off") }
+                ui.onNodeWithText("Automatic hangup · Off").assertIsDisplayed().performClick()
+                ui.onNodeWithText("Automatic hangup · I understand, enable").performClick()
+                ui.onNodeWithText("Automatic hangup · Arm for this call").performClick()
+                ui.waitUntil(3000) { call.auto.stage == EndStage.ARMED }
+            }
+            if (scenario == "warn") {
+                ui.waitUntil(16000) { call.warning != null || call.state != LinkState.LIVE }
+                assertEquals(LinkState.LIVE, call.state)
+                assertNotNull(call.warning)
+                assertNull(call.mode)
+                assertFalse(call.auto.counting)
+                ui.onNodeWithText("Automatic hangup", substring = true).assertDoesNotExist()
+                ui.onNodeWithText("Keep call").assertIsDisplayed().performClick()
+                assertNull(call.warning)
+                ui.onNodeWithText("Stop analysis").performClick()
+                assertEquals(LinkState.STOPPED, call.state)
+            } else if (scenario == "continuous") {
                 val until = SystemClock.elapsedRealtime() + 25_500
                 ui.waitUntil(28000) {
                     call.state != LinkState.LIVE || call.auto.counting || SystemClock.elapsedRealtime() >= until
@@ -184,5 +203,64 @@ class GuardIntegrationTest {
         registry.runOnMainSync { assertTrue(phone.book.tap(phone.book.calls.value.single(), Control.END)) }
         awaitPhase(null)
         assertTrue(phone.book.calls.value.isEmpty())
+    }
+
+    @Test fun automaticAppWarningOnEmulatedSim() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("sim") == "yes")
+        check(Build.HARDWARE in listOf("ranchu","goldfish"))
+        assertTrue(context.hasUsageAccess())
+        val phone = answerSim("+16505550125")
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        // Use a harmless Settings activity for the foreground event, with an isolated observer.
+        val test = SimAlerts(phone, mapOf("com.android.settings" to AppKind.PAYMENT))
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun ongoing() = manager.activeNotifications.singleOrNull { it.id == PhoneService.NOTICE }?.notification
+        try {
+            registry.runOnMainSync { test.observe(scope) }
+            ui.waitUntil(5000) { test.current.value != null && phone.simAlerts.current.value != null }
+            assertNull(test.current.value?.risk)
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ui.waitUntil(8000) { ongoing()?.channelId == WARNING_CHANNEL }
+            val warning = requireNotNull(ongoing())
+            assertEquals(AppRisk.PAYMENT, test.current.value?.risk)
+            assertNull(phone.simAlerts.current.value?.risk)
+            assertEquals(Notification.VISIBILITY_PRIVATE, warning.visibility)
+            assertEquals(PhoneService.CHANNEL, warning.publicVersion.channelId)
+            assertNull(warning.publicVersion.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+            assertEquals(AppRisk.PAYMENT.message(AppLanguageState.strings(context)),
+                warning.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString())
+            assertEquals(Phase.ACTIVE, phone.book.calls.value.single().state.phase)
+            // End still belongs to the original line after notification replacement.
+            warning.actions.single().actionIntent.send()
+            awaitPhase(null)
+            ui.waitUntil(5000) { test.current.value == null && phone.simAlerts.current.value == null && ongoing() == null }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test fun blockedMatchWithoutRejectionWarnsWhileRinging() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("sim") == "yes")
+        check(Build.HARDWARE in listOf("ranchu","goldfish"))
+        val store = ScreeningStore(context)
+        val original = store.update()
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun ringing() = manager.activeNotifications.singleOrNull { it.id == PhoneService.NOTICE }?.notification
+        try {
+            store.update { it.copy(automatic = false) }
+            context.cacheDir.resolve("sim-ready").writeText("1")
+            awaitPhase(Phase.RINGING)
+            val expected = CallerNotice.BLOCK_MATCH.message(AppLanguageState.strings(context))
+            ui.waitUntil(6000) { ringing()?.extras?.getCharSequence(Notification.EXTRA_VERIFICATION_TEXT)?.toString() == expected }
+            val alert = requireNotNull(ringing())
+            assertEquals(Notification.VISIBILITY_PRIVATE, alert.visibility)
+            assertNull(alert.publicVersion.extras.getCharSequence(Notification.EXTRA_VERIFICATION_TEXT))
+            assertEquals(2, alert.actions.size)
+            val phone = requireNotNull(PhoneService.bound.value)
+            registry.runOnMainSync { assertTrue(phone.book.tap(phone.book.calls.value.single(), Control.DECLINE)) }
+            awaitPhase(null)
+        } finally {
+            store.update { original }
+        }
     }
 }

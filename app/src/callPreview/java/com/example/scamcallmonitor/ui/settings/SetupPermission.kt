@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.example.scamcallmonitor.BuildConfig
 import com.example.scamcallmonitor.state.TestMonitor
 import com.example.scamcallmonitor.ui.AppStrings
 import com.example.scamcallmonitor.ui.glassPanel
@@ -67,7 +68,11 @@ internal fun PreviewPanel(title: String, note: String, content: @Composable Colu
 }
 
 @Composable
-internal fun CallProtectionRows() = com.example.scamcallmonitor.ui.ManualCallLine()
+internal fun CallProtectionRows() {
+    if (BuildConfig.FLAVOR == "pilot" && BuildConfig.APPLICATION_ID.endsWith(".device")) {
+        DeviceTools()
+    } else com.example.scamcallmonitor.ui.ManualCallLine()
+}
 
 // Manual checks have no runtime permissions. Call exercises manage access only when used.
 @Composable

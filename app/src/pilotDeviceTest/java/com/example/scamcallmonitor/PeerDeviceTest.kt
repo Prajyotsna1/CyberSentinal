@@ -160,7 +160,12 @@ class PeerDeviceTest {
         check(Build.HARDWARE in listOf("ranchu", "goldfish"))
         val file = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir.resolve("test-invite")
         val code = try { file.readText() } finally { file.delete() }
-        val invite = Invitation(code)
+        val invite = when {
+            code == "A-DIRECT" -> PhonePair()
+            code.startsWith("CS1:") -> PhonePair(PhoneTicket.parse(code))
+            else -> Invitation(code)
+        }
+        val export = file.resolveSibling("direct-out")
         val trial = mode?.startsWith("auto-") == true
         // Calibration order belongs to the protocol. Either participant can be the
         // first voter, receive the test case, choose Keep and withdraw consent.
@@ -187,7 +192,22 @@ class PeerDeviceTest {
             val joining = SystemClock.elapsedRealtime()
             activity.onActivity { PeerService.join(it, invite) }
             try {
+                if (code == "A-DIRECT") {
+                    await("invitation") { PeerService.invitationCode.value != null }
+                    val value = checkNotNull(PeerService.invitationCode.value)
+                    val bitmap = inviteBitmap(value)
+                    val pixels = IntArray(bitmap.width * bitmap.height)
+                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                    val source = com.google.zxing.RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+                    val result = com.google.zxing.qrcode.QRCodeReader().decode(
+                        com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source)))
+                    check(result.text == value)
+                    val temp = export.resolveSibling("direct-temp")
+                    temp.writeText(result.text)
+                    check(temp.renameTo(export))
+                }
                 await("active") { it.link == Link.TALKING && it.route != null }
+                assertNull(PeerService.invitationCode.value)
                 android.util.Log.i("FixtureTiming", "syntheticJoinMs=${SystemClock.elapsedRealtime() - joining}")
                 assertFalse(PeerService.view.value.calibrated)
                 if (mode != "yes" && mode != "decline") {
@@ -474,6 +494,7 @@ class PeerDeviceTest {
                 }
                 await("end") { it.link == Link.ENDED }
             } finally {
+                export.delete()
                 VoicePeer.emulatorInput = null
                 voice.clear()
                 InstrumentationRegistry.getInstrumentation().runOnMainSync { PeerService.current?.end() }

@@ -21,11 +21,11 @@ def run(serial, *args, data=None):
     return subprocess.check_output(["adb", "-s", serial, *args], timeout=80, input=data, text=True)
 
 
-def install(serial):
+def install(serial, artifacts=ART):
     if run(serial, "shell", "getprop", "ro.hardware").strip() not in ("ranchu", "goldfish"):
         raise ValueError("Requires a test emulator")
-    run(serial, "install", "-r", "-g", ART / "pilot/debug/app-pilot-debug.apk")
-    run(serial, "install", "-r", "-t", ART / "androidTest/pilot/debug/app-pilot-debug-androidTest.apk")
+    run(serial, "install", "-r", "-g", artifacts / "pilot/debug/app-pilot-debug.apk")
+    run(serial, "install", "-r", "-t", artifacts / "androidTest/pilot/debug/app-pilot-debug-androidTest.apk")
     run(serial, "shell", "wm", "dismiss-keyguard")
 
 
@@ -77,7 +77,7 @@ def check_local_audio(serials):
 
 
 def exercise(serial, code, mode, reverse=False):
-    if not re.fullmatch("[AB][a-f0-9]{32}", code):
+    if not re.fullmatch(r"[AB][a-f0-9]{32}|A-DIRECT|CS1:[0-9a-zA-Z_.:-]{96,1196}", code):
         raise ValueError("Pairing host failed to issue invitations")
     death = mode == "death" and code.startswith("A")
     if death:
@@ -103,11 +103,11 @@ def exercise(serial, code, mode, reverse=False):
         raise RuntimeError("Could not identify the test run for the log privacy check")
     messages = run(serial, "logcat", "-d", "--pid=" + pids[-1])
     private = r"ice (ufrag|parameters)|a=ice-|Bearer |[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
-    if code in messages or re.search(private, messages, re.I):
+    if code in messages or "CS1:" in messages or re.search(private, messages, re.I):
         raise RuntimeError("Call credentials or identifiers found in app logs")
     for stage, duration in re.findall(r"FixtureTiming:\s+synthetic(Join|Calibration)Ms=(\d+)", messages):
         print(f"{serial} synthetic{stage}Ms={duration}", flush=True)
-    if mode == "transfer" and code.startswith("B" if reverse else "A"):
+    if mode == "transfer" and (code.startswith("A") != reverse):
         timing = re.findall(r"FixtureTiming:\s+syntheticVisibleMs=(\d+)", messages)
         if len(timing) != 1 or not 0 <= int(timing[0]) <= 5000:
             raise RuntimeError("Expected one visible warning within five seconds")
@@ -115,17 +115,18 @@ def exercise(serial, code, mode, reverse=False):
     return True
 
 
-def main(serials, mode, rounds=1, both_directions=False, reverse=False):
+def main(serials, mode, rounds=1, both_directions=False, reverse=False, lan=False):
     if len(set(serials)) != 2 or len(serials) != 2 or not all(re.fullmatch("emulator-[0-9]+", s) for s in serials):
         raise SystemExit("Use two distinct disposable emulator serials")
-    if (ROOT / "out/pilot-link/public/pilot-origin.txt").read_text() != "https://10.0.2.2:8643":
+    artifacts = ROOT / "app/build/lanCalls/outputs/apk" if lan else ART
+    if not lan and (ROOT / "out/pilot-link/public/pilot-origin.txt").read_text() != "https://10.0.2.2:8643":
         raise SystemExit("Use the loopback pairing host for this test")
     if rounds < 1:
         raise SystemExit("Use at least one round")
     if reverse and mode not in ("consent", "transfer", "advice") and not mode.startswith("auto-"):
         raise SystemExit("Reverse roles applies to consent, transfer, advice and auto scenarios")
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        list(pool.map(install, serials))
+        list(pool.map(install, serials, [artifacts] * 2))
         for index in range(1, rounds + 1):
             for pair in ([serials, serials[::-1]] if both_directions else [serials]):
                 if mode == "consent":
@@ -133,11 +134,31 @@ def main(serials, mode, rounds=1, both_directions=False, reverse=False):
                     check_local_audio(pair)
                 wait_for_pair(pair, pool)
                 print(f"round={index} mode={mode} A={pair[0]} B={pair[1]} reverse={reverse}", flush=True)
+                if lan:
+                    if mode.startswith("auto-"):
+                        raise SystemExit("Direct calls do not grant automatic disconnect trials")
+                    clear = f"run-as {PKG} rm -f cache/direct-out"
+                    run(pair[0], "shell", clear)
+                    host = pool.submit(exercise, pair[0], "A-DIRECT", mode, reverse)
+                    deadline = time.monotonic() + 30
+                    while not host.done() and time.monotonic() < deadline:
+                        ticket = run(pair[0], "shell", f"run-as {PKG} cat cache/direct-out 2>/dev/null || true").strip()
+                        if ticket:
+                            run(pair[0], "shell", clear)
+                            guest = pool.submit(exercise, pair[1], ticket, mode, reverse)
+                            if not all([host.result(), guest.result()]):
+                                raise SystemExit("Direct call failed")
+                            break
+                        time.sleep(.2)
+                    else:
+                        host.result()
+                        raise SystemExit("No invitation on the first emulator")
+                    continue
                 command = ["node", "scripts/pilot-pair.mjs", "start"]
                 if mode.startswith("auto-"):
                     command.extend(["--trial", "shadow" if mode == "auto-shadow" else "disconnect",
                                     "B" if reverse else "A", "en", "speaker",
-                                    str(ART / "pilot/debug/app-pilot-debug.apk")])
+                                    str(artifacts / "pilot/debug/app-pilot-debug.apk")])
                 with subprocess.Popen(command, cwd=ROOT,
                                       stdout=subprocess.PIPE, text=True) as host:
                     try:
@@ -152,6 +173,8 @@ def main(serials, mode, rounds=1, both_directions=False, reverse=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serials", nargs=2)
+    parser.add_argument("--lan", action="store_true",
+                        help="Use the handset APK and phone QR pairing with the same two disposable emulators")
     parser.add_argument("--rounds", type=int, default=1, help="Fresh calls per direction, stopping on failure")
     parser.add_argument("--both-directions", action="store_true", help="Swap the two emulators each round")
     parser.add_argument("--reverse-roles", action="store_true",
@@ -164,4 +187,4 @@ if __name__ == "__main__":
         "auto-end", "auto-keep", "auto-stop", "auto-shadow", "auto-advice", "auto-overlap",
         "mismatch", "hindi", "marathi", "hinglish", "hold", "death"])
     args = parser.parse_args()
-    main(args.serials, args.mode or "yes", args.rounds, args.both_directions, args.reverse_roles)
+    main(args.serials, args.mode or "yes", args.rounds, args.both_directions, args.reverse_roles, args.lan)

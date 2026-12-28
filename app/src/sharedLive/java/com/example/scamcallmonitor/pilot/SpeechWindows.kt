@@ -149,3 +149,6 @@ internal class SpeechWindows {
         val negative = Regex(CtcReading.negative.pattern + """|\b(?:cannot|[a-z]+n['’]t)\b""")
     }
 }
+
+private val withdrawal = Regex("""\b(stop|cancel|disable|end) (the )?(analysis|checking|recording|monitoring|scam check)\b|\bi withdraw (my )?consent\b""", RegexOption.IGNORE_CASE)
+internal fun withdrawsConsent(text: String) = withdrawal.containsMatchIn(text)

@@ -70,14 +70,15 @@ def check_manifest(root, track, debug, device=False):
     allowed = {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
     if track == "guard":
         allowed.update("android.permission." + name for name in (
-            "READ_PHONE_STATE", "CALL_PHONE", "USE_FULL_SCREEN_INTENT", "POST_NOTIFICATIONS", "INTERNET"))
+            "READ_PHONE_STATE", "CALL_PHONE", "USE_FULL_SCREEN_INTENT", "POST_NOTIFICATIONS", "INTERNET",
+            "PACKAGE_USAGE_STATS"))
     if track == "lab":
         allowed.add("android.permission.READ_PHONE_STATE")
     if device:
         extras = {"READ_PHONE_STATE", "CALL_PHONE", "USE_FULL_SCREEN_INTENT"} if track == "phone" else {
             "INTERNET", "ACCESS_NETWORK_STATE", "RECORD_AUDIO", "FOREGROUND_SERVICE",
             "FOREGROUND_SERVICE_MICROPHONE", "FOREGROUND_SERVICE_PHONE_CALL", "BLUETOOTH_CONNECT",
-            "MANAGE_OWN_CALLS", "MODIFY_AUDIO_SETTINGS"}
+            "MANAGE_OWN_CALLS", "MODIFY_AUDIO_SETTINGS", "CAMERA"}
         allowed.update("android.permission." + name for name in extras | {"POST_NOTIFICATIONS"})
     require(permissions == allowed, f"Unexpected permissions: {permissions ^ allowed}")
     app = root.find("application")
@@ -136,7 +137,7 @@ def check_classifier(raw):
     require(hashlib.sha256(raw).hexdigest() == CLASSIFIER_SHA256, "Unreviewed classifier digest")
 
 
-def inspect(path, track, debug, device=False):
+def inspect(path, track, debug, device=False, pilot_lan=False):
     print("Checking", path.name, flush=True)
     with ZipFile(path) as archive:
         names = archive.namelist()
@@ -168,11 +169,12 @@ def inspect(path, track, debug, device=False):
                 f"Unexpected native library set: {libs}")
         media = archive.read(prefix + "lib/arm64-v8a/libcs_media.so")
         require((b"PeerService_protectDiagnostics" in media) == voice, "Wrong Pilot diagnostic filter")
+        host = ROOT / "out/pilot-link/public"
         for item in ("pilot-host.pem", "pilot-origin.txt"):
             asset = prefix + "assets/" + item
-            require((asset in names) == voice, "Wrong Pilot host assets")
-            if voice:
-                require(archive.read(asset) == (ROOT / "out/pilot-link/public" / item).read_bytes(),
+            require((asset in names) == (voice and not pilot_lan), "Wrong Pilot host assets")
+            if voice and not pilot_lan:
+                require(archive.read(asset) == (host / item).read_bytes(),
                         "Stale Pilot host configuration")
         for name in names:
             if name.startswith(prefix + "assets/"):
@@ -242,10 +244,13 @@ def inspect(path, track, debug, device=False):
     return root
 
 
-def audit(track, debug, device=False, extra_tasks=()):
+def audit(track, debug, device=False, extra_tasks=(), pilot_lan=False):
     """Build and inspect one variant. Release review also runs its matching JVM and lint tasks."""
     mode = "debug" if debug else "release"
     output = ROOT / "app/build/deviceCalls/outputs" if device else OUTPUT
+    if pilot_lan:
+        require(debug and device and track == "pilot", "LAN pairing requires the device Pilot")
+        output = ROOT / "app/build/lanCalls/outputs"
     variant = track + mode.title()
     suffix = track.title() + mode.title()
     tasks = [":app:assemble" + suffix]
@@ -254,6 +259,8 @@ def audit(track, debug, device=False, extra_tasks=()):
     gradle = ["./gradlew", "--offline", "--max-workers=2"]
     if device:
         gradle.append("-PdeviceCalls=true")
+    if pilot_lan:
+        gradle.append("-PpilotLan=true")
     graph = run(*gradle, *tasks, "--dry-run")
     deps = run(*gradle, ":app:dependencies", "--configuration", variant + "RuntimeClasspath")
     require(not re.search(r"shizuku|scrcpy|firebase|FAILED", graph + deps, re.I),
@@ -261,8 +268,8 @@ def audit(track, debug, device=False, extra_tasks=()):
     subprocess.run(gradle + tasks + list(extra_tasks), cwd=ROOT, check=True)
     path = f"app-{track}-" + ("debug.apk" if debug else "release-unsigned.apk")
     apk = output / "apk" / track / mode / path
-    root = inspect(apk, track, debug, device)
-    if device:
+    root = inspect(apk, track, debug, device, pilot_lan)
+    if device and not pilot_lan:
         # Gradle may clean a previous variant's outputs when the device flag changes.
         saved = ROOT / ("out/build56/device" if track == "pilot" else "out/m47/apks")
         saved.mkdir(parents=True, exist_ok=True)
@@ -281,19 +288,22 @@ def main():
     parser.add_argument("mode", choices=("debug", "release"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--device-calls", action="store_true")
+    mode.add_argument("--pilot-lan", action="store_true")
     mode.add_argument("--guard", action="store_true")
     args = parser.parse_args()
     debug = args.mode == "debug"
     tracks = ["standard", "connected", "lab"]
     if args.guard:
         tracks = ["guard"]
+    elif args.pilot_lan:
+        tracks = ["pilot"]
     elif args.device_calls:
         require(debug, "Device calls are debug only")
         tracks = ["phone", "pilot"]
     elif debug:
         tracks.extend(["phone", "pilot"])
     for track in tracks:
-        audit(track, debug, args.device_calls)
+        audit(track, debug, args.device_calls or args.pilot_lan, pilot_lan=args.pilot_lan)
     print("Package checks passed for", args.mode)
 
 

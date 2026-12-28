@@ -12,10 +12,17 @@ plugins {
 // separate from the three offline variants, including ordinary Connected debug.
 val accountSandbox = providers.gradleProperty("accountSandbox").orNull == "true"
 val deviceCalls = providers.gradleProperty("deviceCalls").orNull == "true"
+val pilotLan = providers.gradleProperty("pilotLan").orNull == "true"
+// A local, opt-in Standard build. Keep pairing and the test files out of every shipping variant.
+val onPhoneTest = providers.gradleProperty("onPhoneTest").orNull == "true"
+require(!onPhoneTest || (!deviceCalls && !accountSandbox))
+if (onPhoneTest) layout.buildDirectory.set(layout.projectDirectory.dir("build/onPhone"))
+require(!pilotLan || deviceCalls) { "Use -PdeviceCalls=true for a LAN Pilot" }
 require(!deviceCalls || !accountSandbox) { "Use separate builds for device calls and account tests" }
 val callPreviews = listOf("phone", "pilot")
 androidComponents.beforeVariants { variant ->
-    if ((variant.flavorName in callPreviews && variant.buildType != "debug") ||
+    if ((onPhoneTest && variant.name != "standardDebug") ||
+        (variant.flavorName in callPreviews && variant.buildType != "debug") ||
         (deviceCalls && variant.flavorName !in callPreviews)) {
         variant.enable = false
     } else if (!accountSandbox && variant.buildType == "release" &&
@@ -37,7 +44,7 @@ androidComponents.onVariants(androidComponents.selector().withBuildType("release
         variant.outputs.forEach { it.versionName.set(name) }
     }
 }
-if (deviceCalls) layout.buildDirectory.set(layout.projectDirectory.dir("build/deviceCalls"))
+if (deviceCalls) layout.buildDirectory.set(layout.projectDirectory.dir(if (pilotLan) "build/lanCalls" else "build/deviceCalls"))
 if (accountSandbox) {
     layout.buildDirectory.set(layout.projectDirectory.dir("build/accountSandbox"))
     androidComponents.beforeVariants { variant ->
@@ -74,6 +81,11 @@ android {
         create("standard") {
             dimension = "track"
             isDefault = true
+            if (onPhoneTest) {
+                // Signed in-place update of the consenting test viewer, retaining its encrypted file.
+                applicationId = "dev.cybersentinel.transcript"
+                versionNameSuffix = "-onphone"
+            }
         }
         create("connected") {
             dimension = "track"
@@ -109,6 +121,7 @@ android {
                     }
                 }
                 if (deviceCalls && track == "pilot") {
+                    buildConfigField("boolean", "DESKTOP_PAIRING", (!pilotLan).toString())
                     externalNativeBuild.cmake.arguments += "-DCS_PILOT_LOG_PRIVACY=ON"
                 }
             }
@@ -126,6 +139,40 @@ android {
         sourceSets.getByName("main").kotlin.directories.add("src/accountOff/java")
     }
 
+    if (onPhoneTest) {
+        val inputsDir = rootProject.file("out/onphone/assets")
+        sourceSets.getByName("standard").apply {
+            manifest.srcFile("src/onPhone/AndroidManifest.xml")
+            java.directories.add("src/onPhone/java")
+            kotlin.directories.addAll(listOf("src/onPhone/kotlin", "src/sharedLive/java", "src/sharedStream/java"))
+            assets.directories.add(inputsDir.absolutePath)
+        }
+        buildTypes.getByName("debug").isDebuggable = false
+        androidResources.noCompress += "bin"
+        val verifyCallAssets by tasks.registering {
+            inputs.dir(inputsDir)
+            doLast {
+                val expected = mapOf(
+                    "tiny.bin" to "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+                    "scrcpy-server" to "84924bd564a1eb6089c872c7521f968058977f91f5ff02514a8c74aff3210f3a"
+                )
+                check(inputsDir.list()?.toSet() == expected.keys)
+                for ((name, hash) in expected) {
+                    val sha = MessageDigest.getInstance("SHA-256")
+                    inputsDir.resolve(name).inputStream().use { stream ->
+                        val block = ByteArray(65536)
+                        while (true) {
+                            val count = stream.read(block)
+                            if (count < 0) break
+                            sha.update(block, 0, count)
+                        }
+                    }
+                    check(sha.digest().joinToString("") { "%02x".format(it) } == hash)
+                }
+            }
+        }
+        tasks.named("preBuild") { dependsOn(verifyCallAssets) }
+    }
     // Only Lab observes calls to interrupt simulations.
     for (track in listOf("standard", "connected", "guard") + callPreviews) {
         sourceSets.getByName(track).kotlin.directories.add("src/offlineUi/java")
@@ -166,30 +213,34 @@ android {
             manifest.srcFile("src/phoneDeviceTest/AndroidManifest.xml")
             java.directories.add("src/phoneDeviceTest/fixture")
         }
-        val host = rootProject.file("out/pilot-link/public")
-        val staged = layout.buildDirectory.dir("generated/pilotHost").get().asFile
-        val stagePilotHost by tasks.registering(Sync::class) {
-            from(host) { include("pilot-host.pem", "pilot-origin.txt") }
-            into(staged)
-        }
-        val verifyPilotHost by tasks.registering {
-            dependsOn(stagePilotHost)
-            doLast {
-                val cert = staged.resolve("pilot-host.pem")
-                val origin = staged.resolve("pilot-origin.txt")
-                check(cert.isFile && origin.isFile && host.resolve(cert.name).isFile && host.resolve(origin.name).isFile) {
-                    "Run node scripts/pilot-pair.mjs init before building the device Pilot"
-                }
-                check(cert.readText().matches(Regex("""-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*""")))
-                check(origin.readText().matches(Regex("""https://(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:8643""")))
-                val certificate = cert.inputStream().use {
-                    CertificateFactory.getInstance("X.509").generateCertificate(it)
-                }
-                (certificate as X509Certificate).checkValidity()
+        // The standalone phone APK exchanges WebRTC signaling directly over Wi-Fi.
+        // Keep the desktop test certificates and trial grants out of this package.
+        if (!pilotLan) {
+            val host = rootProject.file("out/pilot-link/public")
+            val staged = layout.buildDirectory.dir("generated/pilotHost").get().asFile
+            val stagePilotHost by tasks.registering(Sync::class) {
+                from(host) { include("pilot-host.pem", "pilot-origin.txt") }
+                into(staged)
             }
+            val verifyPilotHost by tasks.registering {
+                dependsOn(stagePilotHost)
+                doLast {
+                    val cert = staged.resolve("pilot-host.pem")
+                    val origin = staged.resolve("pilot-origin.txt")
+                    check(cert.isFile && origin.isFile && host.resolve(cert.name).isFile && host.resolve(origin.name).isFile) {
+                        "Run node scripts/pilot-pair.mjs init before building the device Pilot"
+                    }
+                    check(cert.readText().matches(Regex("""-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*""")))
+                    check(origin.readText().matches(Regex("""https://(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[0-9.]+:8643""")))
+                    val certificate = cert.inputStream().use {
+                        CertificateFactory.getInstance("X.509").generateCertificate(it)
+                    }
+                    (certificate as X509Certificate).checkValidity()
+                }
+            }
+            tasks.matching { it.name == "prePilotDebugBuild" }.configureEach { dependsOn(verifyPilotHost) }
+            sourceSets.getByName("pilot").assets.directories.add(staged.absolutePath)
         }
-        tasks.matching { it.name == "prePilotDebugBuild" }.configureEach { dependsOn(verifyPilotHost) }
-        sourceSets.getByName("pilot").assets.directories.add(staged.absolutePath)
     } else {
         sourceSets.getByName("phone").kotlin.directories.add("src/callsOff/java")
         // The countdown rehearsal must never share a binary with a call provider.
@@ -327,7 +378,17 @@ providers.gradleProperty("indicModels").orNull?.let { directory ->
 }
 
 dependencies {
+    if (onPhoneTest) {
+        add("standardImplementation", "com.github.MuntashirAkon:libadb-android:3.1.1")
+        add("standardImplementation", "org.conscrypt:conscrypt-android:2.5.3")
+        add("standardImplementation", "org.bouncycastle:bcprov-jdk15to18:1.81")
+    }
     if (deviceCalls) {
+        add("pilotImplementation", "com.journeyapps:zxing-android-embedded:4.3.0")
+        add("pilotImplementation", "com.squareup.okhttp3:okhttp:5.1.0")
+        add("pilotImplementation", "com.squareup.okhttp3:okhttp-tls:5.1.0") {
+            exclude(group = "com.squareup.okhttp3", module = "okhttp-jvm")
+        }
         add("pilotImplementation", "androidx.core:core-telecom:1.1.0")
         add("pilotImplementation", "io.github.webrtc-sdk:android:150.7871.10")
     }
@@ -355,8 +416,10 @@ dependencies {
 
     // Compose Tooling
     implementation(libs.androidx.compose.ui.tooling.preview)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    if (!onPhoneTest) {
+        debugImplementation(libs.androidx.compose.ui.tooling)
+        debugImplementation(libs.androidx.compose.ui.test.manifest)
+    }
 
     // Unit tests (offline scorer + OTP detector)
     testImplementation(libs.junit)

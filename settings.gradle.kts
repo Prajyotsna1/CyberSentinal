@@ -18,7 +18,13 @@ dependencyResolutionManagement {
         mavenCentral()
         exclusiveContent {
             forRepository { maven("https://jitpack.io") }
-            filter { includeModule("cz.adaptech.tesseract4android", "tesseract4android") }
+            filter {
+                includeModule("cz.adaptech.tesseract4android", "tesseract4android")
+                if (providers.gradleProperty("onPhoneTest").orNull == "true") {
+                    includeModule("com.github.MuntashirAkon", "libadb-android")
+                    includeModule("com.github.MuntashirAkon.spake2-java", "spake2-android")
+                }
+            }
         }
     }
 }

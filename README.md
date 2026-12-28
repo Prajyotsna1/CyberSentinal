@@ -21,12 +21,16 @@
 
 ## Choose your APK
 
+For the **[one-phone SIM transcription experiment](app/src/onPhone/README.md)**, build the opt-in APK from this branch. It bundles local English speech recognition and scam warnings. Each 45-second test requires explicit Android Wireless debugging pairing and visible consent. Automatic background listening is unavailable. The prebuilt preview downloads below do not include this experiment.
+
 [**1.31.0 Preview 1**](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1) runs on **Android 12 or newer** with a **64-bit ARM** processor. Both editions work without an account or an internet permission.
 
 | Download | Choose it for | Setup |
 | --- | --- | --- |
 | [**Standard APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-standard-arm64.apk) | Message checks, UPI QR review, practice and manual call help | No runtime permissions required |
 | [**Connected APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-connected-arm64.apk) | All Standard features plus local allow and block rules for eligible incoming numbers | Optional Android call-screening role, then a separate enable switch |
+
+The separate [Guard test build](SETUP_AND_TESTING_GUIDE.md#real-calls) can warn you automatically on one phone during ordinary SIM calls. On Android 15 or newer, opt in to alerts when a supported payment, authenticator or remote support app opens during a call. After setup, Guard works with its main screen closed. It checks these events locally without accessing the conversation. Guard also offers incoming number checks and manual phrase checks. The separate Pilot build supports Wi-Fi calls between two phones.
 
 Download the APK on your phone and open it with the Android package installer. The first screen opens in Hindi. Tap **हिं** at the top to change languages. You can finish the four-step tour without granting access. Use **System → Replay the tour** to see it again, or **System → Appearance** to switch from Dark to Light or Device.
 
