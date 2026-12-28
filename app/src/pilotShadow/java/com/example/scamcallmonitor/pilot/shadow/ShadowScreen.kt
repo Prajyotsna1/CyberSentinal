@@ -51,23 +51,23 @@ internal fun ShadowScreen(copy: ShadowStrings, again: () -> Unit) {
     }
     if (status.coverage == Coverage.ENDED) {
         Text(s.ended)
-        Button(onClick = again, full) { Text(s.again) }
+        GlowButton(s.again, again)
         return
     }
     if (state.phase == Phase.OFF) {
         Text(copy.off)
-        Button(onClick = policy::walkthrough, full) { Text(copy.learn) }
+        GlowButton(copy.learn, policy::walkthrough)
         return
     }
     if (state.phase == Phase.WALKTHROUGH) {
-        Text(copy.explanation)
-        Button(onClick = policy::enable, full) { Text(copy.enable) }
+        Text(copy.explanation, Modifier.fillMaxWidth().glassPanel().padding(16.dp))
+        GlowButton(copy.enable, policy::enable)
         return
     }
     if (state.warning) {
         ShadowNotice(copy, s, state, policy::tick, trial::keep, trial::close, trial::stop)
     } else {
-        Text(copy.simulation, color = CsColors.Accent, fontWeight = FontWeight.Bold)
+        Text(copy.simulation, color = CsColors.Accent, style = MaterialTheme.typography.titleLarge)
         if (status.coverage == Coverage.CONSENT && state.phase == Phase.ENABLED) {
             Text(s.disclosure)
             Text(s.script)
@@ -92,7 +92,7 @@ internal fun ShadowScreen(copy: ShadowStrings, again: () -> Unit) {
                         playing = true
                         scope.launch { try { trial.play(example) } finally { playing = false } }
                     }
-                    Button(onClick = { play(Example.TRANSFER) }, full) { Text(s.transfer) }
+                    GlowButton(s.transfer, { play(Example.TRANSFER) })
                     OutlinedButton(onClick = { play(Example.ADVICE) }, full) { Text(s.advice) }
                 }
             }

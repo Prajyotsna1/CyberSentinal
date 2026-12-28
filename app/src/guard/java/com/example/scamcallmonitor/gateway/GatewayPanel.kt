@@ -1,5 +1,6 @@
 package com.example.scamcallmonitor.gateway
 
+import com.example.scamcallmonitor.PrivateEditor
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -39,13 +40,14 @@ internal fun GatewayPanel(link: RoutedCall, onWarning: suspend () -> Unit, end: 
             "गेटवे कॉल · इस फ़ोन पर अंग्रेज़ी की जाँच करें? दोनों आवाज़ें गेटवे से आती हैं। Guard आवाज़ या टेक्स्ट सेव नहीं करता। कोड साझा न करें।",
             "गेटवे कॉल · इंग्रजी संभाषण तपासायचे? दोन्ही आवाज गेटवेमधून जातात. Guard आवाज किंवा मजकूर ठेवत नाही. कोड सांगू नका.",
             "Gateway call · English speech check karein? Dono voices gateway se aati hain. Guard audio ya text save nahin karta. Code share na karein."))
-        OutlinedTextField(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
-            singleLine = true, visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            label = { Text(t("Private code", "निजी कोड", "खास कोड", "Private code")) })
-        Button(onClick = { focus.clearFocus(); link.join(code); code = "" }, enabled = code.length == 6) {
-            Text(t("I agree, start checks", "सहमत हूँ, जाँच शुरू करें", "संमती आहे, तपासा", "Sahmat hoon, check karein"))
+        PrivateEditor {
+            OutlinedTextField(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                label = { Text(t("Private code", "निजी कोड", "खास कोड", "Private code")) })
         }
+        GlowButton(t("I agree, start checks", "सहमत हूँ, जाँच शुरू करें", "संमती आहे, तपासा", "Sahmat hoon, check karein"),
+            onClick = { focus.clearFocus(); link.join(code); code = "" }, enabled = code.length == 6)
         return
     }
     val status = when {
@@ -55,11 +57,19 @@ internal fun GatewayPanel(link: RoutedCall, onWarning: suspend () -> Unit, end: 
         link.state == LinkState.ENDED -> t("Gateway call ended.", "गेटवे कॉल समाप्त।", "गेटवे कॉल संपला.", "Gateway call khatam.")
         link.state == LinkState.MISSING_PACK -> t("Checks off. Install Tiny under Offline speech for your next call.",
             "जाँच बंद है। अगली कॉल के लिए Tiny लगाएँ।", "तपासणी बंद. पुढील कॉलसाठी Tiny बसवा.", "Check band hai. Tiny install karein.")
+        link.state == LinkState.UNAVAILABLE && link.loss == Loss.INCOMPLETE -> t(
+            "Some speech was unclear or too long to check. Analysis stopped. Use manual controls.",
+            "बात अस्पष्ट या बहुत लंबी थी। जाँच रुक गई। खुद नियंत्रण करें।",
+            "बोलणे अस्पष्ट किंवा खूप लांब होते. तपासणी थांबली. स्वतः नियंत्रण करा.",
+            "Baat saaf nahin thi ya bahut lambi thi. Check ruk gaya. Manual controls use karein.")
         link.state == LinkState.UNAVAILABLE && link.loss == Loss.DELAY -> t("Speech checks fell behind and stopped. Use manual controls.",
             "आवाज़ की जाँच में देरी हुई और जाँच बंद हो गई। खुद नियंत्रण करें.",
             "आवाज तपासण्यास उशीर झाला. तपासणी थांबली. स्वतः नियंत्रण करा.", "Speech check late hua aur ruk gaya. Manual controls use karein.")
         link.state == LinkState.UNAVAILABLE -> t("Checks unavailable. Use manual controls.",
             "जाँच उपलब्ध नहीं। खुद नियंत्रण करें।", "तपासणी उपलब्ध नाही. स्वतः नियंत्रण करा.", "Check uplabdh nahin hai.")
+        link.state == LinkState.STOPPED && link.loss == Loss.WITHDRAWN -> t(
+            "Consent withdrawn. Analysis stopped.", "सहमति वापस ली गई। जाँच बंद है।",
+            "संमती मागे घेतली. तपासणी थांबली.", "Consent wapas li gayi. Check band hai.")
         link.state == LinkState.STOPPED -> t("Analysis stopped", "जाँच बंद", "तपासणी बंद", "Check band hai")
         link.state != LinkState.LIVE -> t("Waiting for the gateway and consent…", "गेटवे और सहमति की प्रतीक्षा…",
             "गेटवे व संमतीची प्रतीक्षा…", "Gateway aur consent ka intezaar…")

@@ -9,13 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.scamcallmonitor.state.TestMonitor
 import com.example.scamcallmonitor.ui.AppStrings
+import com.example.scamcallmonitor.ui.glassPanel
+import com.example.scamcallmonitor.ui.sentinelBackdrop
+import com.example.scamcallmonitor.ui.GlowButton
 import com.example.scamcallmonitor.ui.CsColors
 import com.example.scamcallmonitor.ui.LocalStrings
 
@@ -41,19 +43,17 @@ internal fun PreviewPanel(title: String, note: String, content: @Composable Colu
     val strings = LocalStrings.current
     var open by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { open = false }
-    Card(colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(note, color = CsColors.TextSecondary)
-            Button(onClick = { open = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(title) }
-        }
+    Column(Modifier.fillMaxWidth().glassPanel().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(note, color = CsColors.TextSecondary)
+        GlowButton(title, { open = true })
     }
     if (open) Dialog(onDismissRequest = { open = false },
         properties = DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)) {
-        Surface(Modifier.fillMaxSize(), color = CsColors.Bg) {
+        Box(Modifier.fillMaxSize().sentinelBackdrop()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(title, Modifier.weight(1f).semantics { heading() }, fontWeight = FontWeight.Bold)
+                    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = { open = false }) { Text(strings.close) }
                 }
                 HorizontalDivider()
@@ -65,3 +65,10 @@ internal fun PreviewPanel(title: String, note: String, content: @Composable Colu
         }
     }
 }
+
+@Composable
+internal fun CallProtectionRows() = com.example.scamcallmonitor.ui.ManualCallLine()
+
+// Manual checks have no runtime permissions. Call exercises manage access only when used.
+@Composable
+internal fun TourAccess(@Suppress("UNUSED_PARAMETER") monitor: TestMonitor) = Unit

@@ -6,17 +6,20 @@ import com.example.scamcallmonitor.detection.UpiRequest
 enum class Source { MANUAL, TEXT, SHARED, QR, OCR, RECORDING, LIVE, PRACTICE, IMPORTED }
 enum class Level { UNABLE, NO_CLEAR_WARNING, CAUTION, DANGER }
 enum class Stage { HOOK, AUTHORITY, PRESSURE, ISOLATION, DEMAND }
-enum class Kind(val stage: Stage? = null) {
+enum class Kind(val stage: Stage? = null, val localOnly: Boolean = false) {
     MESSAGE, PROTECTIVE, PAYMENT_REQUEST, DISCLOSURE,
     REFUND(Stage.HOOK), SCRIPT(Stage.HOOK), CLAIMED_ROLE(Stage.AUTHORITY),
     THREAT(Stage.PRESSURE), URGENCY(Stage.PRESSURE), SECRECY(Stage.ISOLATION),
     GIVE_CODE(Stage.DEMAND), GIVE_PIN(Stage.DEMAND), SEND_MONEY(Stage.DEMAND),
-    SHARE_SCREEN(Stage.DEMAND), PIN_FOR_RECEIPT(Stage.DEMAND), BYPASS_WARNING(Stage.PRESSURE)
+    SHARE_SCREEN(Stage.DEMAND), PIN_FOR_RECEIPT(Stage.DEMAND), BYPASS_WARNING(Stage.PRESSURE),
+    RETURN_PROMISE(Stage.HOOK, true), WITHDRAWAL(Stage.PRESSURE, true), TASK_OFFER(Stage.HOOK, true),
+    JOB_OR_LOAN(Stage.HOOK, true), SAFE_ACCOUNT(Stage.HOOK, true), INVESTMENT_OFFER(Stage.HOOK, true),
+    PRIZE_OFFER(Stage.HOOK, true)
 }
 
 enum class Reason {
     MONEY_OUT, PIN_FOR_RECEIPT, COERCION, SECRET, SCREEN, PAYMENT, MANIPULATION,
-    SCRIPT, UNREADABLE, REVIEW_PAYMENT, UNCERTAIN
+    SCRIPT, UNREADABLE, REVIEW_PAYMENT, UNCERTAIN, ADVANCE_PAYMENT, SAFE_TRANSFER, PROMISE
 }
 
 enum class Cue { OTP, PIN, CVV, CODE }
@@ -48,7 +51,10 @@ data class Evidence(
     val reportedPaise: Long? = null,
     val audioGap: Boolean = false,
     // The surrounding message was readable, but no payment could be extracted from its link(s).
-    val paymentIssue: Limitation? = null
+    val paymentIssue: Limitation? = null,
+    // Optional, in-memory guidance only. Excluded from verdicts, history and reports.
+    val recovery: Set<Exposure> = emptySet(),
+    val uncheckedLink: Boolean = false
 )
 
 data class Decision(
@@ -57,7 +63,7 @@ data class Decision(
     val actions: List<Action>,
     val factIds: List<String>,
     val limitations: List<Limitation>,
-    val ruleVersion: String = "dec-2.5.0"
+    val ruleVersion: String = "dec-2.6.0"
 ) {
     val ruleId get() = reason.name
 }
@@ -65,6 +71,8 @@ data class Decision(
 /** Pure precedence rules. Re-evaluate the remaining items after every removal or intent change. */
 object Detector {
     private val coercion = setOf(Kind.THREAT, Kind.SECRECY, Kind.CLAIMED_ROLE, Kind.URGENCY, Kind.BYPASS_WARNING)
+    private val advancePayment = setOf(Kind.RETURN_PROMISE, Kind.WITHDRAWAL, Kind.TASK_OFFER, Kind.JOB_OR_LOAN,
+        Kind.INVESTMENT_OFFER, Kind.PRIZE_OFFER)
     private val demands = setOf(Kind.GIVE_CODE, Kind.GIVE_PIN, Kind.SEND_MONEY, Kind.SHARE_SCREEN)
 
     fun evaluate(items: List<Evidence>, expectation: PaymentIntent = PaymentIntent.UNSURE): Decision {
@@ -104,6 +112,17 @@ object Detector {
                     cue.range.last < demand.range.first || demand.range.last < cue.range.first
             }
             if (pressure != null) return decision(Level.DANGER, Reason.COERCION, demand, pressure)
+        }
+        // These hooks require a separate payment instruction. A promise alone cannot
+        // turn an unrelated code or screen request into an automatic action.
+        val hook = confirmed.firstOrNull { it.kind == Kind.SAFE_ACCOUNT }
+            ?: confirmed.firstOrNull { it.kind in advancePayment }
+        val transfer = confirmed.firstOrNull { it.kind == Kind.SEND_MONEY }
+        if (hook != null && transfer != null) {
+            val reason = if (hook.kind == Kind.SAFE_ACCOUNT) Reason.SAFE_TRANSFER else Reason.ADVANCE_PAYMENT
+            return decision(Level.DANGER, reason, transfer, hook)
+        }
+        if (demand != null) {
             val reason = when (demand.kind) {
                 Kind.SHARE_SCREEN -> Reason.SCREEN
                 Kind.SEND_MONEY -> Reason.PAYMENT
@@ -112,6 +131,9 @@ object Detector {
             return decision(Level.CAUTION, reason, demand)
         }
         if (cues.size >= 2) return decision(Level.CAUTION, Reason.MANIPULATION, cues[0], cues[1])
+        confirmed.firstOrNull { it.kind == Kind.RETURN_PROMISE || it.kind == Kind.WITHDRAWAL }?.let {
+            return decision(Level.CAUTION, Reason.PROMISE, it)
+        }
         confirmed.firstOrNull { it.kind == Kind.SCRIPT }?.let {
             return decision(Level.CAUTION, Reason.SCRIPT, it)
         }

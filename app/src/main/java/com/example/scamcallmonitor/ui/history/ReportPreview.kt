@@ -14,13 +14,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.scamcallmonitor.detection.PaymentIntent
 import com.example.scamcallmonitor.history.CheckSummary
 import com.example.scamcallmonitor.media.ReportProvider
@@ -70,7 +70,11 @@ internal class Report(summary: CheckSummary, strings: AppStrings) {
                 val paint = TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                     textSize = if (index == 0) 23f else 14f
                     typeface = if (index <= 1) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    color = if (index == 0) 0xffa44412.toInt() else 0xff252322.toInt()
+                    color = when (index) {
+                        0 -> 0xff12397f.toInt()
+                        1 -> 0xff111f40.toInt()
+                        else -> 0xff253650.toInt()
+                    }
                 }
                 val layout = StaticLayout.Builder.obtain(line, 0, line.length, paint, 499)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
@@ -114,22 +118,27 @@ internal fun ReportPreview(summary: CheckSummary, edit: () -> Unit, cancel: () -
     DisposableEffect(report) { onDispose { clear() } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(copy.preview, Modifier.semantics { heading() }, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text(copy.expiry, color = CsColors.TextSecondary)
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                report.lines.forEachIndexed { index, line ->
-                    if (index == 2) HorizontalDivider()
-                    Text(line, fontWeight = if (index < 2) FontWeight.Bold else FontWeight.Normal,
-                        color = if (index == 0) CsColors.Accent else CsColors.TextPrimary)
+        Text(copy.preview, Modifier.semantics { heading(); paneTitle = copy.preview },
+            style = MaterialTheme.typography.headlineSmall)
+        Text(copy.expiry, style = MaterialTheme.typography.bodyMedium, color = CsColors.TextSecondary)
+        Column(Modifier.fillMaxWidth().glassPanel().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            report.lines.forEachIndexed { index, line ->
+                when (index) {
+                    0 -> SectionTitle(line, Icons.Outlined.PictureAsPdf)
+                    1 -> Text(line, style = MaterialTheme.typography.titleMedium)
+                    else -> {
+                        HorizontalDivider()
+                        Text(line, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
         }
-        if (failed) Text(copy.shareFailure, color = CsColors.Danger)
+        if (failed) Text(copy.shareFailure, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = CsColors.Danger)
         OutlinedButton(edit, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(strings.change)
         }
-        Button(onClick = {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        GlowButton(copy.sharePdf, icon = Icons.Outlined.Share, onClick = {
             if (!busy) {
                 busy = true
                 failed = false
@@ -147,7 +156,7 @@ internal fun ReportPreview(summary: CheckSummary, edit: () -> Unit, cancel: () -
                     }
                 }
             }
-        }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(copy.sharePdf) }
+        }, enabled = !busy)
         TextButton(cancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(strings.cancel) }
     }
 }

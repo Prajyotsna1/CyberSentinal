@@ -1,0 +1,42 @@
+{
+  "apk_sha256": "08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7",
+  "test_sha256": "28cbc9b463505f354778045f3ca60ae3b0e19ac3ea1150f9f7c4263ab13bab59",
+  "suite_repeat": {
+    "com.example.scamcallmonitor.Build51FlowTest": 4,
+    "com.example.scamcallmonitor.Build54AccessibilityTest": 2,
+    "com.example.scamcallmonitor.Build54PrivacyTest": 2,
+    "com.example.scamcallmonitor.Build54UpgradeTest": 1,
+    "com.example.scamcallmonitor.CheckInTest": 4,
+    "com.example.scamcallmonitor.CheckerAccessibilityTest": 2,
+    "com.example.scamcallmonitor.DataControlsTest": 1,
+    "com.example.scamcallmonitor.HelpNowTest": 8,
+    "com.example.scamcallmonitor.HomeCheckTest": 6,
+    "com.example.scamcallmonitor.LocalHistoryTest": 12,
+    "com.example.scamcallmonitor.MultilingualTest": 1,
+    "com.example.scamcallmonitor.PickerTest": 5,
+    "com.example.scamcallmonitor.PracticeAccessibilityTest": 2,
+    "com.example.scamcallmonitor.PracticeFlowTest": 3,
+    "com.example.scamcallmonitor.PreviewPrivacyTest": 3,
+    "com.example.scamcallmonitor.QrTest": 2,
+    "com.example.scamcallmonitor.SetupAndDemoTest": 4,
+    "com.example.scamcallmonitor.ShareIntakeTest": 6,
+    "com.example.scamcallmonitor.accounts.SummaryImportTest": 2,
+    "com.example.scamcallmonitor.media.AudioFileTest": 3,
+    "com.example.scamcallmonitor.media.FileCohortTest": 1,
+    "com.example.scamcallmonitor.media.HinglishEvaluationTest": 2,
+    "com.example.scamcallmonitor.media.IndicWordsTest": 6,
+    "com.example.scamcallmonitor.media.OcrPackTest": 1,
+    "com.example.scamcallmonitor.media.ReportTest": 2,
+    "com.example.scamcallmonitor.media.ReviewFlowTest": 6,
+    "com.example.scamcallmonitor.media.ScreenshotFlowTest": 7,
+    "com.example.scamcallmonitor.media.VoiceEvaluationTest": 2,
+    "com.example.scamcallmonitor.screening.ScreeningTest": 3
+  },
+  "home_tests": [
+    6,
+    6,
+    6
+  ],
+  "dialog_tests": 4,
+  "details_cycles": 18
+}

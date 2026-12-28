@@ -152,6 +152,9 @@ object EvidenceReader {
             val firstQuote = safe.indices.first { safe[it] != clean[it] }
             add(Kind.PROTECTIVE, firstQuote..firstQuote)
         }
+        val manual = source == Source.TEXT || source == Source.SHARED ||
+            source == Source.OCR || source == Source.RECORDING
+        val offline = manual || source == Source.PRACTICE
         var scriptChecks = 0
         fun clause(start: Int, end: Int) {
             val original = safe.substring(start, end)
@@ -162,7 +165,7 @@ object EvidenceReader {
                 postalPin.replace(compact) { " ".repeat(it.value.length) } else compact
             val words = publicCode.replace(cleaned) { " ".repeat(it.value.length) }
             // Track original indices even when a pasted message contains extra spacing.
-            fun span(match: MatchResult, range: IntRange = match.range): IntRange {
+            fun span(range: IntRange): IntRange {
                 if (words.length == original.length) return start + range.first..start + range.last
                 var pos = 0
                 var from = start
@@ -176,9 +179,9 @@ object EvidenceReader {
             val credential = code.find(words)
             val pinMatch = pin.find(words)
             val secret = pinMatch ?: credential
-            val isolation = secrecy.find(words)
+            val isolation = secrecy.find(words) ?: if (offline) ScenarioReader.isolation.find(words) else null
             outcome.find(words)?.let {
-                add(Kind.DISCLOSURE, span(it))
+                add(Kind.DISCLOSURE, span(it.range))
                 return
             }
             // A refusal to disclose a code is different from an instruction to hide the call.
@@ -187,20 +190,26 @@ object EvidenceReader {
                 separateRequest.containsMatchIn(words.substring(isolation.range.last + 1)))
             val context = if (isolated) words.replaceRange(isolation.range, " ") else words
             val body = context.replaceFirst(alertPrefix, "").replaceFirst(reassurance, "")
-            if (negative.containsMatchIn(body) || (adviceContext.containsMatchIn(body) && !overrideWarning.containsMatchIn(context))) {
+            // "To avoid cancellation" is a stated consequence, unlike "avoid sharing a code".
+            val penalty = if (offline && secret != null) ScenarioReader.avoidPenalty.find(words, secret.range.last + 1) else null
+            val refusal = if (penalty != null) body.replace(penalty.value, " ") else body
+            if (negative.containsMatchIn(refusal) || (offline && ScenarioReader.protective.containsMatchIn(body)) ||
+                (adviceContext.containsMatchIn(refusal) && !overrideWarning.containsMatchIn(context))) {
                 add(Kind.PROTECTIVE, start until end)
                 return
             }
-            isolation?.let { add(Kind.SECRECY, span(it)) }
-            role.find(words)?.let { add(Kind.CLAIMED_ROLE, span(it)) }
-            overrideWarning.find(words)?.let { add(Kind.BYPASS_WARNING, span(it)) }
+            isolation?.let { add(Kind.SECRECY, span(it.range)) }
+            role.find(words)?.let { add(Kind.CLAIMED_ROLE, span(it.range)) }
+            overrideWarning.find(words)?.let { add(Kind.BYPASS_WARNING, span(it.range)) }
             // Media review masks digits before scoring. Preserve deadline syntax without
             // interpreting hidden codes as amounts or recovering any original digits.
             val timing = if (source == Source.OCR || source == Source.RECORDING) words.replace('•', '0') else words
-            urgency.find(timing)?.let { add(Kind.URGENCY, span(it)) }
-            threat.find(words)?.let { add(Kind.THREAT, span(it)) }
-            val receipt = refund.find(words)
-            receipt?.let { add(Kind.REFUND, span(it)) }
+            urgency.find(timing)?.let { add(Kind.URGENCY, span(it.range)) }
+            threat.find(words)?.let { add(Kind.THREAT, span(it.range)) }
+            penalty?.let { add(Kind.THREAT, span(it.range)) }
+            if (offline) ScenarioReader.signals(words) { kind, range -> add(kind, span(range)) }
+            val receipt = refund.find(words) ?: if (offline) ScenarioReader.receipt.find(words) else null
+            receipt?.let { add(Kind.REFUND, span(it.range)) }
             val ask = request.findAll(words).firstOrNull {
                 secret != null && kotlin.math.abs(it.range.first - secret.range.first) < 80 &&
                     (!isolated || it.range.first !in isolation.range)
@@ -210,9 +219,13 @@ object EvidenceReader {
             } ?: marathiQuestion.findAll(words).firstOrNull {
                 secret != null && it.range.first in secret.range.last..(secret.range.last + 40) &&
                     marathiAddress.containsMatchIn(words.take(secret.range.first))
-            }
+            } ?: if (offline && secret != null) {
+                ScenarioReader.request.findAll(words).firstOrNull {
+                    kotlin.math.abs(it.range.first - secret.range.first) < 80
+                }
+            } else null
             if (pinMatch != null && receipt != null && (ask != null || requirement.containsMatchIn(words))) {
-                add(Kind.PIN_FOR_RECEIPT, span(pinMatch), Cue.PIN)
+                add(Kind.PIN_FOR_RECEIPT, span(pinMatch.range), Cue.PIN)
             } else if (secret != null && ask != null) {
                 val cue = when {
                     pinMatch != null -> Cue.PIN
@@ -220,23 +233,30 @@ object EvidenceReader {
                     secret.value.startsWith("सी") || secret.value.replace(" ", "") == "cvv" -> Cue.CVV
                     else -> Cue.CODE
                 }
-                add(if (pinMatch != null) Kind.GIVE_PIN else Kind.GIVE_CODE, span(secret), cue)
+                add(if (pinMatch != null) Kind.GIVE_PIN else Kind.GIVE_CODE, span(secret.range), cue)
             }
-            money.find(words)?.let { add(Kind.SEND_MONEY, span(it)) }
-            urgentTransfer.find(words)?.let { add(Kind.SEND_MONEY, span(it, requireNotNull(it.groups[1]).range)) }
-            remote.find(words)?.let { add(Kind.SHARE_SCREEN, span(it)) }
+            money.find(words)?.let { add(Kind.SEND_MONEY, span(it.range)) }
+            urgentTransfer.find(words)?.let { add(Kind.SEND_MONEY, span(requireNotNull(it.groups[1]).range)) }
+            remote.find(words)?.let { add(Kind.SHARE_SCREEN, span(it.range)) }
             // A model can corroborate a known script, never manufacture a demand or coercion.
-            if (Kind.SCRIPT !in facts && scriptChecks < 4) script.find(words)?.let {
-                scriptChecks++
-                if (supportsScript(words)) add(Kind.SCRIPT, span(it))
+            if (Kind.SCRIPT !in facts && scriptChecks < 4) {
+                val pattern = script.find(words) ?: if (offline) ScenarioReader.paidEngagement.find(words) else null
+                if (pattern != null && !(offline && ScenarioReader.routineNotice.containsMatchIn(words))) {
+                    scriptChecks++
+                    if (supportsScript(words)) add(Kind.SCRIPT, span(pattern.range))
+                }
             }
         }
         var start = 0
-        boundary.findAll(safe).forEach {
+        // Keep 10,000 and 1,00,000 together without changing the text or its offsets.
+        val delimiters = if (offline) ScenarioReader.amountSeparator.replace(safe, " ") else safe
+        boundary.findAll(delimiters).forEach {
             clause(start, it.range.first)
             start = it.range.last + 1
         }
         clause(start, safe.length)
-        return Evidence(id, source, facts.values.toList(), payment = payment, paymentIssue = issue)
+        return Evidence(id, source, facts.values.toList(), payment = payment, paymentIssue = issue,
+            recovery = if (manual) RecoveryReader.read(clean) else emptySet(),
+            uncheckedLink = manual && withoutUrls != normalized)
     }
 }

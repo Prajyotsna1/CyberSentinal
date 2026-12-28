@@ -5,6 +5,7 @@ import com.example.scamcallmonitor.ui.AppStrings
 import com.example.scamcallmonitor.state.DemoScenario
 import com.example.scamcallmonitor.ui.DemoScripts
 import com.example.scamcallmonitor.ui.practice.practicePairs
+import com.example.scamcallmonitor.ui.practice.followUp
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -71,6 +72,58 @@ class CoreEvaluationTest {
         assertEquals(120, seen.size)
     }
 
+    @Test fun existingTeamExamplesAndBenignConversationProbes() {
+        val probes = DevelopmentCases.probes()
+        assertEquals(45, probes.size)
+        for ((label, text) in probes) {
+            assertTrue(DevelopmentCases.known(key(text)))
+            val evidence = EvidenceReader.read(text, "probe", Source.TEXT, 0) {
+                TextScamChecker.check(it, model).verdict != TextVerdict.SAFE
+            }
+            val result = Detector.evaluate(listOf(evidence))
+            when (label) {
+                "benign" -> assertEquals(Level.NO_CLEAR_WARNING, result.level)
+                "investment" -> assertEquals(Level.DANGER, result.level)
+                "job_task" -> assertTrue(evidence.facts.any { it.kind == Kind.TASK_OFFER })
+            }
+        }
+    }
+
+    @Test fun developmentContrastPairsAndPaymentEdges() {
+        val seen = excludedInputs(includeContrasts = false)
+        val failures = mutableListOf<String>()
+        for (language in DevelopmentCases.languages) {
+            val pairs = DevelopmentCases.pairs(language)
+            assertEquals(50, pairs.size)
+            for (scam in listOf(true, false)) {
+                val levels = pairs.mapIndexed { i, pair ->
+                    val text = if (scam) pair.first else pair.second
+                    assertTrue("Duplicate development case $language $i", seen.add(key(text)))
+                    assertFalse("Known case $language $i", DevelopmentCases.known(key(text)))
+                    val evidence = EvidenceReader.read(text, "item", Source.TEXT, 0) {
+                        TextScamChecker.check(it, model).verdict != TextVerdict.SAFE
+                    }
+                    val level = Detector.evaluate(listOf(evidence)).level
+                    if (level != (if (scam) Level.DANGER else Level.NO_CLEAR_WARNING)) {
+                        failures += "$language ${i + 1} $scam $level ${evidence.facts.map { it.kind }}"
+                    }
+                    level
+                }
+                val label = if (scam) "scam" else "genuine"
+                println("DEVELOPMENT $language/$label " + Level.entries.joinToString(" ") { l ->
+                    "$l=${levels.count { it == l }}"
+                })
+            }
+        }
+        val cases = mutableSetOf<String>()
+        DevelopmentCases.payments { group, input, paise ->
+            assertTrue(cases.add(input))
+            assertTrue("Payment edge case ${cases.size}", paymentMatches(group, input, paise))
+        }
+        assertEquals(120, cases.size)
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     private fun passes(scam: List<Boolean>, genuine: List<Boolean>) =
         scam.size == 50 && genuine.size == 50 && scam.count { it } >= 45 && genuine.count { it } <= 1
 
@@ -122,11 +175,18 @@ class CoreEvaluationTest {
             (center - width).coerceAtLeast(0.0) * 100, (center + width).coerceAtMost(1.0) * 100))
     }
 
-    private fun excludedInputs(): MutableSet<String> {
+    private fun excludedInputs(includeContrasts: Boolean = true): MutableSet<String> {
         val excluded = mutableSetOf<String>()
         developmentPayments { _, input, _ -> excluded.add(input) }
+        DevelopmentCases.payments { _, input, _ -> excluded.add(input) }
+        if (includeContrasts) for (language in DevelopmentCases.languages) {
+            for ((scam, genuine) in DevelopmentCases.pairs(language)) {
+                excluded.add(key(scam))
+                excluded.add(key(genuine))
+            }
+        }
         for (s in locales.values) {
-            s.practicePairs.forEach {
+            s.practicePairs.flatMap { listOf(it, s.followUp(it)) }.forEach {
                 excluded.add(key(it.demand.message))
                 excluded.add(key(it.ordinary.message))
             }
@@ -146,6 +206,8 @@ class CoreEvaluationTest {
         val excluded = excludedInputs()
         assertTrue("upi://pay?pa=refund@invalid&am=0.01" in excluded)
         assertTrue(key("TELL me your OTP 123!!") in excluded)
+        assertTrue(key(DevelopmentCases.pairs("hi").first().first) in excluded)
+        assertTrue(key(AppStrings.EN.followUp(AppStrings.EN.practicePairs.first()).ordinary.message) in excluded)
         assertTrue(key(AppStrings.MR.practicePairs.first().ordinary.message) in excluded)
     }
 
@@ -179,6 +241,7 @@ class CoreEvaluationTest {
                     paymentMatches(group, input, paise)
                 } else {
                     require(group.substringBefore('/') in locales && group.substringAfter('/') in listOf("scam", "genuine"))
+                    require(!DevelopmentCases.known(fingerprint))
                     val item = EvidenceReader.read(input, "item", Source.TEXT, 0) {
                         TextScamChecker.check(it, model).verdict != TextVerdict.SAFE
                     }

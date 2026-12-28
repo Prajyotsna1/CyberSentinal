@@ -9,3 +9,9 @@ internal fun SettingsScreen(monitor: TestMonitor, testControls: @Composable () -
     MonitoringSettings(monitor.status.collectAsState().value, monitor::setConsent, false,
         setupAvailable = monitor.setupAvailable, testControls = testControls, protection = protection) {}
 }
+
+@Composable
+internal fun CallProtectionRows() {
+    ScreeningLine()
+    com.example.scamcallmonitor.ui.ManualCallLine()
+}

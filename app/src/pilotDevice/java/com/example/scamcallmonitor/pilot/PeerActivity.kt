@@ -1,11 +1,11 @@
 package com.example.scamcallmonitor.pilot
 
+import com.example.scamcallmonitor.PrivateEditor
+import com.example.scamcallmonitor.protectPrivateWindow
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
-import android.view.View
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -48,14 +48,11 @@ class PeerActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        protectPrivateWindow()
         AppLanguageState.init(this)
         setContent {
             SaffronTheme {
-                Surface(Modifier.fillMaxSize(), color = CsColors.Bg) {
+                Box(Modifier.fillMaxSize().sentinelBackdrop()) {
                     val scroll = rememberScrollState()
                     val view by PeerService.view.collectAsState()
                     LaunchedEffect(view.link, view.stopped, view.warnings, view.localConsent) {
@@ -78,8 +75,7 @@ class PeerActivity : ComponentActivity() {
         val t = strings::copyFor
         val s = remember(strings) { PilotStrings(strings) }
         val call = PeerService.current
-        Text(t("Private test call", "निजी परीक्षण कॉल", "खास चाचणी कॉल", "Private test call"),
-            Modifier.semantics { heading() }, fontWeight = FontWeight.Bold)
+        ScreenTitle(t("Private test call", "निजी परीक्षण कॉल", "खास चाचणी कॉल", "Private test call"))
         if (state.link in listOf(Link.IDLE, Link.ENDED, Link.FAILED)) {
             if (state.link == Link.FAILED) Text(t("Call unavailable or interrupted. Check both devices and use new invitations.",
                 "कॉल उपलब्ध नहीं या कट गई। दोनों फ़ोन जाँचें और नए आमंत्रण लें।",
@@ -87,7 +83,8 @@ class PeerActivity : ComponentActivity() {
                 "Call nahin lagi ya kat gayi. Dono phone check karein aur naye invites lein."), color = CsColors.Warn)
             if (state.link == Link.ENDED) Text(s.ended)
             AutoControls(state, call)
-            Join()
+            Column(Modifier.fillMaxWidth().glassPanel().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) { Join() }
             TextButton(onClick = { finish() }) { Text(strings.close) }
             return
         }
@@ -187,9 +184,15 @@ class PeerActivity : ComponentActivity() {
             "सिर्फ़ आंतरिक परीक्षण। जुड़ने पर माइक से एन्क्रिप्टेड कॉल शुरू होगी। दूसरा परीक्षक और सर्वर आपका नेटवर्क पता देख सकते हैं। जाँच अलग है।",
             "फक्त अंतर्गत चाचणी. सामील झाल्यावर माइकद्वारे एन्क्रिप्टेड कॉल सुरू होईल. दुसरा परीक्षक व सर्व्हर तुमचा नेटवर्क पत्ता पाहू शकतात. तपासणी वेगळी आहे.",
             "Sirf internal test. Join se mic ke saath encrypted call lagegi. Doosra tester aur server network address dekh sakte hain. Jaanch alag hai."))
-        OutlinedTextField(token, { if (it.length <= 34) token = it.trim() },
-            label = { Text(t("Invitation", "आमंत्रण", "आमंत्रण", "Invite")) },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
+        PrivateEditor {
+            OutlinedTextField(token, { if (it.length <= 34) token = it.trim() },
+                modifier = Modifier.fillMaxWidth(),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                label = { Text(t("Invitation", "आमंत्रण", "आमंत्रण", "Invite")) },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    autoCorrectEnabled = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
+        }
         Button(onClick = {
             if (!PeerService.permitted(this)) {
                 access.launch(buildList {
@@ -200,7 +203,7 @@ class PeerActivity : ComponentActivity() {
                 PeerService.join(this, Invitation(token))
                 token = ""
             }
-        }, enabled = Invitation.valid(token)) {
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = Invitation.valid(token)) {
             Text(if (granted) t("Join call", "कॉल से जुड़ें", "कॉलमध्ये सामील व्हा", "Call join karein")
                 else t("Allow microphone and call alerts", "माइक और कॉल अलर्ट की अनुमति दें", "माइक व कॉल सूचना चालू करा", "Mic aur call alerts allow karein"))
         }

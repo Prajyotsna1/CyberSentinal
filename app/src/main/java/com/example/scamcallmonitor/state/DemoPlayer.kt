@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 
 /** Only synthetic caller lines feed the shared detector. No phone, storage or outbound adapters. */
 internal class DemoPlayer {
+    companion object { const val LINE_SECONDS = 3 }
+
     private val frames = MutableStateFlow(UiMonitorState())
     val state = frames.asStateFlow()
     private var playback: Job? = null
@@ -40,7 +42,7 @@ internal class DemoPlayer {
         frames.value = UiMonitorState(scenario = scenario, check = session)
         playback = scope.launch {
             for ((index, line) in script.withIndex()) {
-                repeat(3) {
+                repeat(LINE_SECONDS) {
                     delay(1000)
                     frames.value = state.value.copy(elapsedSeconds = state.value.elapsedSeconds + 1)
                 }

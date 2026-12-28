@@ -37,16 +37,16 @@ internal fun DeviceTools(guard: Boolean = false) {
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
-    Card {
+    Box(Modifier.fillMaxWidth().glassPanel()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (guard) {
-                Text(strings.copyFor("SIM call controls", "सिम कॉल नियंत्रण", "सिम कॉल नियंत्रण", "SIM call controls"))
+                Text(strings.copyFor("SIM call controls", "सिम कॉल नियंत्रण", "सिम कॉल नियंत्रण", "SIM call controls"), style = MaterialTheme.typography.titleLarge)
                 Text(strings.copyFor("As your default phone, Guard handles incoming and ongoing calls. Direct SIM calls use caller information only.",
                     "डिफ़ॉल्ट फ़ोन बनने पर Guard कॉल संभालेगा। सीधी सिम कॉल में सिर्फ़ कॉलर की जानकारी उपलब्ध है।",
                     "डीफॉल्ट फोन म्हणून Guard कॉल हाताळेल. थेट सिम कॉलवर फक्त कॉलरची माहिती मिळते.",
                     "Default phone banne par Guard calls sambhalega. Direct SIM par sirf caller ki jaankari milti hai."))
             } else {
-                Text(strings.copyFor("Device test · Real calls", "डिवाइस परीक्षण · असली कॉल", "फोन चाचणी · खरे कॉल", "Device test · Asli calls"))
+                Text(strings.copyFor("Device test · Real calls", "डिवाइस परीक्षण · असली कॉल", "फोन चाचणी · खरे कॉल", "Device test · Asli calls"), style = MaterialTheme.typography.titleLarge)
                 Text(strings.copyFor("Selecting this test app as your default phone replaces incoming and ongoing call controls. Use a test phone only. Call audio is unavailable.",
                     "डिफ़ॉल्ट फ़ोन चुनने पर यह ऐप कॉल के बटन बदलता है। सिर्फ़ परीक्षण फ़ोन पर आज़माएँ। कॉल की आवाज़ उपलब्ध नहीं है।",
                     "डीफॉल्ट फोन निवडल्यावर हे ॲप कॉलची बटणे बदलते. फक्त चाचणी फोनवर वापरा. कॉलचा आवाज उपलब्ध नाही.",

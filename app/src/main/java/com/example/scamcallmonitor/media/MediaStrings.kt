@@ -12,7 +12,7 @@ internal class MediaStrings(private val s: AppStrings) {
 
     val title = local("Screenshot text", "स्क्रीनशॉट का टेक्स्ट", "स्क्रीनशॉटमधील मजकूर", "Screenshot ka text")
     val audioTitle = local("Audio file", "ऑडियो फ़ाइल", "ऑडिओ फाइल", "Audio file")
-    val audioPick = local("Check an audio file", "ऑडियो जाँचें", "ऑडिओ तपासा", "Audio check karein")
+    val audioPick = local("Audio file", "ऑडियो फ़ाइल", "ऑडिओ फाइल", "Audio file")
     val audioSource = local("Reviewed audio", "जाँचा गया ऑडियो", "तपासलेला ऑडिओ", "Check kiya audio")
     val partialAudio = local("Reviewed audio · incomplete", "जाँचा गया ऑडियो · अधूरा", "तपासलेला ऑडिओ · अपूर्ण", "Check kiya audio · adhoora")
     val partialHint = local("Only some words were recognized. Even “never” may be missing. Listen to the original and correct each line before confirming.",
@@ -57,7 +57,7 @@ internal class MediaStrings(private val s: AppStrings) {
         "रकम सुधारें या हटाएँ। इससे भुगतान की पुष्टि नहीं होती। सारांश में रकम नहीं जाएगी।",
         "रक्कम दुरुस्त करा किंवा पुसा. याने पेमेंट सिद्ध होत नाही. सारांशात रक्कम जाणार नाही.",
         "Amount sudhaarein ya mita dein. Isse payment verify nahi hota. Summary mein yeh nahi jaayega.")
-    val pick = local("Check a screenshot", "स्क्रीनशॉट जाँचें", "स्क्रीनशॉट तपासा", "Screenshot check karein")
+    val pick = local("Screenshot", "स्क्रीनशॉट", "स्क्रीनशॉट", "Screenshot")
     val source = local("Reviewed screenshot", "जाँचा गया स्क्रीनशॉट", "तपासलेला स्क्रीनशॉट", "Check kiya screenshot")
     val language = local("English", "अंग्रेज़ी", "इंग्रजी", "English")
     val size = "$language · 4.1 MB · v${EnglishPack.VERSION}"
@@ -68,7 +68,7 @@ internal class MediaStrings(private val s: AppStrings) {
     val import = local("Import pack", "पैक जोड़ें", "पॅक जोडा", "Pack jodein")
     val remove = local("Remove pack", "पैक हटाएँ", "पॅक काढा", "Pack hataayein")
     val installed = local("Installed on this device", "इस फ़ोन पर उपलब्ध है", "या फोनवर उपलब्ध आहे", "Is phone par installed hai")
-    val absent = local("No working pack", "पैक उपलब्ध नहीं है", "पॅक उपलब्ध नाही", "Pack available nahi hai")
+    val absent = local("Pack unavailable", "पैक उपलब्ध नहीं है", "पॅक उपलब्ध नाही", "Pack available nahi hai")
     val packError = local("Couldn’t verify the pack. Check the version and available space. You can still paste a message.",
         "पैक की जाँच नहीं हुई। संस्करण और खाली जगह जाँचें। आप मैसेज पेस्ट कर सकते हैं।",
         "पॅक तपासता आला नाही. आवृत्ती आणि मोकळी जागा तपासा. संदेश पेस्ट करू शकता.",

@@ -1,11 +1,12 @@
 package com.example.scamcallmonitor.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scamcallmonitor.detection.PaymentIntent
@@ -32,9 +33,12 @@ internal fun PaymentDetails(request: UpiRequest) {
             "₹" + format.format(BigDecimal.valueOf(amount, 2))
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(s.title, color = CsColors.Accent, fontWeight = FontWeight.SemiBold)
-        Text(formatted ?: s.missingAmount, color = CsColors.TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth().glassPanel(CsColors.Safe, vivid = true)
+        .padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SectionTitle(s.title, Icons.Outlined.AccountBalanceWallet, CsColors.Safe)
+        Text(formatted ?: s.missingAmount, color = CsColors.TextPrimary,
+            style = if (formatted == null) MaterialTheme.typography.titleMedium else
+                MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"))
         Text("${s.payee} ${request.maskedPayee}", color = CsColors.TextSecondary, fontSize = 14.sp)
     }
 }
@@ -42,9 +46,10 @@ internal fun PaymentDetails(request: UpiRequest) {
 @Composable
 internal fun PaymentReview(request: UpiRequest, intent: PaymentIntent, onIntent: (PaymentIntent) -> Unit) {
     val s = LocalStrings.current.payment
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PaymentDetails(request)
-        Text(s.question, color = CsColors.TextPrimary)
+        Text(s.question, Modifier.semantics { heading() }, color = CsColors.TextPrimary,
+            style = MaterialTheme.typography.titleMedium)
         PaymentChoices(intent, onIntent)
     }
 }
@@ -52,24 +57,13 @@ internal fun PaymentReview(request: UpiRequest, intent: PaymentIntent, onIntent:
 @Composable
 internal fun PaymentChoices(intent: PaymentIntent, onIntent: (PaymentIntent) -> Unit) {
     val s = LocalStrings.current.payment
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PaymentIntent.entries.forEach { option ->
-            val label = when (option) {
-                PaymentIntent.PAY -> s.pay
-                PaymentIntent.RECEIVE -> s.receive
-                PaymentIntent.UNSURE -> s.unsure
-            }
-            FilterChip(
-                selected = option == intent,
-                onClick = { onIntent(option) },
-                modifier = Modifier.heightIn(min = 48.dp),
-                label = { Text(label) },
-                colors = FilterChipDefaults.filterChipColors(
-                    labelColor = CsColors.TextPrimary,
-                    selectedContainerColor = CsColors.Accent,
-                    selectedLabelColor = CsColors.OnAccent
-                )
-            )
+    val options = PaymentIntent.entries
+    val labels = options.map {
+        when (it) {
+            PaymentIntent.PAY -> s.pay
+            PaymentIntent.RECEIVE -> s.receive
+            PaymentIntent.UNSURE -> s.unsure
         }
     }
+    GlassSegments(labels, options.indexOf(intent), role = Role.RadioButton) { onIntent(options[it]) }
 }

@@ -1,5 +1,6 @@
 package com.example.scamcallmonitor.phone
 
+import com.example.scamcallmonitor.protectPrivateWindow
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
@@ -7,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.telecom.TelecomManager
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -18,9 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.scamcallmonitor.ui.*
 import com.example.scamcallmonitor.ui.settings.copyFor
 
@@ -38,14 +36,14 @@ internal fun requestedDigits(request: Intent): String {
 class DialActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        protectPrivateWindow()
         AppLanguageState.init(this)
         val digits = if (savedInstanceState == null) requestedDigits(intent) else ""
         setIntent(Intent(this, DialActivity::class.java))
         val owner = ownsPhone()
         setContent {
             SaffronTheme {
-                Surface(Modifier.fillMaxSize(), color = CsColors.Bg) {
+                Box(Modifier.fillMaxSize().sentinelBackdrop()) {
                     DialPad(digits, owner) { value ->
                         if (ownsPhone() == owner && submit(value, owner)) { finish(); true } else false
                     }
@@ -86,23 +84,24 @@ internal fun DialPad(initial: String, owner: Boolean, submit: (String) -> Boolea
     }
     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(s.dialPad, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(digits.ifEmpty { "—" }, fontSize = 26.sp)
+        ScreenTitle(s.dialPad)
+        Text(digits.ifEmpty { "—" }, Modifier.fillMaxWidth().glassPanel().padding(18.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"))
         Pad(false) { digit ->
             val next = digits + digit
             if (next == "+" || dialable(next)) digits = next
         }
         TextButton(onClick = { digits = digits.dropLast(1) }, enabled = digits.isNotEmpty()) { Text(strings.delete) }
         if (failed) Text(s.unavailable, color = CsColors.Warn)
-        Button(onClick = {
-            if (owner && activity?.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-                permission.launch(Manifest.permission.CALL_PHONE)
-            } else if (!sent && dialable(digits)) {
-                sent = submit(digits)
-                failed = !sent
-            }
-        }, enabled = !sent && dialable(digits), modifier = Modifier.fillMaxWidth()) {
-            Text(if (owner) strings.copyFor("Place call", "कॉल करें", "कॉल करा", "Call karein") else s.open)
-        }
+        GlowButton(if (owner) strings.copyFor("Place call", "कॉल करें", "कॉल करा", "Call karein") else s.open,
+            onClick = {
+                if (owner && activity?.checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+                    permission.launch(Manifest.permission.CALL_PHONE)
+                } else if (!sent && dialable(digits)) {
+                    sent = submit(digits)
+                    failed = !sent
+                }
+            }, enabled = !sent && dialable(digits))
     }
 }

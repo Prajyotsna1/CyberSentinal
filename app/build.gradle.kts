@@ -20,8 +20,21 @@ androidComponents.beforeVariants { variant ->
         variant.enable = false
     } else if (!accountSandbox && variant.buildType == "release" &&
         variant.flavorName in listOf("standard", "connected", "guard")) {
+        // Only the two direct APKs have completed shrinker qualification.
+        if (variant.flavorName in listOf("standard", "connected")) {
+            variant.isMinifyEnabled = true
+            variant.shrinkResources = true
+        }
         // M7 runs the checker and screening suites against the consumer release variants.
         variant.hostTests.getValue(HostTestBuilder.UNIT_TEST_TYPE).enable = true
+    }
+}
+// Only the two direct-APK candidates enter production review. Debug builds
+// keep their preview labels and use the existing local development key.
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    if (variant.flavorName in listOf("standard", "connected")) {
+        val name = if (variant.flavorName == "standard") "1.31.0" else "1.31.0-connected"
+        variant.outputs.forEach { it.versionName.set(name) }
     }
 }
 if (deviceCalls) layout.buildDirectory.set(layout.projectDirectory.dir("build/deviceCalls"))
@@ -34,7 +47,7 @@ if (accountSandbox) {
 
 android {
     namespace = "com.example.scamcallmonitor"
-    compileSdk = 36
+    compileSdk = 37
 
     ndkVersion = "28.2.13676358"
     externalNativeBuild.cmake {
@@ -51,8 +64,8 @@ android {
         minSdk = 31
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 44
-        versionName = "1.19.0-dec-preview"
+        versionCode = 56
+        versionName = "1.31.0-dec-preview"
         ndk { abiFilters.add("arm64-v8a") }
     }
 
@@ -70,8 +83,7 @@ android {
         create("guard") {
             dimension = "track"
             applicationIdSuffix = ".guard"
-            versionCode = 50
-            versionName = "1.25.0-guard"
+            versionName = "1.31.0-guard"
         }
         create("lab") {
             dimension = "track"
@@ -84,8 +96,8 @@ android {
                 applicationIdSuffix = if (deviceCalls) ".$track.device" else ".$track"
                 when {
                     deviceCalls -> {
-                        versionCode = if (track == "pilot") 49 else 47
-                        versionName = if (track == "pilot") "1.24.0-dec-device-pilot" else "1.22.0-dec-device-$track"
+                        versionCode = if (track == "pilot") 56 else 47
+                        versionName = if (track == "pilot") "1.31.0-dec-device-pilot" else "1.22.0-dec-device-$track"
                     }
                     track == "pilot" -> {
                         versionCode = 48
@@ -188,6 +200,9 @@ android {
     // Reuse the four synthetic WAVs, without compiling any Lab classes.
     sourceSets.getByName("pilot").assets.directories.add("src/lab/assets/exercise")
 
+    // Only the instrumentation APK sees the same synthetic contrasts as the JVM runner.
+    sourceSets.getByName("androidTest").assets.directories.add("src/test/resources/build53/messages")
+
     // Keep historical pure regression tests without packaging old clients or export paths.
     sourceSets.getByName("test").kotlin.directories.add("src/legacy/pure")
 
@@ -200,7 +215,6 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -333,6 +347,7 @@ dependencies {
     // Compose Core
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.material3)

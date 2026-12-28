@@ -12,3 +12,10 @@ internal fun SettingsScreen(monitor: TestMonitor, testControls: @Composable () -
     MonitoringSettings(monitor.status.collectAsState().value, monitor::setConsent, false,
         setupAvailable = monitor.setupAvailable, testControls = testControls) {}
 }
+
+@Composable
+internal fun CallProtectionRows() = com.example.scamcallmonitor.ui.ManualCallLine()
+
+// Manual checks have no runtime permissions. Call exercises manage access only when used.
+@Composable
+internal fun TourAccess(@Suppress("UNUSED_PARAMETER") monitor: TestMonitor) = Unit

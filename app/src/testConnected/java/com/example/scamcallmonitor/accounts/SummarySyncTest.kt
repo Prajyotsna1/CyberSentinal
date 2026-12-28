@@ -154,6 +154,16 @@ class SummarySyncTest {
         assertThrows(IllegalArgumentException::class.java) { SyncSummary.review(incomplete, 1) }
     }
 
+    @Test fun localScenarioLabelsAreExcludedInBothDirections() {
+        for (kind in Kind.entries.filter { it.localOnly }) {
+            val local = row.copy(readings = row.readings + Reading(1, Source.TEXT, kind))
+            assertThrows(IllegalArgumentException::class.java) { SyncSummary.review(local, 1) }
+            val remote = JSONObject(expected.toString())
+            remote.getJSONArray("cues").put(kind.name)
+            assertThrows(IllegalArgumentException::class.java) { SyncSummary.parse(remote, now) }
+        }
+    }
+
     @Test fun noUnknownFieldsCoercionChangedDeadlineOrDuplicateCues() {
         for ((key, value) in listOf("uid" to "another", "paise" to "125", "paise" to 1.5,
             "schemaVersion" to 2, "revision" to 0, "expiresAt" to row.expiresAt + 1,

@@ -1,5 +1,6 @@
 package com.example.scamcallmonitor.ui
 
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -48,9 +49,12 @@ internal fun ObservedCues(state: CheckState, sources: List<String>) {
     val labels = remember(s) { CueLabels(s) }
     val copy = remember(s) { SummaryStrings(s) }
     var expanded by remember(state.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth()) {
-        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(if (expanded) labels.hide else labels.show, Modifier.weight(1f, fill = false))
+    Column(Modifier.fillMaxWidth().glassPanel(radius = 22.dp)
+        .padding(horizontal = 12.dp)) {
+        CheckTextButton(onClick = { expanded = !expanded }) {
+            Icon(Icons.Outlined.Timeline, null, Modifier.size(21.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(if (expanded) labels.hide else labels.show, Modifier.weight(1f))
             Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null)
         }
         if (expanded) {
@@ -58,7 +62,7 @@ internal fun ObservedCues(state: CheckState, sources: List<String>) {
             rows.forEachIndexed { position, (index, fact) ->
                 val decisive = fact.id in decision.factIds &&
                     decision.level in setOf(Level.CAUTION, Level.DANGER)
-                HorizontalDivider(color = CsColors.Outline)
+                HorizontalDivider()
                 Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(listOfNotNull(copy.first.takeIf { position == 0 }, sources[index]).joinToString(" · "),

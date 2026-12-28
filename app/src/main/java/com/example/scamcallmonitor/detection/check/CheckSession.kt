@@ -20,6 +20,15 @@ data class CheckState(
     val proposed: Evidence? = null
 ) {
     val payment get() = items.mapNotNull { it.payment }.singleOrNull()
+    val recovery get() = items.flatMap { it.recovery }.toSet()
+    val amountConflict: Boolean get() {
+        if (items.size != 2) return false
+        val requested = payment?.paise ?: return false
+        val screenshot = items.singleOrNull {
+            it.source == Source.OCR && it.reviewedMedia && it.limitation == null && it.payment == null
+        }?.reportedPaise ?: return false
+        return requested != screenshot
+    }
     val decision get() = Detector.evaluate(items, intent)
 }
 

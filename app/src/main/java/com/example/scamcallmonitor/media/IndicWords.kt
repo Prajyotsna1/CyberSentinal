@@ -30,7 +30,7 @@ internal object IndicWords {
     fun read(samples: Samples, assets: AssetManager, verify: Boolean = false, initial: CtcReading? = null): SpeechDraft? {
         if (samples.count !in 16_000..30 * 16_000) return null
         // Use the file's original sample rate, before Samples resampled to 16 kHz.
-        // Only the specialist path may request a complete reading.
+        // Verification is available to both file readers, never to live call analysis.
         val suffix = if (samples.rate == 8000) "-8k" else ""
         val original = Model(assets, "indic-words", 252, suffix)
         val words = original.recognize(samples.data, samples.count) ?: return null

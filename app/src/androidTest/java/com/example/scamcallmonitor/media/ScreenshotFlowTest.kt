@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.example.scamcallmonitor.createCheckerRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
@@ -30,7 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class ScreenshotFlowTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val s = AppStrings.EN
     private val copy = MediaStrings(s)
     private var launched = 0
@@ -66,9 +66,29 @@ class ScreenshotFlowTest {
     private fun tap(label: String) = ui.onNodeWithText(label).performScrollTo()
         .assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
 
-    private fun result(code: Int, facts: IntArray? = null) = ui.runOnIdle {
+    private fun result(code: Int, facts: IntArray? = null, amount: Long = 0) = ui.runOnIdle {
         assertNotEquals(0, launched)
-        owner.activityResultRegistry.dispatchResult(launched, code, Intent().putExtra(MediaActivity.FACTS, facts))
+        owner.activityResultRegistry.dispatchResult(launched, code, Intent().putExtra(MediaActivity.FACTS, facts)
+            .putExtra(MediaActivity.AMOUNT, amount))
+    }
+
+    @Test fun linkedScreenshotConflictOnlyAppearsAfterConfirmationAndClearsOnUndo() {
+        render()
+        ui.onNode(hasSetTextAction()).performTextInput("upi://pay?pa=demo@invalid&am=2000")
+        tap(s.checkButton)
+        ui.waitUntil(5000) { ui.onAllNodesWithText(s.check.add).fetchSemanticsNodes().isNotEmpty() }
+        tap(s.check.add)
+        tap(copy.pick)
+        result(Activity.RESULT_OK, MediaText.confirmed("Invoice amount"), 20001)
+        ui.onNodeWithText(s.amountConflict).assertDoesNotExist()
+        tap(s.check.confirm)
+        ui.onNodeWithText(s.amountConflict).performScrollTo().assertIsDisplayed()
+        tap(s.payment.receive)
+        ui.onNodeWithText(s.payment.stop).assertExists()
+        ui.onNodeWithText(s.amountConflict).assertExists()
+        tap(s.check.undo)
+        ui.onNodeWithText(s.amountConflict).assertDoesNotExist()
+        ui.onNodeWithText("₹2,000.00").assertExists()
     }
 
     @Test fun m02_noPackInvalidImageAndCancelDoNotClaimAReview() {

@@ -6,7 +6,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.example.scamcallmonitor.ui.check
 import com.example.scamcallmonitor.ui.AppStrings
 import com.example.scamcallmonitor.ui.LocalStrings
@@ -16,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class HomeCheckTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
 
     private fun render(strings: AppStrings) {
         ui.setContent {
@@ -96,6 +95,16 @@ class HomeCheckTest {
     @Test fun d05_q06_detailsTrackOrderedSourcesWithoutQuotingMessages() {
         val s = AppStrings.EN
         render(s)
+        detailsCycle(s)
+    }
+
+    @Test fun repeatedDetailsUndoAndResetInOneWindow() {
+        val s = AppStrings.EN
+        render(s)
+        repeat(5) { detailsCycle(s) }
+    }
+
+    private fun detailsCycle(s: AppStrings) {
         val field = ui.onNode(hasSetTextAction())
         field.performTextInput("Send me your OTP 561729")
         tap(s.checkButton)

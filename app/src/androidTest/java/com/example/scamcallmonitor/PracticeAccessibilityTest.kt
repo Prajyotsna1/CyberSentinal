@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -19,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class PracticeAccessibilityTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private var language by mutableStateOf(AppStrings.EN)
     private val languages = listOf(AppStrings.EN, AppStrings.HI, AppStrings.MR, AppStrings.HINGLISH)
 
@@ -82,7 +81,7 @@ class PracticeAccessibilityTest {
             ui.onNodeWithText(first.explanation).assertDoesNotExist()
             tap(copy.finish)
             ui.onNodeWithText(pair.title).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
-            verify(copy.progress(1, 6))
+            verify(copy.progress(1, s.practicePairs.size))
         }
     }
 

@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.scamcallmonitor.detection.check.*
 import com.example.scamcallmonitor.ui.CsColors
+import com.example.scamcallmonitor.ui.glassPanel
+import com.example.scamcallmonitor.ui.GlowButton
 import com.example.scamcallmonitor.ui.LocalStrings
 import com.example.scamcallmonitor.ui.help.HelpNow
 import com.example.scamcallmonitor.ui.help.callHelp
@@ -28,7 +30,7 @@ internal fun PhoneScreen(s: PhoneStrings, openPhone: (Intent) -> Boolean) {
     val context = LocalContext.current
     Text(strings.callHelp.note, color = CsColors.TextSecondary)
     if (calls.isEmpty()) {
-        Button(onClick = phone::incoming, modifier = Modifier.fillMaxWidth()) { Text(s.incoming) }
+        GlowButton(s.incoming, phone::incoming)
         var chooseSim by remember { mutableStateOf(false) }
         OutlinedButton(onClick = { chooseSim = !chooseSim }, modifier = Modifier.fillMaxWidth()) { Text(s.outgoing) }
         if (chooseSim) {
@@ -50,9 +52,9 @@ internal fun PhoneScreen(s: PhoneStrings, openPhone: (Intent) -> Boolean) {
             if (next == "+" || dialable(next)) digits = next
             failed = false
         }
-        OutlinedButton(enabled = dialable(digits), modifier = Modifier.fillMaxWidth(), onClick = {
+        GlowButton(s.open, enabled = dialable(digits), onClick = {
             if (dialable(digits)) failed = !openPhone(dialIntent(digits))
-        }) { Text(s.open) }
+        })
         if (failed) Text(s.unavailable, color = CsColors.Warn)
     } else {
         Text(strings.demoBanner, color = CsColors.Accent, fontWeight = FontWeight.Bold)
@@ -83,7 +85,7 @@ internal fun PhoneScreen(s: PhoneStrings, openPhone: (Intent) -> Boolean) {
 @Composable
 private fun LineControls(call: CallView, phone: PracticePhone, s: PhoneStrings) {
     val strings = LocalStrings.current
-    Card(colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
+    Box(Modifier.fillMaxWidth().glassPanel(CsColors.Safe)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val slot = call.state.simSlot?.let { " · SIM $it" }.orEmpty()
             Text(strings.callSimulated + " " + call.id + slot + " · " + s.phase(call.state.phase),

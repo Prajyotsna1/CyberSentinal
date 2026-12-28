@@ -17,7 +17,7 @@ const copy = {
   hi: {
     test: 'स्थानीय परीक्षण', language: 'भाषा', title: 'परीक्षण खाता मिटाएँ',
     effect: 'स्थानीय Firebase एमुलेटर से आपका खाता, सिंक किए गए सारांश और मिटाने के रिकॉर्ड हमेशा के लिए हटा दिए जाएँगे।',
-    copies: 'डिवाइस पर रखी प्रतियाँ अपनी मूल समय सीमा तक रहेंगी। उन्हें पहले मिटाने के लिए हर डिवाइस पर कॉल लॉग खोलें।',
+    copies: 'डिवाइस पर रखी प्रतियाँ अपनी मूल समय सीमा तक रहेंगी। उन्हें पहले मिटाने के लिए हर डिवाइस पर सहेजी गई जाँचें खोलें।',
     note: 'सिर्फ़ परीक्षण के लिए @example.invalid ईमेल और पासवर्ड इस्तेमाल करें। यह पेज केवल स्थानीय डेमो में काम करता है।',
     email: 'परीक्षण ईमेल', password: 'परीक्षण पासवर्ड',
     confirm: 'मुझे पता है कि यह कार्रवाई वापस नहीं ली जा सकती।',
@@ -30,7 +30,7 @@ const copy = {
   mr: {
     test: 'स्थानिक चाचणी', language: 'भाषा', title: 'चाचणी खाते हटवा',
     effect: 'स्थानिक Firebase एम्युलेटरमधून तुमचे खाते, सिंक केलेले सारांश आणि हटवण्याच्या नोंदी कायमच्या हटवल्या जातील.',
-    copies: 'डिव्हाइसवरील प्रती त्यांची मूळ मुदत संपेपर्यंत राहतील. त्याआधी त्या हटवण्यासाठी प्रत्येक डिव्हाइसवर कॉल लॉग उघडा.',
+    copies: 'डिव्हाइसवरील प्रती त्यांची मूळ मुदत संपेपर्यंत राहतील. त्याआधी त्या हटवण्यासाठी प्रत्येक डिव्हाइसवर जतन केलेल्या तपासण्या उघडा.',
     note: 'चाचणीसाठीच @example.invalid ईमेल आणि पासवर्ड वापरा. हे पान फक्त स्थानिक डेमोमध्ये चालते.',
     email: 'चाचणी ईमेल', password: 'चाचणी पासवर्ड',
     confirm: 'ही कृती पूर्ववत करता येणार नाही हे मला समजले आहे.',
@@ -43,7 +43,7 @@ const copy = {
   'hi-Latn': {
     test: 'Local test', language: 'Bhasha', title: 'Test account mitaayein',
     effect: 'Local Firebase emulator se account, synced summaries aur deletion records hamesha ke liye mit jaayenge.',
-    copies: 'Device par saved copies apni original expiry tak rahengi. Pehle mitaane ke liye har device par Call logs kholein.',
+    copies: 'Device par saved copies apni original expiry tak rahengi. Pehle mitaane ke liye har device par Saved checks kholein.',
     note: 'Sirf test ke liye @example.invalid email aur password use karein. Yeh page sirf local demo mein chalta hai.',
     email: 'Test email', password: 'Test password', confirm: 'Mujhe pata hai ki ise undo nahin kar sakte.',
     submit: 'Account aur cloud data mitaayein', checking: 'Test account check ho raha hai…',

@@ -14,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.core.app.ActivityOptionsCompat
 import com.example.scamcallmonitor.detection.QrPicker
@@ -25,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class PickerTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val s = AppStrings.EN
     private val uri = Uri.parse("content://example.invalid/only")
     private var launched = 0

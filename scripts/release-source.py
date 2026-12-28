@@ -13,7 +13,7 @@ INPUTS = ("app/src", "app/build.gradle.kts", "app/proguard-rules.pro", "gradle",
           "backend/test/summary.json", "LICENSE", "THIRD_PARTY_NOTICES.md",
           "scripts/check-standard.sh", "scripts/check-packages.py", "scripts/prepare-release.py",
           "scripts/check-release.py", "scripts/release-source.py", "scripts/test-release.py",
-          "scripts/advance-release.py", "scripts/release-qualification.py",
+          "scripts/advance-release.py", "scripts/release-delivery.py", "scripts/release-qualification.py",
           "scripts/evaluate-media.py", "scripts/evaluate-pilot.py")
 TEXT = {".kt", ".kts", ".java", ".gradle", ".properties", ".toml", ".xml", ".json", ".pro",
         ".py", ".sh", ".cpp", ".h", ".c", ".bat", ".md", ".js", ".mjs", ".rules"}

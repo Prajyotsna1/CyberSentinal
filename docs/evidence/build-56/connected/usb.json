@@ -1,0 +1,235 @@
+{
+  "kind": "physical",
+  "api": 36,
+  "ram_mib": 7403,
+  "manufacturer": "Nothing",
+  "model": "A001",
+  "firmware": "2610281604",
+  "patch": "2026-11-01",
+  "airplane": false,
+  "wifi": false,
+  "font_scale": "1.0",
+  "languages": [
+    "en",
+    "hi",
+    "mr",
+    "hi-Latn"
+  ],
+  "package": "com.example.scamcallmonitor.connected",
+  "scope": "USB development signing only",
+  "debug_sha256": "80929fadd2165b811f7d37908b2fdfd4c8cd0b63193fc43e4d4e13b705d03ad2",
+  "test_sha256": "c306e469decf4089c132393f4050232abecdbbc286734f96bbf431cc07269ab6",
+  "unsigned_sha256": "9250f2379ceeaed66f49339f1cb19298458e51c7b8ac5dae0c4078cc9943abcd",
+  "apk_sha256": "08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7",
+  "apk_bytes": 62011085,
+  "upgraded_from": 55,
+  "previous_sha256": "5461905ddac5de11b79bad28b283920415089288a23d28ede072de166a12695a",
+  "previous_bytes": 98335506,
+  "history_preserved_and_deleted": true,
+  "help": {
+    "count": 10,
+    "p95_ms": 735,
+    "max_ms": 735
+  },
+  "by_class": {
+    "com.example.scamcallmonitor.Build51FlowTest": 4,
+    "com.example.scamcallmonitor.Build54AccessibilityTest": 2,
+    "com.example.scamcallmonitor.Build54PrivacyTest": 2,
+    "com.example.scamcallmonitor.Build54UpgradeTest": 1,
+    "com.example.scamcallmonitor.CheckInTest": 4,
+    "com.example.scamcallmonitor.CheckerAccessibilityTest": 2,
+    "com.example.scamcallmonitor.DataControlsTest": 1,
+    "com.example.scamcallmonitor.HelpNowTest": 8,
+    "com.example.scamcallmonitor.HomeCheckTest": 6,
+    "com.example.scamcallmonitor.LocalHistoryTest": 12,
+    "com.example.scamcallmonitor.MultilingualTest": 1,
+    "com.example.scamcallmonitor.PickerTest": 5,
+    "com.example.scamcallmonitor.PracticeAccessibilityTest": 2,
+    "com.example.scamcallmonitor.PracticeFlowTest": 3,
+    "com.example.scamcallmonitor.PreviewPrivacyTest": 3,
+    "com.example.scamcallmonitor.QrTest": 2,
+    "com.example.scamcallmonitor.SetupAndDemoTest": 4,
+    "com.example.scamcallmonitor.ShareIntakeTest": 6,
+    "com.example.scamcallmonitor.accounts.SummaryImportTest": 2,
+    "com.example.scamcallmonitor.media.AudioFileTest": 3,
+    "com.example.scamcallmonitor.media.FileCohortTest": 1,
+    "com.example.scamcallmonitor.media.HinglishEvaluationTest": 2,
+    "com.example.scamcallmonitor.media.IndicWordsTest": 6,
+    "com.example.scamcallmonitor.media.OcrPackTest": 1,
+    "com.example.scamcallmonitor.media.ReportTest": 2,
+    "com.example.scamcallmonitor.media.ReviewFlowTest": 6,
+    "com.example.scamcallmonitor.media.ScreenshotFlowTest": 7,
+    "com.example.scamcallmonitor.media.VoiceEvaluationTest": 2,
+    "com.example.scamcallmonitor.screening.ScreeningTest": 3
+  },
+  "passed": 103,
+  "ocr": {
+    "pack_sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "tests": 1,
+    "observations": {
+      "otp_en_01": {
+        "version": "4.1.0",
+        "decision": "DANGER",
+        "elapsed_ms": 203
+      }
+    }
+  },
+  "tiny": {
+    "pack_sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+    "tests": 3,
+    "observations": {
+      "en_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 597
+      },
+      "en_m4a": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 1136
+      },
+      "control_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "NO_CLEAR_WARNING",
+        "elapsed_ms": 659
+      },
+      "hi_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 1167
+      },
+      "mr_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 1142
+      },
+      "hinglish_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 1225
+      },
+      "hi_advice_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "NO_CLEAR_WARNING",
+        "elapsed_ms": 1241
+      },
+      "mr_advice_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "NO_CLEAR_WARNING",
+        "elapsed_ms": 971
+      },
+      "mixed_advice_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "NO_CLEAR_WARNING",
+        "elapsed_ms": 1339
+      },
+      "mr_demand_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 929
+      },
+      "mixed_demand_wav": {
+        "version": "1.9.5-dev-tiny",
+        "decision": "DANGER",
+        "elapsed_ms": 960
+      }
+    }
+  },
+  "timings": {
+    "en_wav": {
+      "clip_ms": 4420.31,
+      "ratio": 0.1351,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 597
+    },
+    "en_m4a": {
+      "clip_ms": 4420.27,
+      "ratio": 0.257,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 1136
+    },
+    "control_wav": {
+      "clip_ms": 4751.81,
+      "ratio": 0.1387,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "NO_CLEAR_WARNING",
+      "elapsed_ms": 659
+    },
+    "hi_wav": {
+      "clip_ms": 4903.62,
+      "ratio": 0.238,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 1167
+    },
+    "mr_wav": {
+      "clip_ms": 4921.44,
+      "ratio": 0.232,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 1142
+    },
+    "hinglish_wav": {
+      "clip_ms": 4870.94,
+      "ratio": 0.2515,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 1225
+    },
+    "hi_advice_wav": {
+      "clip_ms": 2461.88,
+      "ratio": 0.5041,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "NO_CLEAR_WARNING",
+      "elapsed_ms": 1241
+    },
+    "mr_advice_wav": {
+      "clip_ms": 3132.81,
+      "ratio": 0.3099,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "NO_CLEAR_WARNING",
+      "elapsed_ms": 971
+    },
+    "mixed_advice_wav": {
+      "clip_ms": 2521.94,
+      "ratio": 0.5309,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "NO_CLEAR_WARNING",
+      "elapsed_ms": 1339
+    },
+    "mr_demand_wav": {
+      "clip_ms": 1741.38,
+      "ratio": 0.5335,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 929
+    },
+    "mixed_demand_wav": {
+      "clip_ms": 1741.38,
+      "ratio": 0.5513,
+      "under_target": true,
+      "version": "1.9.5-dev-tiny",
+      "decision": "DANGER",
+      "elapsed_ms": 960
+    }
+  },
+  "preview_restored": true,
+  "privacy": {
+    "markers": 3,
+    "uid_log_matches": 0,
+    "file_matches": 0
+  },
+  "timing_passed": true
+}

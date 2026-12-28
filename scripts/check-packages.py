@@ -2,6 +2,7 @@
 """Inspect offline builds, Guard and the isolated Phone and Pilot device APKs."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -55,13 +56,19 @@ def check_manifest(root, track, debug, device=False):
         package += ".device"
     require(root.get("package") == package, "Wrong application ID")
     if device:
-        require(root.get(ANDROID+"versionCode") == ("49" if track == "pilot" else "47"), "Stale device test APK")
+        require(root.get(ANDROID+"versionCode") == ("56" if track == "pilot" else "47"), "Stale device test APK")
     elif track == "pilot":
         require(root.get(ANDROID+"versionCode") == "48", "Stale shadow preview APK")
+    elif track in ("standard", "connected", "guard", "lab"):
+        require(root.get(ANDROID+"versionCode") == "56", f"Stale {track} Build 56 APK")
+    if track in ("standard", "connected", "lab", "guard") or (device and track == "pilot"):
+        suffix = {"standard": "-dec-preview" if debug else "",
+                  "connected": "-dec-preview-connected" if debug else "-connected",
+                  "lab": "-dec-preview-lab", "guard": "-guard", "pilot": "-dec-device-pilot"}[track]
+        require(root.get(ANDROID + "versionName") == "1.31.0" + suffix, "Wrong Build 56 version name")
     permissions = {p.get(ANDROID+"name") for p in root if p.tag.startswith("uses-permission")}
     allowed = {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
     if track == "guard":
-        require(root.get(ANDROID+"versionCode") == "50", "Stale Guard APK")
         allowed.update("android.permission." + name for name in (
             "READ_PHONE_STATE", "CALL_PHONE", "USE_FULL_SCREEN_INTENT", "POST_NOTIFICATIONS", "INTERNET"))
     if track == "lab":
@@ -76,6 +83,11 @@ def check_manifest(root, track, debug, device=False):
     app = root.find("application")
     require(app.get(ANDROID+"allowBackup") == "false" and app.get(ANDROID+"dataExtractionRules"),
             "Backup policy missing")
+    reports = [p for p in app.findall("provider") if p.get(ANDROID+"name") == APP + ".media.ReportProvider"]
+    require(len(reports) == 1 and reports[0].get(ANDROID+"authorities") == package + ".reports"
+            and reports[0].get(ANDROID+"exported") == "false"
+            and reports[0].get(ANDROID+"grantUriPermissions") == "true", "Unsafe report provider")
+    require(app.get(ANDROID+"allowClearUserData", "true") == "true", "Local reset disabled")
     if not debug:
         for flag in ("debuggable", "testOnly"):
             require(app.get(ANDROID + flag, "false") == "false", f"Release has {flag} enabled")
@@ -113,6 +125,17 @@ def check_manifest(root, track, debug, device=False):
             "Wrong dialler registration")
 
 
+CLASSIFIER_SHA256 = "441634b2cc027e657af281282d21f294466e6e49fafd9cc514aca72f9848d830"
+
+
+def check_classifier(raw):
+    allowed = {"format", "trained_at", "labels", "benign_label", "analyzer", "ngram_min", "ngram_max",
+               "lowercase", "sublinear_tf", "norm", "n_features", "n_train", "vocabulary", "idf",
+               "weights", "intercept"}
+    require(set(json.loads(raw)) == allowed, "Unexpected classifier fields or evaluation data")
+    require(hashlib.sha256(raw).hexdigest() == CLASSIFIER_SHA256, "Unreviewed classifier digest")
+
+
 def inspect(path, track, debug, device=False):
     print("Checking", path.name, flush=True)
     with ZipFile(path) as archive:
@@ -122,6 +145,11 @@ def inspect(path, track, debug, device=False):
         check_manifest(root, track, debug, device)
         libs = {name for name in names if name.endswith(".so")}
         prefix = "base/" if path.suffix == ".aab" else ""
+        check_classifier(archive.read(prefix + "assets/scam_model.json"))
+        require(not any(name.endswith(("shipped_parity.json", "seed_parity.json", "scam_model_fixture.json",
+                                       "misclassified.csv", "metrics.json", "confusion_matrix.png",
+                                       "team_test_seed.csv", "parity_fixtures.json")) for name in names),
+                "Test resource in application")
         for name, digest in {
             "indic-words.dat": "7b2e8deadb902270ba400881280b753180ccf00b9912bfbf68d2d7b536f4a711",
             "indic-words.txt": "25aab27b0fbf43e1a0acda18d1cc8e5b84b08f12953e00edd767095954f39fe4",
@@ -132,6 +160,8 @@ def inspect(path, track, debug, device=False):
         }.items():
             require(hashlib.sha256(archive.read(prefix + "assets/" + name)).hexdigest() == digest,
                     f"Unexpected acoustic model or vocabulary: {name}")
+        for fixture in ("en.txt", "hi.txt", "mr.txt", "hinglish.txt", "corpus.json"):
+            require(prefix + "assets/" + fixture not in names, "Test messages in application assets")
         voice = device and track == "pilot"
         native = NATIVE | ({"libjingle_peerconnection_so.so"} if voice else set())
         require(libs == {prefix + "lib/arm64-v8a/" + name for name in native},
@@ -169,7 +199,7 @@ def inspect(path, track, debug, device=False):
                 continue
             content = archive.read(name)
             if track == "guard":
-                for marker in (b"Shizuku", b"/GuardIntegrationTest;", b"fixture.crt", b"guard-pin",
+                for marker in (b"Shizuku", b"/GuardIntegrationTest;", b"/LiveSpeechTest;", b"liveBenchmark", b"fixture.crt", b"guard-pin",
                                b"TWILIO_AUTH_TOKEN", b"api.twilio.com"):
                     require(marker not in content, f"Unexpected {marker} in Guard {name}")
             gateway |= b"Lcom/example/scamcallmonitor/gateway/RoutedCall;" in content
@@ -182,7 +212,8 @@ def inspect(path, track, debug, device=False):
                            b"/EmulatorAccount;", b"/AccountViewModel;", b"Use a test account",
                            b"Lfixture/TestLine;", b"/TestVoice;", b"/PeerDeviceTest;", b"/ModemTest;",
                            b"/ConfirmationRehearsal;", b"/ConfirmationRehearsalTest;", b"/ShadowPolicyTest;",
-                           b"/ShadowFlowTest;", b"/ShadowLifecycleTest;"):
+                           b"/ShadowFlowTest;", b"/ShadowLifecycleTest;", b"/Build54PrivacyTest;",
+                           b"/Build54AccessibilityTest;", b"/Build54UpgradeTest;", b"B54DraftCanary", b"b54privacy@invalid"):
                 require(marker not in content, f"Unexpected {marker} in {name}")
             screening |= SERVICE.replace(".", "/").encode() in content
             for marker in [PHONE, PILOT, "org.webrtc.PeerConnection"]:
@@ -233,7 +264,7 @@ def audit(track, debug, device=False, extra_tasks=()):
     root = inspect(apk, track, debug, device)
     if device:
         # Gradle may clean a previous variant's outputs when the device flag changes.
-        saved = ROOT / ("out/m49/apks" if track == "pilot" else "out/m47/apks")
+        saved = ROOT / ("out/build56/device" if track == "pilot" else "out/m47/apks")
         saved.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(apk, saved / path)
     bundle = None

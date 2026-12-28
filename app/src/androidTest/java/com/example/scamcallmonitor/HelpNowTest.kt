@@ -7,7 +7,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.example.scamcallmonitor.state.CallStateSource
 import com.example.scamcallmonitor.state.TestMonitor
 import com.example.scamcallmonitor.ui.*
@@ -19,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class HelpNowTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val en = AppStrings.EN
     private val s = en.help
     private val launches = mutableListOf<Intent>()

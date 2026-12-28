@@ -20,6 +20,7 @@ from zipfile import ZipFile
 POLICY = runpy.run_path(str(Path(__file__).with_name("check-release.py")))
 BUILD = runpy.run_path(str(Path(__file__).with_name("prepare-release.py")))
 ADVANCE = runpy.run_path(str(Path(__file__).with_name("advance-release.py")))
+DELIVERY = runpy.run_path(str(Path(__file__).with_name("release-delivery.py")))
 APK = "a" * 64
 PIN = "b" * 64
 
@@ -255,10 +256,92 @@ class ReviewTest(unittest.TestCase):
     def blockers(self):
         return POLICY["blockers"](self.folder, self.review, self.facts)
 
-    def check(self, trust=None, monitor=False):
+    def save(self):
         (self.folder / "review.json").write_text(json.dumps(self.review))
+
+    def check(self, trust=None, monitor=False):
+        self.save()
         with contextlib.redirect_stdout(io.StringIO()):
             return POLICY["check"](self.folder, trust, monitor=monitor)
+
+    def test_binding_requires_a_fresh_reproduced_draft_with_expected_payload(self):
+        self.enterContext(patch.dict(DELIVERY["POLICY"]["SOURCE"], {"verify": lambda *_: None}))
+        deliver = DELIVERY["bind"]
+        output = self.folder.parent / "signed"
+        signed = self.folder.parent / "external.apk"
+        signed.write_bytes(b"signed")
+        self.save()
+        pin = self.trust / "apk-cert.sha256"
+        pin.write_text(PIN)
+        expected = self.facts["sha256"]["unsigned.apk"]
+        with patch.dict(DELIVERY["POLICY"], {"check_apk": unittest.mock.Mock(),
+                                             "verify_models": unittest.mock.Mock()}):
+            with self.assertRaisesRegex(ValueError, "Unexpected unsigned"):
+                deliver(self.folder, output, self.trust, APK, signed)
+            for field, value in [("modified_inputs", True), ("reproduced", False), ("version_name", "preview")]:
+                with patch.dict(self.facts, {field: value}):
+                    path = self.folder / "build.json"
+                    path.write_text(json.dumps(self.facts))
+                    self.review["build_sha256"] = POLICY["digest"](path)
+                    self.save()
+                    with self.assertRaisesRegex(ValueError, "reproducible"):
+                        deliver(self.folder, output, self.trust, expected, signed)
+            path.write_text(json.dumps(self.facts))
+            self.review["build_sha256"] = POLICY["digest"](path)
+            self.save()
+            stops = self.trust / "stopped-apks.json"
+            for key in (expected, POLICY["digest"](signed)):
+                stops.write_text(json.dumps({key: "operator_hold"}))
+                with self.assertRaisesRegex(ValueError, "stopped"):
+                    deliver(self.folder, output, self.trust, expected, signed)
+                self.assertFalse(output.exists())
+            stops.write_text("{}")
+            deliver(self.folder, output, self.trust, expected, signed)
+            self.assertFalse((self.folder / "release.apk").exists())
+            result = json.loads((output / "review.json").read_bytes())
+            self.assertEqual(result["decision"], "Hold")
+            self.assertEqual(result["signer_sha256"], PIN)
+            self.assertEqual(result["release_apk_sha256"], POLICY["digest"](signed))
+            self.assertEqual(json.loads((output / "templates/qualification.json").read_bytes())["apk_sha256"],
+                             result["release_apk_sha256"])
+            with self.assertRaises(ValueError):
+                deliver(self.folder, output, self.trust, expected, signed)
+
+    def test_delivery_refuses_wrong_stage_late_stop_changed_apk_and_outside_cohort(self):
+        self.complete()
+        output = self.folder.parent / "stage"
+        stage = DELIVERY["stage"]
+        payload = self.folder / "release.apk"
+        payload.write_bytes(b"synthetic")
+        sha = POLICY["digest"](payload)
+        self.review["release_apk_sha256"] = sha
+        self.save()
+        cohort = DELIVERY["cohort"]
+        tokens = [f"{i:032x}" for i in range(2000)]
+        buckets = [cohort(POLICY["APP"], sha, t) for t in tokens]
+        self.assertEqual(set(buckets), set(range(100)))
+        inside, outside = (tokens[buckets.index(i)] for i in [0, 1])
+        for bad in ("", "123", "z" * 32, "a" * 33):
+            with self.assertRaises(ValueError):
+                cohort(POLICY["APP"], sha, bad)
+        with patch.dict(DELIVERY["POLICY"], {"check": unittest.mock.Mock(return_value=0)}):
+            check = DELIVERY["POLICY"]["check"]
+            for percentage, token in [(5, inside), (1, outside)]:
+                with self.assertRaises(ValueError):
+                    stage(self.folder, output, self.trust, percentage, token)
+            payload.write_bytes(b"replaced")
+            with self.assertRaisesRegex(ValueError, "changed"):
+                stage(self.folder, output, self.trust, 1, inside)
+            payload.write_bytes(b"synthetic")
+            check.side_effect = [0, 1]
+            with self.assertRaisesRegex(ValueError, "Authorization"):
+                stage(self.folder, output, self.trust, 1, inside)
+            self.assertFalse(output.exists())
+            check.side_effect = None
+            stage(self.folder, output, self.trust, 1, inside)
+            self.assertEqual(set(p.name for p in output.iterdir()), {"release.apk", "receipt.json"})
+            self.assertNotIn(inside, (output / "receipt.json").read_text())
+            self.assertEqual(POLICY["digest"](output / "release.apk"), sha)
 
     def test_hold_and_excluded_are_never_go(self):
         self.assertEqual(self.check(), 1)
@@ -794,6 +877,23 @@ class ReviewTest(unittest.TestCase):
                 BUILD["native_alignment"](b"fixture")
         with self.assertRaises(ValueError):
             BUILD["test_counts"](self.folder)
+
+    def test_inventory_checks_nested_licenses_by_relative_path(self):
+        assets = self.folder / "app/src/main/assets"
+        (assets / "licenses").mkdir(parents=True)
+        files = {"scam_model.json": b"model", "licenses/font.txt": b"font license"}
+        for name, data in files.items():
+            (assets / name).write_bytes(data)
+        apk, bundle = self.folder / "unsigned.apk", self.folder / "unsigned.aab"
+        for path, prefix in [(apk, ""), (bundle, "base/")]:
+            with ZipFile(path, "w") as archive:
+                for name, data in files.items():
+                    archive.writestr(prefix + "assets/" + name, data)
+        self.assertEqual(BUILD["inventory"](apk, bundle, self.folder)["assets_sha256"],
+                         {name: hashlib.sha256(data).hexdigest() for name, data in files.items()})
+        (assets / "licenses/font.txt").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Asset differs"):
+            BUILD["inventory"](apk, bundle, self.folder)
 
     def test_inventory_rejects_local_paths_and_model_drift(self):
         assets = self.folder / "app/src/main/assets"

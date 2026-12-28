@@ -3,7 +3,7 @@ package com.example.scamcallmonitor.detection
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
+import org.json.JSONArray
 import org.junit.Test
 import java.io.File
 
@@ -17,7 +17,7 @@ class ShippedModelTest {
     private val asset = File("src/main/assets/scam_model.json") // Gradle runs unit tests from app/
 
     private fun load(): Pair<String, ScamClassifier> {
-        assumeTrue("no shipped model", asset.exists())
+        assertTrue("missing shipped model", asset.exists())
         val json = asset.readText(Charsets.UTF_8)
         return json to ScamClassifier.fromJson(json)
     }
@@ -25,7 +25,9 @@ class ShippedModelTest {
     @Test
     fun shippedModel_matchesSklearn() {
         val (json, clf) = load()
-        val fixtures = JSONObject(json).getJSONArray("parity_fixtures")
+        assertTrue("test data in the app", !JSONObject(json).has("parity_fixtures"))
+        val fixtures = JSONArray(javaClass.classLoader!!.getResource("shipped_parity.json")!!.readText())
+        assertTrue(fixtures.length() >= 15)
         for (i in 0 until fixtures.length()) {
             val f = fixtures.getJSONObject(i)
             val expected = f.getJSONArray("proba")

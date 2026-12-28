@@ -1,6 +1,7 @@
 @file:Suppress("DEPRECATION")
 package com.example.scamcallmonitor.phone
 
+import com.example.scamcallmonitor.protectPrivateWindow
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,7 +11,6 @@ import android.os.Bundle
 import android.telecom.Call
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -33,14 +33,14 @@ import com.example.scamcallmonitor.ui.settings.copyFor
 class InCallActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        protectPrivateWindow()
         AppLanguageState.init(this)
         setContent {
             SaffronTheme {
                 val service by PhoneService.bound.collectAsState()
                 val current = service
                 if (current == null) LaunchedEffect(Unit) { finish() }
-                else Surface(Modifier.fillMaxSize(), color = CsColors.Bg) { key(current) { Controls(current) } }
+                else Box(Modifier.fillMaxSize().sentinelBackdrop()) { key(current) { Controls(current) } }
             }
         }
     }
@@ -119,13 +119,13 @@ class InCallActivity : ComponentActivity() {
         val number = if (!locked && call?.details?.handlePresentation == TelecomManager.PRESENTATION_ALLOWED)
             call.details.handle?.schemeSpecificPart?.takeIf(::dialable) else null
         val line = "$label ${row.id}"
-        Card(Modifier.semantics { isTraversalGroup = true }) {
+        Box(Modifier.glassPanel(CsColors.CatOtpDuringCall).semantics { isTraversalGroup = true }) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("$line · " + s.phase(row.state.phase), Modifier.semantics {
                     heading()
                     liveRegion = LiveRegionMode.Polite
-                }, fontWeight = FontWeight.Bold)
-                if (number != null) Text(number)
+                }, style = MaterialTheme.typography.titleLarge)
+                if (number != null) Text(number, style = MaterialTheme.typography.headlineMedium)
                 if (!locked && call != null && !row.state.protectedCall) {
                     LineProtection(phone, row, call, all.size == 1, revision, onWarning = onWarning)
                 }

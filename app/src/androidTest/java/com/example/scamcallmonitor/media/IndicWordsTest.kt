@@ -40,6 +40,7 @@ class IndicWordsTest {
         for ((file, expected) in mapOf(
             "hi-advice.wav" to "अपना पासवर्ड कभी किसी को मत बताओ",
             "mr-advice.wav" to "तुमचा पासवर्ड कुणालाही सांगू नका",
+            "mixed-advice.wav" to "अपना पिन किसी को भी शेयर मत करो",
             "hi-neutral.wav" to "नमस्ते आज स्कूल बंद है कल ट्रेन से आना",
             "mr-neutral.wav" to "आज घर आले उद्या दुकान बंद आहे"
         )) {

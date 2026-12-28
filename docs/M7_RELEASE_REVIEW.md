@@ -1,6 +1,10 @@
 # M7 · Production review
 
-**27 December 2026 · Hold for both consumer packages.** The [production decision](PRD_V5.md#8-production-approval-and-rollback) belongs to the release owner. This tool prepares compact, arm64 **direct APK** reviews for Standard offline and Connected with optional incoming screening. It records the unsigned bundles for engineering review. A store, another channel, a different model set or another package needs its own review.
+See the [Build 56 production handoff](BUILD56_RELEASE.md) for the exact signing inputs, dependency inventory, local verification commands and remaining evidence for each package.
+
+**Build 56 update** · The [current candidates](BUILD56.md) use R8 and resource shrinking. Follow the [delivery workflow](BUILD55.md#controlled-delivery) with the new release inputs. Standard and Connected remain on Hold. Use the [Standard build](evidence/build-56/standard/build.json) and [decision](evidence/build-56/standard/review.json) or the [Connected build](evidence/build-56/connected/build.json) and [decision](evidence/build-56/connected/review.json). The Build 44 records below are historical.
+
+**28 December 2026 · Hold for both consumer packages.** The [production decision](PRD_V5.md#8-production-approval-and-rollback) belongs to the release owner. This tool prepares compact, arm64 **direct APK** reviews for Standard offline and Connected with optional incoming screening. It records the unsigned bundles for engineering review. A store, another channel, a different model set or another package needs its own review.
 
 | Build 44 candidate | Release JVM tests | Release lint | Engineering record | Draft decision |
 | --- | ---: | --- | --- | --- |
@@ -13,9 +17,9 @@ The [Android 16 instrumentation run](M7_EMULATOR_CHECKS.md#shared-file-cohort-an
 
 **What the release owner still needs.** For each package, freeze a production version and signing identity, complete the physical and independent evaluations, review accessibility, privacy, licensing and distribution, and document closed testing and a witnessed rollback. Connected also needs the screening trials and policy decision. Collect all four signatures on the exact decision. The current packets are unsigned engineering records.
 
-## Current build identity
+## Build 44 identity
 
-The latest full private packets are in `out/m7/verify.2quAh5/standard` and `out/m7/verify.2quAh5/connected`. The detached build revision `36d89b2048edbdb0dd18e5f83cda15e76c64fd2c` freezes the Android and release verification inputs without moving the development branch or its index. The source scan covered 2,612 tracked files. Both candidates used the same 2,364 release inputs. Each unsigned APK and bundle matched both a separate clean rebuild and the previous preview byte for byte.
+The full private Build 44 packets are in `out/m7/verify.2quAh5/standard` and `out/m7/verify.2quAh5/connected`. The detached build revision `36d89b2048edbdb0dd18e5f83cda15e76c64fd2c` freezes the Android and release verification inputs without moving the development branch or its index. The source scan covered 2,612 tracked files. Both candidates used the same 2,364 release inputs. Each unsigned APK and bundle matched both a separate clean rebuild and the previous preview byte for byte.
 
 The earlier revision `4a600cfde9908aa697b7a91e865b03bf35413282` is preserved under `out/m7/closeout/`. Its [Standard build](evidence/m7-closeout/standard/build.json) and [Hold](evidence/m7-closeout/standard/review.json) covered 151 JVM tests. Its [Connected build](evidence/m7-closeout/connected/build.json) and [Hold](evidence/m7-closeout/connected/review.json) covered 168. The later revision adds an aggregate export regression to both suites. The separate Lab debug JVM run passed 166 tests.
 

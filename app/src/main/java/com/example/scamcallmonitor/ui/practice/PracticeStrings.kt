@@ -11,12 +11,15 @@ internal class PracticeStrings(private val s: AppStrings) {
     }
 
     val title = local("Practice", "अभ्यास", "सराव", "Practice")
-    val intro = local("Compare two messages. Spot what changes.", "दो मैसेज पढ़ें और फ़र्क़ पहचानें।",
+    val intro = local("Spot the difference in two messages.", "दो मैसेज पढ़ें और फ़र्क़ पहचानें।",
         "दोन संदेश वाचा आणि फरक ओळखा.", "Do messages padhein aur farq pehchaanein.")
     val privacy = local("Made-up examples. Nothing is sent or saved.",
         "ये काल्पनिक उदाहरण हैं। कुछ भी भेजा या सहेजा नहीं जाता।",
         "ही काल्पनिक उदाहरणे आहेत. काहीही पाठवले किंवा जतन केले जात नाही.",
         "Ye banaaye hue examples hain. Kuch bhi send ya save nahi hota.")
+    val suggested = local("Try a new pair on a request you missed", "छूटी हुई माँग पर दो नए उदाहरण देखें",
+        "न ओळखलेल्या मागणीची दोन नवीन उदाहरणे पाहा", "Jo demand chhoot gayi uske do naye examples dekhein")
+    val reset = local("Reset practice", "अभ्यास फिर शुरू करें", "सराव पुन्हा सुरू करा", "Practice reset karein")
     val topics = local("Choose a topic", "विषय चुनें", "विषय निवडा", "Topic chunein")
     val done = local("Pair complete", "दोनों पूरे हुए", "जोडी पूर्ण झाली", "Dono poore hue")
     fun progress(count: Int, total: Int) = local("$count of $total pairs complete",

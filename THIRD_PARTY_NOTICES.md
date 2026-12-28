@@ -51,6 +51,30 @@ The user may import the upstream [English fast model 4.1.0](https://github.com/t
 
 Both APKs build `libcs_media.so` from the vendored [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and ggml source, version `1.9.5-dev`, Git tree `7dcd578685ec70f3bb138c4cb75732c82fc0058d`. The [MIT notice](app/src/main/cpp/whisper-src/LICENSE) accompanies this source. The standalone file reader uses a new JNI interface. It does not compile the archived call bridge or the old speech integration.
 
+Build 55 also compiles the vendored [llamafile matrix kernel](app/src/main/cpp/whisper-src/ggml/src/ggml-cpu/llamafile/sgemm.cpp) on arm64. Its MIT notice follows.
+
+Copyright 2024 Mozilla Foundation
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 [OpenAI Whisper code and model weights](https://github.com/openai/whisper#license) use the [MIT licence](https://github.com/openai/whisper/blob/main/LICENSE). The app can accept one of the following upstream multilingual conversions from [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp). Neither Whisper model ships in the APK.
 
 | Model | Bytes | SHA-256 |
@@ -92,3 +116,37 @@ The [Build 47 Pilot](docs/M4_M5_BUILD47.md) uses [AndroidX Core-Telecom](https:/
 Guard uses [OkHttp 5.1.0](https://github.com/square/okhttp) and [Okio](https://github.com/square/okio) under Apache License 2.0 for HTTPS and WebSockets. Its English speech reader uses the Whisper sources and the separately imported Tiny conversion listed above. The simulator feeds a telephone-band conversion of the existing synthetic demand exercise only during instrumentation.
 
 The [standalone gateway](gateway/package.json) uses [Twilio Node 6.4.1](https://github.com/twilio/twilio-node) and [ws 8.23.4](https://github.com/websockets/ws) under the MIT license. [The lockfile](gateway/package-lock.json) pins the server dependency tree. Preserve the notices distributed with those packages when deploying the server. No Twilio SDK, Twilio auth token or provider test fixtures ship in Guard.
+
+## suiss/ui for Jetpack Compose
+
+The [Kotlin registry](https://suiss.app/ui/r/kotlin-suiss/registry.json) supplies Alert, Empty, Collapsible and Progress under `ui/suiss`. The local versions use the app's Material theme, touch feedback and accessibility settings. The [upstream project](https://github.com/e-suiss/ui) distributes these components under the following terms.
+
+MIT License
+
+Copyright (c) 2026 ademceper
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Android interface
+
+[Plus Jakarta Sans](https://github.com/google/fonts/tree/main/ofl/plusjakartasans) © 2020 The Plus Jakarta Sans Project Authors is bundled unchanged. The [SIL Open Font License 1.1](app/src/main/assets/licenses/PlusJakartaSans-OFL.txt) ships with the app.
+
+The Jetpack Compose implementation draws on public [Cue Mobile](https://www.cuedesign.space/mobile) interaction designs, especially the [stretching tab bar](https://www.cuedesign.space/mobile?c=floating-tab-bar-with-stretching-pill), [mesh gradient](https://www.cuedesign.space/mobile?c=mesh-gradient-welcome-screen), [expanding pill menu](https://www.cuedesign.space/mobile?c=expanding-pill-menu), [settings hub](https://www.cuedesign.space/mobile?c=profile-and-settings-hub) and [chat](https://www.cuedesign.space/mobile?c=ai-chat-screen). All controls are implemented locally in Kotlin. The crystal shield is original artwork generated for this interface.
+
+The seven-second introduction was rendered with [launch-video](https://github.com/SiddDevZ/launch-video-skill/tree/5c9de60baca51136548053dd3eb51c107647adef) by Siddharth ([MIT license](https://github.com/SiddDevZ/launch-video-skill/blob/5c9de60baca51136548053dd3eb51c107647adef/LICENSE)). It uses custom CyberSentinel illustrations and Plus Jakarta Sans. The Android app bundles the silent animation and plays it locally.

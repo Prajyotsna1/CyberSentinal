@@ -1,0 +1,43 @@
+// Run with -I scripts/check-release-dependencies.gradle :app:checkReleaseDependencies
+// This check runs separately from assembly and never adds a dependency to the app.
+import java.security.MessageDigest
+
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    def inventory = new File(initscript.sourceFile.parentFile.parentFile,
+            'gradle/runtime-artifacts.csv')
+    app.tasks.register('checkReleaseDependencies') {
+        doLast {
+            def lines = inventory.readLines('UTF-8')
+            if (lines.first() != 'module,artifact,sha256,declared_licence,source' || lines.size() < 2) {
+                throw new GradleException('Missing release dependency inventory')
+            }
+            def expected = [:]
+            lines.drop(1).each { line ->
+                def fields = line.split(',', 5)
+                if (fields.size() != 5 || !(fields[2] ==~ /[0-9a-f]{64}/) ||
+                        !fields[3] || !fields[4] || expected.containsKey(fields[0])) {
+                    throw new GradleException("Invalid or duplicate inventory entry for ${fields[0]}")
+                }
+                expected[fields[0]] = [fields[1], fields[2]]
+            }
+            ['standard', 'connected'].each { track ->
+                def cfg = app.configurations.getByName(track + 'ReleaseRuntimeClasspath')
+                def seen = [] as Set
+                cfg.incoming.artifacts.artifacts.each { artifact ->
+                    def module = artifact.id.componentIdentifier.displayName
+                    def file = artifact.file
+                    def sha = MessageDigest.getInstance('SHA-256')
+                    file.eachByte(65536) { byte[] block, int count -> sha.update(block, 0, count) }
+                    if (expected[module] != [file.name, sha.digest().encodeHex().toString()]) {
+                        throw new GradleException("Unexpected ${track} release dependency: ${module} (${file.name})")
+                    }
+                    seen.add(module)
+                }
+                def missing = expected.keySet() - seen
+                if (missing) throw new GradleException("Missing ${track} dependencies: ${missing}")
+                println "${track} matched ${seen.size()} release dependency files"
+            }
+        }
+    }
+}

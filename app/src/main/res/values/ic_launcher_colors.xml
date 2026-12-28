@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launcher icon: same black + saffron as the app (CsColors.AccentContainer). -->
-    <color name="ic_launcher_background">#3A2A0E</color>
+    <color name="ic_launcher_background">#16130E</color>
 </resources>

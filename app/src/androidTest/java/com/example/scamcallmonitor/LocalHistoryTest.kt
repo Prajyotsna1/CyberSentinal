@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.AtomicFile
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.detection.PaymentIntent
 import com.example.scamcallmonitor.detection.check.*
@@ -13,6 +12,7 @@ import com.example.scamcallmonitor.state.CallStateSource
 import com.example.scamcallmonitor.state.TestMonitor
 import com.example.scamcallmonitor.ui.*
 import com.example.scamcallmonitor.ui.history.HistoryScreen
+import com.example.scamcallmonitor.ui.history.InvestmentStrings
 import com.example.scamcallmonitor.ui.history.SummaryStrings
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -24,7 +24,7 @@ import java.security.KeyStore
 import java.util.UUID
 
 class LocalHistoryTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val alias = "test.checks." + UUID.randomUUID()
     private val file = AtomicFile(File(context.noBackupFilesDir, alias))
@@ -44,6 +44,46 @@ class LocalHistoryTest {
     }
 
     private fun tap(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+
+    @Test fun comparisonRequiresTwoExplicitSelectionsAndNeverStoresTheLink() {
+        val copy = InvestmentStrings(s)
+        val day = 86_400_000L
+        fun save(input: String): CheckSummary {
+            val evidence = EvidenceReader.read(input, "demo", Source.TEXT, 1)
+            val summary = requireNotNull(CheckSummary.fromCheck(CheckState(1, items = listOf(evidence))))
+            runBlocking { assertTrue(history.save(summary)) }
+            return summary
+        }
+        now -= day * 5
+        save("Guaranteed monthly returns.")
+        now += day * 5
+        val fee = save("Deposit more money.")
+        val reloaded = reopen()
+        runBlocking { assertTrue(reloaded.refresh()) }
+        val snapshot = file.baseFile.readBytes()
+        ui.setContent { SaffronTheme { CompositionLocalProvider(LocalStrings provides s) { HistoryScreen(reloaded) } } }
+        fun chooseBoth() {
+            tap(copy.title)
+            ui.onNodeWithText(copy.consent).assertIsNotEnabled()
+            ui.onAllNodes(isToggleable())[0].performClick()
+            ui.onNodeWithText(copy.consent).assertIsNotEnabled()
+            ui.onAllNodes(isToggleable())[1].performClick()
+            ui.onNodeWithText(copy.payment).assertDoesNotExist()
+            ui.onNodeWithText(copy.consent).assertIsDisplayed().performClick()
+            ui.onNodeWithText(copy.payment).assertExists()
+        }
+        chooseBoth()
+        ui.onNodeWithText(copy.edit).assertIsDisplayed().performClick()
+        ui.onAllNodes(isToggleable())[0].performClick()
+        ui.onNodeWithText(copy.payment).assertDoesNotExist()
+        ui.onNodeWithText(copy.consent).assertIsNotEnabled()
+        ui.onNodeWithText(s.close).assertIsDisplayed().performClick()
+        chooseBoth()
+        assertArrayEquals(snapshot, file.baseFile.readBytes())
+        runBlocking { assertTrue(reloaded.delete(fee.id)) }
+        ui.waitUntil(5000) { ui.onAllNodesWithText(copy.payment).fetchSemanticsNodes().isEmpty() }
+        ui.onNodeWithText(copy.title).assertDoesNotExist()
+    }
 
     @Test fun s01_reviewCancelSaveCorrectAndDeleteInTheDashboard() {
         val source = object : CallStateSource {

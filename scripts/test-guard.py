@@ -21,12 +21,16 @@ def main():
     parser.add_argument("serial")
     parser.add_argument("--tiny", type=Path, help="Run the English gateway test with this Tiny model")
     parser.add_argument("--skip-sim", action="store_true")
-    parser.add_argument("--keep", action="store_true", help="Cancel automatic hangup during the real countdown")
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--withdraw", action="store_true", help="Simulate remote withdrawal during the countdown")
+    scenario.add_argument("--continuous", action="store_true", help="Check a 20-second synthetic speech turn")
+    scenario.add_argument("--keep", action="store_true", help="Cancel automatic hangup during the real countdown")
     args = parser.parse_args()
-    if args.keep and not args.tiny:
-        parser.error("--keep requires --tiny")
+    if (args.keep or args.continuous or args.withdraw) and not args.tiny:
+        parser.error("Voice tests require --tiny")
     if not re.fullmatch("emulator-[0-9]+", args.serial):
         parser.error("Use a disposable emulator")
+    mode = "withdraw" if args.withdraw else "continuous" if args.continuous else "keep" if args.keep else "end"
     adb = ["adb", "-s", args.serial]
 
     def run(*command):
@@ -38,7 +42,7 @@ def main():
 
     def launch(method, option, value="yes"):
         return subprocess.Popen(adb + ["shell", "am", "instrument", "-w", "-e", option, value, "-e",
-                                      "keep", "yes" if args.keep else "no", "-e", "class", TEST + "#" + method, RUNNER], stdout=subprocess.PIPE, text=True)
+                                      "scenario", mode, "-e", "class", TEST + "#" + method, RUNNER], stdout=subprocess.PIPE, text=True)
 
     def check(proc):
         try:
@@ -63,6 +67,18 @@ def main():
     run("install", "-r", "-t", APK / "androidTest/guard/debug/app-guard-debug-androidTest.apk")
     run("shell", "wm dismiss-keyguard")
     def with_sim(method, number):
+        # Telecom can retain the previous InCallService after the modem goes idle.
+        # Starting a fresh instrumentation process during that binding kills the
+        # previous owner and can route the next call to Android's fallback dialler.
+        deadline = time.monotonic() + 12
+        while True:
+            state = run("shell", "dumpsys telecom | sed -n '/mInCallController:/,/CarModeTracker:/p'")
+            if ("ServiceConnections" in state and APP not in state and "InCallServiceImpl" not in state
+                    and not telecom_busy() and run("emu", "gsm", "list") == "OK"):
+                break
+            if time.monotonic() >= deadline:
+                raise SystemExit("Previous Telecom binding is still active")
+            time.sleep(.25)
         run("shell", "run-as", APP, "rm", "-f", "cache/sim-ready")
         started = False
         proc = launch(method, "voice" if method == "loopbackVoice" else "sim",
@@ -97,7 +113,7 @@ def main():
                        check=True, stderr=subprocess.DEVNULL)
         write("cache/guard-crt", cert.read_bytes())
         run("reverse", "--no-rebind", "tcp:18443", "tcp:18443")
-        host = subprocess.Popen(["node", "gateway/test/phone.mjs", "keep" if args.keep else "end"], cwd=ROOT)
+        host = subprocess.Popen(["node", "gateway/test/phone.mjs", mode], cwd=ROOT)
         try:
             deadline = time.monotonic() + 10
             while not pin.exists() and time.monotonic() < deadline and host.poll() is None:

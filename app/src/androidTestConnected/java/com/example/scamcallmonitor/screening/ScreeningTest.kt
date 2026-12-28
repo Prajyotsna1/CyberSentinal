@@ -3,7 +3,7 @@ package com.example.scamcallmonitor.screening
 import android.util.AtomicFile
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.example.scamcallmonitor.createCheckerRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.history.EncryptedFile
 import com.example.scamcallmonitor.ui.AppStrings
@@ -16,7 +16,7 @@ import org.junit.Rule as TestRule
 import org.junit.Test
 
 class ScreeningTest {
-    @get:TestRule val ui = createComposeRule()
+    @get:TestRule val ui = createCheckerRule()
     private val example = "+16505550123"
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 

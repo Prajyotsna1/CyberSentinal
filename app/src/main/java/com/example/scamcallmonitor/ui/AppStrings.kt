@@ -33,6 +33,14 @@ object AppLanguageState {
 
 val LocalStrings = staticCompositionLocalOf { AppStrings.EN }
 
+internal val AppStrings.language: AlertLanguage
+    get() = when (this) {
+        AppStrings.HI -> AlertLanguage.HINDI
+        AppStrings.MR -> AlertLanguage.MARATHI
+        AppStrings.HINGLISH -> AlertLanguage.HINGLISH
+        else -> AlertLanguage.ENGLISH
+    }
+
 /** Short label for the language switch. */
 val AlertLanguage.shortLabel: String
     get() = when (this) {
@@ -345,7 +353,7 @@ data class AppStrings(
         }
 
         val EN = AppStrings(
-            navHome = "Home", navHistory = "Call logs", navSystem = "System",
+            navHome = "Home", navHistory = "Saved checks", navSystem = "System",
             languageLabel = "Language",
             statusCaption = "STATUS", statusIdle = "Standby", statusOnCall = "On a call",
             statusScam = "Scam call", statusDemo = "Demo",
@@ -450,7 +458,7 @@ data class AppStrings(
                 ),
                 signs = emptyMap(),
             ),
-            checkTitle = "Is this a scam?", checkSubtitle = "Paste a message, a UPI link or what the caller said",
+            checkTitle = "Is this a scam?", checkSubtitle = "Paste a message or UPI link, or type what you heard",
             checkHint = "e.g. Your FedEx parcel has illegal items, press 1 to talk to the officer", checkButton = "Check",
             payment = PaymentStrings(
                 "UPI payment request", "Amount not specified", "Unverified payee", "What did you expect to do?",
@@ -459,17 +467,17 @@ data class AppStrings(
                 "You would be paying. Verify the payee and amount independently before continuing.",
                 "This is a request to send money. You do not need a UPI PIN to receive money.",
                 "Couldn’t read one UPI payment request. Check the original source independently.",
-                "Use up to 20,000 characters.", "New check", "Choose a UPI QR image"
+                "Use up to 20,000 characters.", "New check", "UPI QR"
             ),
             checkVerdictScam = "Likely a scam", checkVerdictSuspicious = "Be careful · looks suspicious",
             checkVerdictSafe = "No common scam signs found",
             checkSafeBody = "Still, never share an OTP, PIN or bank details, and never pay to receive money.",
             lastAlert = "Previous alert · Unverified",
-            demoTitle = "Try a demo scam call", demoSubtitle = "Plays a sample conversation at normal speed.",
+            demoTitle = "Try a demo scam call", demoSubtitle = "Follow a sample call in real time.",
             demoCourierTitle = "Courier PIN scam", demoCourierSub = "Fake courier asks for the SMS PIN",
             demoKycTitle = "Bank KYC block threat", demoKycSub = "Threatens to freeze your account unless you share an OTP",
             demoArrestTitle = "Digital arrest", demoArrestSub = "Fake police demand money under legal threat",
-            historyTitle = "Call logs", historyCount = { n -> if (n == 1) "1 call recorded" else "$n calls recorded" },
+            historyTitle = "Saved checks", historyCount = { n -> if (n == 1) "1 saved check" else "$n saved checks" },
             clearAll = "Clear all", historyEmptyTitle = "No scam calls yet",
             historyEmptyBody = "Demos and manual checks do not create call records.",
             loadSamples = "Load sample incidents", detailTitle = "Incident details",
@@ -521,7 +529,7 @@ data class AppStrings(
         )
 
         val HI = AppStrings(
-            navHome = "होम", navHistory = "कॉल लॉग", navSystem = "सिस्टम",
+            navHome = "होम", navHistory = "सहेजी गई जाँचें", navSystem = "सिस्टम",
             languageLabel = "भाषा",
             statusCaption = "स्थिति", statusIdle = "स्टैंडबाय", statusOnCall = "कॉल चालू",
             statusScam = "धोखाधड़ी!", statusDemo = "डेमो",
@@ -653,7 +661,7 @@ data class AppStrings(
                 "आप पैसे भेजेंगे। पहले अलग से प्राप्तकर्ता और रकम जाँचें।",
                 "यह पैसे भेजने का अनुरोध है। पैसे पाने के लिए UPI पिन की ज़रूरत नहीं है।",
                 "एक मान्य UPI भुगतान अनुरोध नहीं मिला। मूल स्रोत से अलग से जाँचें।",
-                "अधिकतम 20,000 अक्षर डालें।", "नई जाँच", "UPI क्यूआर तस्वीर चुनें"
+                "अधिकतम 20,000 अक्षर डालें।", "नई जाँच", "UPI क्यूआर"
             ),
             checkVerdictScam = "यह धोखा लगता है", checkVerdictSuspicious = "सावधान · संदिग्ध लगता है",
             checkVerdictSafe = "धोखे के आम संकेत नहीं मिले",
@@ -663,7 +671,7 @@ data class AppStrings(
             demoCourierTitle = "कूरियर PIN धोखा", demoCourierSub = "नकली कूरियर SMS PIN माँगता है",
             demoKycTitle = "बैंक KYC बंद होने की धमकी", demoKycSub = "OTP न देने पर खाता बंद करने की धमकी",
             demoArrestTitle = "डिजिटल अरेस्ट", demoArrestSub = "नकली पुलिस कानूनी धमकी देकर पैसे माँगती है",
-            historyTitle = "कॉल लॉग", historyCount = { n -> "$n कॉल दर्ज" },
+            historyTitle = "सहेजी गई जाँचें", historyCount = { n -> "$n जाँचें" },
             clearAll = "सब हटाएँ", historyEmptyTitle = "अभी तक कोई धोखाधड़ी कॉल नहीं",
             historyEmptyBody = "डेमो और अपनी जाँच से कॉल रिकॉर्ड नहीं बनते।",
             loadSamples = "नमूना घटनाएँ दिखाएँ", detailTitle = "घटना का विवरण",
@@ -715,7 +723,7 @@ data class AppStrings(
         )
 
         val MR = AppStrings(
-            navHome = "होम", navHistory = "कॉल लॉग", navSystem = "सिस्टम",
+            navHome = "होम", navHistory = "जतन केलेल्या तपासण्या", navSystem = "सिस्टम",
             languageLabel = "भाषा",
             statusCaption = "स्थिती", statusIdle = "स्टँडबाय", statusOnCall = "कॉल सुरू",
             statusScam = "फसवणूक!", statusDemo = "डेमो",
@@ -847,7 +855,7 @@ data class AppStrings(
                 "तुम्ही पैसे पाठवणार आहात. आधी प्राप्तकर्ता आणि रक्कम स्वतंत्रपणे तपासा.",
                 "ही पैसे पाठवण्याची विनंती आहे. पैसे मिळवण्यासाठी UPI पिनची गरज नाही.",
                 "एक वैध UPI पेमेंट विनंती वाचता आली नाही. मूळ स्रोत स्वतंत्रपणे तपासा.",
-                "कमाल २०,००० अक्षरे वापरा.", "नवीन तपासणी", "UPI क्यूआरचे चित्र निवडा"
+                "कमाल २०,००० अक्षरे वापरा.", "नवीन तपासणी", "UPI क्यूआर"
             ),
             checkVerdictScam = "ही फसवणूक वाटते", checkVerdictSuspicious = "सावध राहा · संशयास्पद वाटते",
             checkVerdictSafe = "फसवणुकीची सामान्य चिन्हे आढळली नाहीत",
@@ -857,7 +865,7 @@ data class AppStrings(
             demoCourierTitle = "कुरिअर PIN फसवणूक", demoCourierSub = "बनावट कुरिअर SMS PIN मागतो",
             demoKycTitle = "बँक KYC बंद होण्याची धमकी", demoKycSub = "OTP न दिल्यास खाते बंद करण्याची धमकी",
             demoArrestTitle = "डिजिटल अरेस्ट", demoArrestSub = "बनावट पोलीस कायदेशीर धमकी देऊन पैसे मागतात",
-            historyTitle = "कॉल लॉग", historyCount = { n -> "$n कॉल नोंदवले" },
+            historyTitle = "जतन केलेल्या तपासण्या", historyCount = { n -> "$n तपासण्या" },
             clearAll = "सर्व हटवा", historyEmptyTitle = "अद्याप फसवणुकीचा कॉल नाही",
             historyEmptyBody = "डेमो आणि स्वतः केलेल्या तपासण्या कॉल म्हणून जतन होत नाहीत.",
             loadSamples = "नमुना घटना दाखवा", detailTitle = "घटनेचा तपशील",
@@ -920,7 +928,7 @@ data class AppStrings(
             catJobTask = "Naukri", catInvestment = "Nivesh", catOtpDuringCall = "Call par OTP", catOther = "Baaki",
             demoArrestTitle = "Arrest ki dhamki", demoArrestSub = "Nakli police daraakar paise maangti hai.",
             speakerCaller = "Caller", speakerYou = "Aap", callSimulated = "Nakli call",
-            languageLabel = "Bhasha", statusCaption = "STATUS", statusIdle = "Standby",
+            navHistory = "Saved checks", languageLabel = "Bhasha", statusCaption = "STATUS", statusIdle = "Standby",
             statusSubIdle = "Neeche message check karein ya System mein setup dekhein.",
             checkTitle = "Kya yeh scam hai?", checkSubtitle = "Message, UPI link ya caller ki baat yahan likhein",
             checkHint = "Jaise, refund ke liye UPI PIN daaliye", checkButton = "Check karein",
@@ -933,7 +941,7 @@ data class AppStrings(
                 "Aap paise bhejenge. Pehle rakam aur paise lene waale ki alag se jaanch karein.",
                 "Yeh paise bhejne ki request hai. Paise lene ke liye UPI PIN ki zaroorat nahi hai.",
                 "Ek UPI request padh nahin paaye. Asli source se alag se jaanch karein.",
-                "20,000 tak akshar likhein.", "Nayi jaanch", "UPI QR ki photo chunein"
+                "20,000 tak akshar likhein.", "Nayi jaanch", "UPI QR"
             ),
             checkVerdictSafe = "Scam ke saaf sanket nahin mile",
             checkSafeBody = "Phir bhi OTP, PIN ya bank ki jaankaari na dein. Paise lene ke liye payment na karein.",

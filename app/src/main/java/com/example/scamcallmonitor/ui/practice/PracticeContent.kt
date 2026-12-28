@@ -5,7 +5,7 @@ import com.example.scamcallmonitor.detection.check.EvidenceReader
 import com.example.scamcallmonitor.detection.check.Source
 import com.example.scamcallmonitor.ui.AppStrings
 
-internal enum class Topic { DELIVERY, UPI, FAMILY, INVESTMENT, BANK, POLICE }
+internal enum class Topic { DELIVERY, UPI, FAMILY, INVESTMENT, BANK, POLICE, TASKS, LOAN }
 
 // Synthetic dialogue only. Neither the topic nor the answer key is passed to the detector.
 internal data class Example(val message: String, val explanation: String) {
@@ -22,7 +22,7 @@ internal val AppStrings.practicePairs: List<PracticePair>
         AppStrings.MR -> marathi
         AppStrings.HINGLISH -> hinglish
         else -> english
-    }
+    } + advancedPairs
 
 private val english = listOf(
     PracticePair(Topic.DELIVERY, "Parcel delivery",

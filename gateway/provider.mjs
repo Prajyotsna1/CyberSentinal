@@ -7,14 +7,14 @@ export const streamId = /^MZ[0-9a-f]{32}$/i
 export function configuration(env) {
   const { PUBLIC_ORIGIN: origin, TWILIO_ACCOUNT_SID: account, TWILIO_AUTH_TOKEN: auth,
     GATEWAY_NUMBER: gateway, SUBSCRIBER_NUMBER: subscriber, DEVICE_TOKEN: token,
-    AUTO_MODE: mode = 'warn', OUTBOUND_ALLOWLIST: list = '' } = env
+    AUTO_MODE: mode = 'warn', SMS_WITHDRAWAL: sms = 'off', OUTBOUND_ALLOWLIST: list = '' } = env
   const outbound = list ? list.split(',') : []
   if (!/^https:\/\/[a-z0-9.-]+$/.test(origin ?? '') || !/^AC[0-9a-f]{32}$/i.test(account ?? '') ||
       !auth || auth.length < 24 || !/^[a-f0-9]{64}$/.test(token ?? '') ||
       ![gateway, subscriber, ...outbound].every(v => number.test(v)) ||
       new Set([gateway, subscriber, ...outbound]).size !== outbound.length + 2 ||
-      !['warn', 'shadow', 'disconnect'].includes(mode)) throw Error('Invalid gateway configuration')
-  return { origin, account, auth, gateway, subscriber, token, outbound, mode }
+      !['off', 'on'].includes(sms) || !['warn', 'shadow', 'disconnect'].includes(mode)) throw Error('Invalid gateway configuration')
+  return { origin, account, auth, gateway, subscriber, token, outbound, mode, smsWithdrawal: sms === 'on' }
 }
 
 // No client-supplied CallSid, URL, subscriber or arbitrary dialing target.

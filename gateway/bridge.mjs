@@ -15,6 +15,7 @@ export class Bridge {
     this.api = api
     this.now = clock
     this.recent = new Map()
+    this.withdrawals = new Map()
     this.current = null
     this.lastCallback = -Infinity
   }
@@ -53,6 +54,8 @@ export class Bridge {
       ? 'CyberSentinel callback. Press 1 to call the requested destination. Otherwise hang up.'
       : 'CyberSentinel can send both voices through a private gateway for scam checks on the subscriber’s phone. ' +
         'It may automatically hang up after a warning. To stop, say stop analysis or hang up. ' +
+        (this.cfg.smsWithdrawal ? 'You can also text the words NO CHECKS from this phone to this number. ' +
+          'Text charges and delays may apply. ' : '') +
         'Press 1 to agree. Press 2 or wait to continue without analysis.'
     x.gather({ input: 'dtmf', numDigits: 1, timeout: 6, actionOnEmptyResult: true,
       action: this.url(s, subscriber ? 'confirm' : 'vote'), method: 'POST' }).say(question)
@@ -128,11 +131,11 @@ export class Bridge {
       s.child = sid
       s.phase = s.outgoing ? 'ask' : 'connected'
       if (s.outgoing) return this.ask(s, false)
-      if (s.consent) this.whisper(s, x)
+      if (s.consent && !s.stopped) this.whisper(s, x)
       return x.toString()
     }
     if (action === 'vote' && s.phase === 'ask' && sid === (s.outgoing ? s.child : s.sid)) {
-      s.consent = form.Digits === '1'
+      s.consent = !s.stopped && form.Digits === '1'
       if (!s.outgoing) return this.dial(s)
       s.phase = 'connected'
       if (!s.consent) this.stop(s)
@@ -145,6 +148,24 @@ export class Bridge {
       return x.toString()
     }
     return null
+  }
+
+  // Called only after verifying the signed inbound messaging webhook. This
+  // command can only revoke consent. It never sends a message or ends a call.
+  withdraw(form) {
+    const s = this.current
+    if (!this.cfg.smsWithdrawal || !s || s.stopped || s.sent || !['ask','connected','dial'].includes(s.phase) ||
+        form.To !== this.cfg.gateway ||
+        !number.test(form.From) || form.From !== s.remote || !/^SM[0-9a-f]{32}$/i.test(form.MessageSid) ||
+        !/^no\s+checks$/i.test(form.Body?.trim())) return
+    const key = createHash('sha256').update(form.MessageSid).digest('hex')
+    if (this.withdrawals.has(key)) return
+    if (this.withdrawals.size >= 512) this.withdrawals.delete(this.withdrawals.keys().next().value)
+    this.withdrawals.set(key, this.now())
+    s.consent = false
+    s.approved = null
+    send(s.device, 'withdrawn')
+    this.stop(s)
   }
 
   attach(socket) {
@@ -278,6 +299,7 @@ export class Bridge {
   stop(s, final = false) {
     if (!s.stopped) {
       s.stopped = true
+      for (const packet of s.pending ?? []) packet.fill(0)
       s.pending = []
       s.pin = null
       s.media?.close()
@@ -292,7 +314,8 @@ export class Bridge {
   }
 
   tick() {
-    for (const [key, time] of this.recent) if (this.now() - time > 3600000) this.recent.delete(key)
+    for (const entries of [this.recent, this.withdrawals])
+      for (const [key, time] of entries) if (this.now() - time > 3600000) entries.delete(key)
     const s = this.current
     if (!s) return
     const age = this.now() - s.issued

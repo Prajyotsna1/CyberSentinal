@@ -1,5 +1,25 @@
 # CyberSentinel on the December branch
 
+**Compose UI preview** uses [Compose BOM 2026.12.00](https://developer.android.com/develop/ui/compose/bom), Material 3 1.5.0 and four [Suiss Kotlin components](https://suiss.app/ui/docs/installation). Dark mode is the default. **System → Appearance** also offers Light and Device, and keeps existing selections. Windows at least 600 dp wide use a navigation rail. The [component sources](app/src/main/java/com/example/scamcallmonitor/ui/suiss) use Material colors and typography directly. No separate command is needed to install them.
+
+**First launch** plays a silent, seven-second introduction with the gold glass crest. The four screens cover manual checks, an example OTP request, a sample UPI payment and access. Use the language menu at any step. **Skip** and **Finish** both dismiss the tour on future launches. **System → Replay the tour** opens the explanation again without asking for permissions. Android’s animation setting controls playback. The Help shortcut and shared text go straight to their respective screens.
+
+**Optional access** stays collapsed on the final screen. Standard needs no runtime permissions for these checks. In Connected and Guard, expand **Call protection** to review what choosing a screening app changes. Android’s chooser opens only when requested. Enabling screening takes a separate tap. Blocking rules stay in System. In Lab, **Test monitoring** asks for consent before offering the call-state permission. Finish works without granting anything. Phone and Pilot exercises retain their own setup.
+
+Build this preview with Android SDK Platform 37.0. The minimum and target SDKs are still 31 and 36. The current [dependency inventory](gradle/runtime-artifacts.csv) is separate from the frozen Build 56 evidence. Run `./gradlew --no-configuration-cache -I scripts/check-release-dependencies.gradle :app:checkReleaseDependencies` to compare both release classpaths against the current pins.
+
+**[Build 56 · Smaller APKs and speech verification](docs/BUILD56.md)** enables release shrinking for Standard and Connected, changes Home press feedback on Android 16 and verifies short Hindi, Marathi and Hinglish recordings with a second acoustic model. Both APKs passed in-place upgrade checks on the Nothing A001. Production distribution remains on Hold.
+
+**[Build 55 · Speech performance and release checks](docs/BUILD55.md)** adds hardware-accelerated offline recognition on supported phones, measured queue and file regressions, repeatable release builds and controlled local APK staging. Standard and Connected require independent approval before distribution.
+
+**[Build 54 · Device testing, accessibility and privacy](docs/BUILD54.md)** adds a USB verification runner, large-text and screen-reader improvements, stronger screen and editor privacy, and checks for private data in app logs, storage and exported packages. Android 12+ arm64 preview.
+
+**[Build 53 · Multilingual checks and Practice](docs/BUILD53.md)** adds investment, task, job, loan and transfer warnings. Compare selected labels in **Saved checks** and use new Practice examples for topics you missed. Android 12+ arm64 preview.
+
+**[Build 52 · Live speech](docs/BUILD52.md)** improves continuous speech handling in Guard and the private WebRTC Pilot. Tiny loads once per call. Battery Saver and thermal pressure reduce speculative reads. An optional gateway text command lets the other participant withdraw consent.
+
+**[Build 51 · Recovery and protection status](docs/BUILD51.md)** adds recovery prompts for reported loss, credential sharing and screen access. Home shows which features are available. Link a reviewed screenshot to a UPI request to compare amounts. Guard checks local setup and verifies the paired server before requesting a callback. The classifier now ships without evaluation messages. Android 12+ arm64 preview.
+
 **Build 50 · CyberSentinel Guard** combines [SIM call protection and an optional private voice gateway](docs/GUARD_BUILD50.md) in a separate app for Android 12+ arm64. Direct calls support local screening, caller warnings and manual call controls. Only calls routed through the configured gateway support live English speech checks and an optional automatic hangup. Neither path needs Shizuku. Test release only.
 
 **M7 · Production review** covers compact Standard and Connected screening. Both remain on Hold. The [review guide](docs/M7_RELEASE_REVIEW.md) covers clean rebuilds, qualification worksheets, signature checks, rollout stages and rollback. Run `python3 scripts/test-release.py`, `python3 scripts/test-evaluation.py` and `python3 scripts/test-emulator-checks.py` for local checks without production credentials.
@@ -10,7 +30,7 @@ See the [Android 15 and 16 retest](docs/ANDROID_15_16_RETEST.md) for the integra
 
 **Build 48 · Automatic ending practice** adds the [M6 shadow exercise](docs/M6_BUILD48.md) to the offline Pilot only. Run `./scripts/preview-emulator.sh emulator-5554 pilot` with your emulator serial and open **System → Automatic ending · practice**. The ten-second timer reports what would have happened. It cannot disconnect a call. Use the normal build without `-PdeviceCalls=true`.
 
-**Build 47 · Phone and Pilot** extends the two internal device apps. Follow the [Build 47 setup and tests](docs/M4_M5_BUILD47.md) for the emulator modem, paired internet calls and spoken language options. Current package checks put Phone in `out/m47/apks/` and Pilot in `out/m49/apks/`. Standard, Connected, Lab and the offline previews keep their separate package IDs.
+**Build 47 · Phone and Pilot** extends the two internal device apps. Follow the [Build 47 setup and tests](docs/M4_M5_BUILD47.md) for the emulator modem, paired internet calls and spoken language options. Current package checks put Phone in `out/m47/apks/` and Pilot in `out/build56/device/`. Standard, Connected, Lab and the offline previews keep their separate package IDs.
 
 **Build 46 · Device tests** adds [manual Android Telecom controls and a private two-client internet call](docs/M4_M5_BUILD46.md). These require `-PdeviceCalls=true` and use separate debug app IDs. Use disposable test devices. The Phone build can replace your default dialler. The Pilot build uses the microphone and network for a joined call.
 
@@ -18,7 +38,7 @@ See the [Android 15 and 16 retest](docs/ANDROID_15_16_RETEST.md) for the integra
 
 **Build 44** runs without Shizuku. See the [real recording and account checks](docs/M2_M3_BUILD44.md) for the Hindi and Marathi results, regression runner and remaining work. All three regular apps stay offline. For optional call screening, use the [Connected setup and emulator exercise](docs/M0_M1.md). For manual help during a call, choose **Home → Help during a call** in any build. The original prototype instructions at the end of this guide are historical only.
 
-See the [build 39 checks](docs/MILESTONE_AUDIT.md#build-39-checks) for each milestone and its remaining checks. Use the [December development plan](docs/DEVELOPMENT_PLAN.md) for the build, emulator checks and outstanding release work. The current preview uses the `:app:standardDebug` variant on an arm64 Android 12 or newer emulator. Run the commands from the repository root with JDK 21, Android SDK 36, NDK 28.2.13676358, CMake 3.22.1 and `adb` on the path.
+See the [build 39 checks](docs/MILESTONE_AUDIT.md#build-39-checks) for each milestone and its remaining checks. Use the [December development plan](docs/DEVELOPMENT_PLAN.md) for the build, emulator checks and outstanding release work. The current preview uses the `:app:standardDebug` variant on an arm64 Android 12 or newer emulator. Run the commands from the repository root with JDK 21, Android SDK Platform 37.0 (`platforms;android-37.0`), Build Tools 36.0.0, NDK 28.2.13676358, CMake 3.22.1 and `adb` on the path.
 
 ```sh
 adb devices -l
@@ -36,6 +56,8 @@ With dependencies cached locally, put the emulator in airplane mode and disable 
 ./scripts/preview-emulator.sh emulator-5554 connected --test
 ./scripts/preview-emulator.sh emulator-5554 lab --test
 ```
+
+On **Home**, tap the translation icon to change the display language. The information icon beside the checker lists supported inputs and file limits. **Tips** groups the daily tip and Practice under **Basics**, individual guides under **Scam types**, and reporting options under **Get help**. In **System**, tap an offline tool to expand its setup controls.
 
 **Home** accepts English, Hindi, Marathi and Roman Hinglish independently of the display language. Compare “Never share your OTP” with “Warning! Your account will be blocked. Tell me your OTP.” Open **Show observed cues** on the warning and check the order and sources. Start a fresh check before leaving Home.
 
@@ -56,7 +78,7 @@ done
 
 Select the ₹2,000 image in the Home checker. Choose **Receive**, then **Pay**. The mismatch should disappear while the masked request stays available. Choose **New check** and select the unsupported image. Look for a limitation, a manual route and no previous amount. Clear the check before continuing.
 
-To try the linked checker, share or enter the synthetic text `Enter your UPI PIN to receive a refund`. Choose **Add to this check**, tap **Choose a UPI QR image** and pick a synthetic payment QR, or paste `upi://pay?pa=csfixture@invalid&am=2000&cu=INR`. Confirm with **Link items**. Switch from **Receive** to **Pay** and verify that the separate PIN warning stays visible. Choose **Undo link** and **New check** to reset. Use test fixtures only.
+To try the linked checker, share or enter the synthetic text `Enter your UPI PIN to receive a refund`. Choose **Add to this check**, tap **UPI QR** and pick a synthetic payment QR, or paste `upi://pay?pa=csfixture@invalid&am=2000&cu=INR`. Confirm with **Link items**. Switch from **Receive** to **Pay** and verify that the separate PIN warning stays visible. Choose **Undo link** and **New check** to reset. Use test fixtures only.
 
 To test a single shared or pasted message, use both lines below in one check. Keep the payment link at the end of its line. Choose **Receive** and check for the direction warning. Choose **Pay** and check that the PIN warning returns. Append `&am=5` to the link and repeat. The amount and choices should disappear. The PIN warning and a payment limitation should remain.
 
@@ -65,11 +87,11 @@ Enter your UPI PIN to receive a refund.
 upi://pay?pa=csfixture@invalid&am=2000&cu=INR
 ```
 
-**Review summary** opens a local preview after a successful check. Deselect any observations you want to omit. A payment amount is excluded until you check the confirmation box. Cancel and check **Call logs**, then repeat with Save. From Call logs, choose Change to review the saved labels, change payment intent or omit the amount. Correcting a check keeps its original 30-day expiry. Delete affects only the selected local summary. Use only synthetic test data.
+**Review summary** opens a local preview after a successful check. Deselect any observations you want to omit. A payment amount is excluded until you check the confirmation box. Cancel and check **Saved checks**, then repeat with Save. From Saved checks, choose Change to review the saved labels, change payment intent or omit the amount. Correcting a check keeps its original 30-day expiry. Delete affects only the selected local summary. Use only synthetic test data.
 
-Save a synthetic warning and a separate UPI request with **Pay** selected. **Call logs** shows **Warnings** and **UPI payments** with counts when they narrow the list. Check each filter, then return to **All**. An entry can match both filters. Older unverified records appear only in **All**.
+Save a synthetic warning and a separate UPI request with **Pay** selected. **Saved checks** shows **Warnings** and **UPI payments** with counts when they narrow the list. Check each filter, then return to **All**. An entry can match both filters. Older unverified records appear only in **All**.
 
-If an upgrade has older history, open **Call logs → Review older records**. Nothing is preselected. Choose a date and category, cancel, and check that no new entry appeared. Repeat and save. The saved copy stays marked **Unverified** and expires 30 days after import. Deleting original older records leaves saved copies in place. Removing a saved copy leaves any original available for review. The two sample topics appear in **Tips → Sample scenarios**.
+If an upgrade has older history, open **Saved checks → Review older records**. Nothing is preselected. Choose a date and category, cancel, and check that no new entry appeared. Repeat and save. The saved copy stays marked **Unverified** and expires 30 days after import. Deleting original older records leaves saved copies in place. Removing a saved copy leaves any original available for review. The two sample topics appear in **Tips → Sample scenarios**.
 
 **System → Privacy and data → Delete all app data** explains what will be erased. Cancel keeps the data. **Delete permanently** closes the app and clears that installation's local data, including any app-owned downloaded packs. Copies outside the app stay unchanged. Test confirmation only on a disposable installation. The ordinary instrumentation suite uses a fake deletion request. See the [verification record](docs/DEVELOPMENT_PLAN.md#verification-record) for the separate end-to-end test.
 
@@ -77,7 +99,7 @@ If an upgrade has older history, open **Call logs → Review older records**. No
 
 If a reader is missing, Home offers **Import pack** beneath the result. You can install the matching local pack there or in **System**. After successful import, select the file to check. The app does not reopen it automatically. When adding a file to an existing check, **Retry** lets you choose a different input without losing the first result. **Cancel** returns to that result.
 
-**For Hindi, Marathi or Hinglish**, use the local `app/build/outputs/preview42/app-standard-hindi-marathi.apk` and choose the language under **Home → Check an audio file**. That APK includes the Hindi and Marathi models. The compact APK needs a matching pack import first. Choose **Hinglish** for mixed speech. A line may read “अपना OTP share मत करो”. Technical names can use Latin letters, while common loanwords in longer Hindi explanations can stay in Devanagari.
+**For Hindi, Marathi or Hinglish**, import the matching speech packs first if you use the compact APK. Choose the recording language under **Home → Audio file**. The older local `app/build/outputs/preview42/app-standard-hindi-marathi.apk` includes the Hindi and Marathi models and labels this action **Check an audio file**. Choose **Hinglish** for mixed speech. A line may read “अपना OTP share मत करो”. Technical names can use Latin letters, while common loanwords in longer Hindi explanations can stay in Devanagari.
 
 On each line, **Use original spelling** shows the masked transcription. **Use English spellings** converts more recognized English terms to Latin script. **Use mixed spelling** returns to the suggested mix when all three choices are distinct. The buttons only appear when the wording would change. Editing the line hides the choices. Listen for missing negatives, names and amounts before confirming. An incomplete reading or an inability to check a file does not establish safety. See the [test results and limitations](docs/MEDIA_EVALUATION.md#build-39-hinglish-comparison).
 
@@ -101,9 +123,9 @@ adb -s emulator-5554 push app/src/androidTest/assets/audio/en.m4a /sdcard/Downlo
 ```
 
 1. Open **System → Offline speech**. Choose Tiny or Base, then **Import pack** in that section. In Android Files choose Downloads and the matching model. A known phrase must pass. Installing Base replaces Tiny and vice versa. The screenshot pack is separate.
-2. Open **Home → Check an audio file → English**. Select `cs-test.m4a`. Mono and stereo WAV (integer PCM or 32-bit IEEE float) and AAC in M4A are accepted up to 10 minutes and 50,000,000 bytes. Opus is disabled. For Hindi, Marathi or a Hindi-English mix, choose **हिन्दी**, **मराठी** or **Hinglish**. These are experimental. Unrecognized English terms may still appear in Devanagari. Short recordings may return only some words. Check the original for missing negatives such as “मत” and “नका”. Correct the wording or cancel and type the message if uncertain.
+2. Open **Home → Audio file → English**. Select `cs-test.m4a`. Mono and stereo WAV (integer PCM or 32-bit IEEE float) and AAC in M4A are accepted up to 10 minutes and 50,000,000 bytes. Opus is disabled. For Hindi, Marathi or a Hindi-English mix, choose **हिन्दी**, **मराठी** or **Hinglish**. These are experimental. Unrecognized English terms may still appear in Devanagari. Short recordings may return only some words. Check the original for missing negatives such as “मत” and “नका”. Correct the wording or cancel and type the message if uncertain.
 3. Check the segment times and wording. A **No transcript** interval of at least two seconds may be silence or missing speech. Review the original before drawing conclusions. Cancel stays below the scrolling review. Cancel first. Repeat and change the text to “Never tell anyone your password.” Tap **Confirm and check**. Compare with the unedited synthetic demand. **Add to this check** still requires **Link items** and supports **Undo link**. Typed and selected items are separate until linked.
-4. Choose **Review summary** and omit a cue. Tap **Preview redacted PDF**. Review the text and use **Change** to revise the selection. **Share PDF** opens the Android chooser. Press Back without picking a recipient. Access ends on return or after five minutes. Already copied files are outside the app’s control. Cancel does not save a check. You can also preview an existing check from **Call logs → Change**.
+4. Choose **Review summary** and omit a cue. Tap **Preview redacted PDF**. Review the text and use **Change** to revise the selection. **Share PDF** opens the Android chooser. Press Back without picking a recipient. Access ends on return or after five minutes. Already copied files are outside the app’s control. Cancel does not save a check. You can also preview an existing check from **Saved checks → Change**.
 5. For a screenshot with one clearly marked amount such as `INR 2,000`, correct or erase the amount separately. It is a temporary unverified note. Only the QR and UPI checker can establish payment direction. A payment amount in a report still needs separate confirmation.
 
 With the matching debug app and Android test APK installed, run the [device comparison](docs/MEDIA_EVALUATION.md). Add `lab` as the third argument for Lab. This test uses synthetic files, keeps the active pack intact and writes only four columns to standard output.
@@ -118,7 +140,7 @@ With the matching debug app and Android test APK installed, run the [device comp
 Run `./scripts/preview-emulator.sh emulator-5554 lab` and open **System → Lab · Simulated call**. Leave **Test monitoring** Off. The separate Lab app uses synthetic events and needs no phone permission for this exercise. The route names select simulated conditions. No microphone, call audio, dialler or notification is used.
 
 1. Pick **Transfer demand** and a simulated route. Leave recordings and the timer unchecked for manual steps. Check both consent boxes. **Start simulation** stays unavailable until the detector check passes. **Preview vibration** offers separate Caution and Danger taps, subject to device settings.
-2. On Home tap **Next event · 00:31**. Expect Danger once. Try dismissing it. The timer stays at 00:31. **Finish call · 00:47** shows the completed exercise. **Exit simulation → Call logs** shows only the latest completed script in a separate temporary card. Clear that card. Repeat with **Bank advice** and check that Danger stays absent.
+2. On Home tap **Next event · 00:31**. Expect Danger once. Try dismissing it. The timer stays at 00:31. **Finish call · 00:47** shows the completed exercise. **Exit simulation → Saved checks** shows only the latest completed script in a separate temporary card. Clear that card. Repeat with **Bank advice** and check that Danger stays absent.
 3. Before exiting a completed transfer demand, choose **Try a sample QR**. The in-memory sample shows ₹2,000. Select **Money requested**, then **Link items**. Receive shows an outgoing payment, Pay keeps the request warning and **Undo link** removes the call detail. There is no Save or Share action in this exercise.
 4. On another run, press **Request simulated hang-up**. Check that the call is still active. **Simulate rejection** or wait ten seconds for dialler guidance. Request again and choose **Simulate confirmation**. Only the current pending request can end this exercise. The separate scripted end at 00:47 represents a normal hang-up.
 5. Try **Missed call**, **Two calls**, **Simulate a route change** and **Test interruptions**. Check the reason and gap count. **Withdraw consent** in Home or System, exit, or background the app to discard pending analysis. None of these cases creates a result. **End mid-demand** tests the normal end with a queued segment. The summary can finish for at most two seconds without a new warning. An unfinished segment counts as a gap.
@@ -128,13 +150,13 @@ To repeat the optional recorded pair with the matching Lab test APK installed an
 
 ### Build 21 screenshot walkthrough
 
-The **Home → Check a screenshot** button appears when the message field is empty. The reader uses English text in this preview, regardless of which language you choose for the interface. You can continue using pasted messages, QR checks or Help without installing a pack.
+The **Home → Screenshot** button appears when the message field is empty. The reader uses English text in this preview, regardless of which language you choose for the interface. You can continue using pasted messages, QR checks or Help without installing a pack.
 
 1. On a development computer, obtain the [English Tesseract fast 4.1.0 file](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/eng.traineddata). Check the file against the [pinned size and SHA-256](THIRD_PARTY_NOTICES.md#optional-screenshot-reader). Make the file available in Downloads on the test emulator. The application has no downloader.
 2. Choose **System → Screenshot text → Import pack**. Select that single file. Wait for **Installed on this device**. The reader verifies the signed preview manifest, bytes and runtime, then reads a known phrase before activating the pack. A bad replacement should leave the working copy intact.
-3. Return to **Home → Check a screenshot**. Select a synthetic English PNG or JPEG, up to 10 MB and 20 megapixels. A test image can contain “Your account will be blocked. Tell me your OTP 784301.” Check the approximate region and masked code in **Review the text**. Cancel once and check that no result or history entry appeared.
+3. Return to **Home → Screenshot**. Select a synthetic English PNG or JPEG, up to 10 MB and 20 megapixels. A test image can contain “Your account will be blocked. Tell me your OTP 784301.” Check the approximate region and masked code in **Review the text**. Cancel once and check that no result or history entry appeared.
 4. Repeat, correct the reading to “Never tell anyone your OTP.” and tap **Confirm and check**. Compare with the unedited demand. Only an explicit confirmation supplies evidence. The image and wording stay out of history. **Review summary** and **Save** are separate actions. For payment amounts or direction, choose the QR tool or paste the UPI instruction.
-5. Start with a typed message and choose **Add to this check → Check a screenshot**. After review, confirm **Link items**. **Undo link** drops the screenshot cues. Choose **System → Remove pack** to test the manual fallback. The original file outside the app stays where you put it.
+5. Start with a typed message and choose **Add to this check → Screenshot**. After review, confirm **Link items**. **Undo link** drops the screenshot cues. Choose **System → Screenshot text → Remove pack** to test the manual fallback. The original file outside the app stays where you put it.
 
 With the matching debug app and instrumentation APK installed, use the [optional native test](scripts/test-ocr.sh). It stages a verified test copy in a dedicated cache file, generates a synthetic image in memory and removes the test copy. Use the optional final argument `lab` for Lab.
 
@@ -145,11 +167,11 @@ With the matching debug app and instrumentation APK installed, use the [optional
 ### Build 20 practice and check-in walkthrough
 
 1. On Home, choose English, Hindi, Marathi or Hinglish. Open **Tips → Practice → UPI refund**. You can also enter Practice beside the demo area on Home. Starting Practice from Home leaves the current check, so finish any summary review first.
-2. Read both examples and choose a response to each. The order varies. A demand for a PIN to get a refund should show Danger. Advice to keep the PIN private should show no common scam signs. Choose **Review the first message** to compare both explanations, then **Finish pair**. The topic list shows progress for this visit. The completion mark lasts only while Practice is open. Call logs should stay unchanged.
+2. Read both examples and choose a response to each. The order varies. A demand for a PIN to get a refund should show Danger. Advice to keep the PIN private should show no common scam signs. Choose **Review the first message** to compare both explanations, then **Finish pair**. The topic list shows progress for this visit. The completion mark lasts only while Practice is open. Saved checks should stay unchanged.
 3. Select **Home → Help now → Ask someone you trust**. Alternatively, check a synthetic message and open the same action under the result. Change the request and choose **Payment**. Only the previewed sentences can leave the app. Select **Cancel** and reopen to verify that the topic is gone.
 4. To check the Android share menu with a synthetic note, tap **Choose an app**, inspect the preview and press Back without selecting a recipient. The original result or Help screen should remain. No message needs to be sent.
 
-Home and Call logs use a secure Android window. A black preview during a screenshot or screen share is expected. The emulator keeps displaying the app normally.
+Home and Saved checks use a secure Android window. A black preview during a screenshot or screen share is expected. The emulator keeps displaying the app normally.
 
 Standard installs over the December debug build with the existing signing key. Its System tab shows call monitoring Off. The optional Lab preview uses the separate package `com.example.scamcallmonitor.lab`. Run `./scripts/preview-emulator.sh emulator-5554 lab` to open it. Only Lab offers **System → Enable test setup** for foreground demo interruption. Neither APK contains live call capture. The offline build uses the dependencies already resolved by Gradle. See [verification commands](docs/PRD.md#verification-commands) for both test suites and APK checks.
 

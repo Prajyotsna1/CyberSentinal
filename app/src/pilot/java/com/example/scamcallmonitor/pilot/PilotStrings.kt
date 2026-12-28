@@ -45,6 +45,8 @@ internal class PilotStrings(s: AppStrings) {
         Loss.MODEL -> t("Speech could not be verified. Check the packs in System.", "आवाज़ की पुष्टि नहीं हुई। सिस्टम में पैक जाँचें।", "आवाज पडताळता आला नाही. सिस्टममध्ये पॅक तपासा.", "Speech verify nahin hui. System mein packs check karein.")
         Loss.LANGUAGE -> t("Choose the same spoken language on both phones next time.", "अगली बार दोनों फ़ोन पर बोलचाल की एक ही भाषा चुनें।", "पुढच्या वेळी दोन्ही फोनवर बोलण्याची तीच भाषा निवडा.", "Agli baar dono phones par ek hi language chunein.")
         Loss.ONE_SIDE -> t("Couldn’t verify both sides", "दोनों ओर की पुष्टि नहीं हुई", "दोन्ही बाजू तपासता आल्या नाहीत", "Dono taraf ki pushti nahin hui")
+        Loss.INCOMPLETE -> t("Some speech was unclear or too long to check.", "बात अस्पष्ट या बहुत लंबी थी।",
+            "बोलणे अस्पष्ट किंवा खूप लांब होते.", "Baat saaf nahin thi ya bahut lambi thi.")
         Loss.GAP -> t("Missing audio", "आवाज़ का हिस्सा गायब", "आवाजाचा भाग गहाळ", "Audio ka hissa gayab")
         Loss.SILENCE -> t("Too much silence", "लंबी चुप्पी", "बराच वेळ शांतता", "Lambi chuppi")
         Loss.DELAY -> t("Analysis fell behind", "जाँच में देरी हुई", "तपासणीला उशीर झाला", "Jaanch mein deri hui")

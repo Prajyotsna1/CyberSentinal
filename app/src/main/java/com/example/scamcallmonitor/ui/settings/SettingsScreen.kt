@@ -1,13 +1,13 @@
 package com.example.scamcallmonitor.ui.settings
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.OfflineBolt
 import androidx.compose.material.icons.outlined.PhoneInTalk
+import androidx.compose.material.icons.outlined.PhoneDisabled
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,12 +19,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.scamcallmonitor.ui.AppStrings
 import com.example.scamcallmonitor.state.TestStatus
-import com.example.scamcallmonitor.ui.CsColors
-import com.example.scamcallmonitor.ui.LanguageSwitch
-import com.example.scamcallmonitor.ui.LocalStrings
+import com.example.scamcallmonitor.ui.*
 import com.example.scamcallmonitor.ui.help.help
 
 @Composable
@@ -42,69 +38,80 @@ internal fun MonitoringSettings(
     val off = status == TestStatus.OFF
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(strings.navSystem, Modifier.semantics { heading() }, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(Icons.Outlined.OfflineBolt, null, tint = CsColors.Accent)
-            Text(s.manual, color = CsColors.TextSecondary)
-        }
-        if (protection != null) protection() else Card(shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, CsColors.Outline),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Outlined.PhoneInTalk, null, tint = CsColors.Accent)
-                    Text(if (setupAvailable) s.testTitle else strings.statusCaption, Modifier.semantics { heading() }, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        ScreenTitle(strings.navSystem, s.manual)
+        if (protection != null) protection() else {
+            Column(Modifier.fillMaxWidth().glassPanel().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(if (off) Icons.Outlined.PhoneDisabled else Icons.Outlined.PhoneInTalk)
+                        Text(if (setupAvailable) s.testTitle else strings.localized(
+                            "Call monitoring", "कॉल की निगरानी", "कॉल निरीक्षण", "Call monitoring"),
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    Row(Modifier.background(if (off) CsColors.SurfaceRaised else CsColors.WarnContainer, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Box(Modifier.size(7.dp).background(if (off) CsColors.TextMuted else CsColors.Warn, RoundedCornerShape(50)))
+                        Text(if (off) s.off else s.setup, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.labelLarge, color = if (off) CsColors.TextSecondary else CsColors.Warn)
+                    }
                 }
-                Text(if (off) s.off else s.setup, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold, color = CsColors.Accent)
                 if (setupAvailable) {
-                    Text(s.consent, color = CsColors.TextSecondary)
-                    if (!off) {
-                        HorizontalDivider()
-                        Text(s.phone, fontWeight = FontWeight.SemiBold)
-                        Text(when (status) {
-                            TestStatus.NEEDS_PERMISSION -> s.missing
-                            TestStatus.NO_VERIFIED_AUDIO -> s.granted
-                            else -> s.unavailable
-                        }, color = CsColors.TextSecondary)
-                        if (status == TestStatus.NEEDS_PERMISSION) {
-                            Button(onClick = requestPhone, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Text(if (useSettings) s.settings else s.allow)
-                            }
-                        }
-                    }
-                    OutlinedButton(onClick = { onConsent(off) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(if (off) s.enable else s.stop)
-                    }
+                    ConsentSteps(status, onConsent, useSettings, requestPhone)
                 } else {
                     Text(when (strings) {
                         AppStrings.HI -> "इस संस्करण में कॉल की निगरानी नहीं होती।"
                         AppStrings.MR -> "या आवृत्तीत कॉलचे निरीक्षण केले जात नाही."
                         AppStrings.HINGLISH -> "Is version mein call monitoring band hai."
                         else -> "Standard does not monitor calls or request phone access."
-                    }, color = CsColors.TextSecondary)
+                    }, color = CsColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         testControls()
-        com.example.scamcallmonitor.ui.AccountSettings()
-        HorizontalDivider()
-        FlowRow(
-            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Outlined.Translate, null, tint = CsColors.Accent)
-                Text(strings.languageLabel, fontWeight = FontWeight.SemiBold)
-            }
+        AccountSettings()
+        AppearancePicker()
+        TourEntry()
+        Column(Modifier.fillMaxWidth().glassPanel(CsColors.Accent)
+            .padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SectionTitle(strings.languageLabel, Icons.Outlined.Translate, CsColors.Accent)
             LanguageSwitch()
         }
+        Text(strings.localized("Offline tools", "ऑफ़लाइन टूल", "ऑफलाइन साधने", "Offline tools"),
+            Modifier.padding(start = 4.dp, top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         com.example.scamcallmonitor.media.PackControls()
         DataControls()
+    }
+}
+
+@Composable
+internal fun ConsentSteps(
+    status: TestStatus,
+    onConsent: (Boolean) -> Unit,
+    useSettings: Boolean,
+    requestPhone: () -> Unit
+) {
+    val s = LocalStrings.current.help
+    val off = status == TestStatus.OFF
+    Text(s.consent, color = CsColors.TextSecondary)
+    if (!off) {
+        HorizontalDivider()
+        Text(s.phone, fontWeight = FontWeight.SemiBold)
+        Text(when (status) {
+            TestStatus.NEEDS_PERMISSION -> s.missing
+            TestStatus.NO_VERIFIED_AUDIO -> s.granted
+            else -> s.unavailable
+        }, color = CsColors.TextSecondary)
+        if (status == TestStatus.NEEDS_PERMISSION) {
+            GlowButton(if (useSettings) s.settings else s.allow, requestPhone)
+        }
+    }
+    OutlinedButton(onClick = { onConsent(off) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(if (off) s.enable else s.stop)
     }
 }

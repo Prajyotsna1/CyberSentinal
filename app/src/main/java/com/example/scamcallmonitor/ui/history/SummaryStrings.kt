@@ -26,7 +26,12 @@ internal class SummaryStrings(private val s: AppStrings) {
     val all = local("All", "सभी", "सर्व", "Sabhi")
     val warnings = local("Warnings", "चेतावनियाँ", "इशारे", "Warnings")
     val payments = local("UPI payments", "UPI भुगतान", "UPI पेमेंट", "UPI payments")
-    val saved = local("Saved in Call logs", "कॉल लॉग में सहेजा गया", "कॉल नोंदींमध्ये जतन केले", "Call logs mein save ho gaya")
+    val compareLater = local(
+        "Expecting more messages about this offer? Save the labels you want to compare later in Saved checks.",
+        "इस प्रस्ताव के और मैसेज आ सकते हैं? बाद में तुलना के लिए चुने हुए संकेत सहेजें।",
+        "या ऑफरचे आणखी संदेश येऊ शकतात का? नंतर तुलना करण्यासाठी निवडलेल्या खुणा जतन करा.",
+        "Is offer ke aur messages aa sakte hain? Baad mein compare karne ke liye chune hue labels save karein.")
+    val saved = local("Check saved", "जाँच सहेजी गई", "तपासणी जतन केली", "Check save ho gaya")
     val empty = local("No saved checks yet", "कोई जाँच नहीं सहेजी", "अजून तपासणी जतन केलेली नाही", "Abhi koi jaanch save nahin hai")
     val privacy = local("Only the details you select are saved. They stay encrypted on this device for 30 days.",
         "सिर्फ़ चुनी हुई जानकारी इस डिवाइस पर 30 दिन तक एन्क्रिप्ट होकर रहेगी।",
@@ -83,6 +88,14 @@ internal class SummaryStrings(private val s: AppStrings) {
         Kind.PAYMENT_REQUEST -> s.payment.title
         Kind.DISCLOSURE -> local("Reported action", "बताई गई कार्रवाई", "सांगितलेली कृती", "Bataaya hua kadam")
         Kind.REFUND -> local("Money offered", "पैसे मिलने की बात", "पैसे देण्याचे आश्वासन", "Paise milne ki baat")
+        Kind.INVESTMENT_OFFER -> local("Investment pitch or first payout", "निवेश का प्रस्ताव या पहला भुगतान",
+            "गुंतवणुकीची ऑफर किंवा पहिला मोबदला", "Investment offer ya pehla payout")
+        Kind.RETURN_PROMISE -> local("Promised returns", "मुनाफ़े का वादा", "नफ्याचे आश्वासन", "Profit ka vaada")
+        Kind.WITHDRAWAL -> local("Withdrawing money", "रकम निकालने की बात", "पैसे काढण्याचा उल्लेख", "Paise nikaalne ki baat")
+        Kind.TASK_OFFER -> local("Task or commission offer", "टास्क या कमीशन का प्रस्ताव", "काम किंवा कमिशनची ऑफर", "Task ya commission ka offer")
+        Kind.PRIZE_OFFER -> local("Prize offer", "इनाम का प्रस्ताव", "बक्षिसाचे आमिष", "Inaam ka offer")
+        Kind.JOB_OR_LOAN -> local("Job or loan offer", "नौकरी या कर्ज का प्रस्ताव", "नोकरी किंवा कर्जाची ऑफर", "Job ya loan ka offer")
+        Kind.SAFE_ACCOUNT -> local("Claim of a safe account", "सुरक्षित खाते का दावा", "सुरक्षित खात्याचा दावा", "Safe account ka daava")
         Kind.SCRIPT -> local("Common scam pattern", "धोखे का तरीका", "फसवणुकीची पद्धत", "Scam ka tareeka")
         Kind.CLAIMED_ROLE -> local("Claim of authority", "अधिकारी होने का दावा", "अधिकारी असल्याचा दावा", "Afsar hone ka daava")
         Kind.THREAT -> local("Threat", "धमकी", "धमकी", "Dhamki")

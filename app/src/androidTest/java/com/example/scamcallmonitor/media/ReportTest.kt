@@ -10,7 +10,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.example.scamcallmonitor.createCheckerRule
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.detection.PaymentIntent
@@ -24,7 +24,7 @@ import org.junit.Test
 import java.io.FileNotFoundException
 
 class ReportTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val s = AppStrings.EN
     private val copy = SummaryStrings(s)

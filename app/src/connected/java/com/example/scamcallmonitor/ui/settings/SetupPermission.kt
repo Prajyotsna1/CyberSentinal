@@ -3,32 +3,36 @@ package com.example.scamcallmonitor.ui.settings
 import android.app.role.RoleManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhoneInTalk
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.lifecycleScope
+import com.example.scamcallmonitor.PrivateEditor
+import com.example.scamcallmonitor.BuildConfig
+import com.example.scamcallmonitor.state.TestMonitor
 import com.example.scamcallmonitor.screening.*
-import com.example.scamcallmonitor.ui.CsColors
-import com.example.scamcallmonitor.ui.LocalStrings
+import com.example.scamcallmonitor.ui.*
 import com.example.scamcallmonitor.ui.help.help
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,7 +49,14 @@ internal fun androidx.activity.ComponentActivity.refreshCallAccess() {
 }
 
 @Composable
-internal fun ScreeningSettings(screeningOnly: Boolean = true) {
+internal fun TourAccess(@Suppress("UNUSED_PARAMETER") monitor: TestMonitor) {
+    OptionalAccess(ScreeningStrings(LocalStrings.current).title) {
+        ScreeningSettings(screeningOnly = BuildConfig.FLAVOR == "connected", setupOnly = true)
+    }
+}
+
+@Composable
+internal fun ScreeningSettings(screeningOnly: Boolean = true, setupOnly: Boolean = false) {
     val context = LocalContext.current
     val store = remember(context) { ScreeningStore(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -83,72 +94,95 @@ internal fun ScreeningSettings(screeningOnly: Boolean = true) {
     val active = access == Access.HELD && current?.enabled == true
     val automatic = active && current.automatic
 
-    Card(shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, CsColors.Outline),
-        colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Outlined.PhoneInTalk, null, tint = CsColors.Accent)
-                Text(s.title, Modifier.semantics { heading() }, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth().glassPanel().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (!setupOnly) SectionTitle(s.title, Icons.Outlined.PhoneInTalk)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (failed) {
+            Text(s.failed, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = CsColors.Warn)
+            OutlinedButton(onClick = { update() }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(s.retry)
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (failed) {
-                Text(s.failed, color = CsColors.Warn)
-                OutlinedButton(onClick = { update() }, enabled = !busy) { Text(s.retry) }
-            } else if (current != null) {
-                val status = when {
-                    access == Access.UNAVAILABLE -> s.unavailable
-                    active -> s.active
-                    else -> strings.help.off
-                }
+        } else if (current != null) {
+            val status = when {
+                access == Access.UNAVAILABLE -> s.unavailable
+                active -> s.active
+                else -> strings.help.off
+            }
+            Row(Modifier.fillMaxWidth()
+                .background(if (active) CsColors.SafeContainer else CsColors.SurfaceRaised, RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val tint = if (active) CsColors.Safe else CsColors.TextSecondary
+                Icon(if (active) Icons.Outlined.CheckCircle else Icons.Outlined.Info, null,
+                    Modifier.size(19.dp), tint)
                 Text(s.incoming + " · " + status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    fontWeight = FontWeight.SemiBold, color = CsColors.Accent)
-                Text(s.disclosure, color = CsColors.TextSecondary)
-                if (access != Access.UNAVAILABLE) {
-                    Text(s.replace(if (screeningOnly) "Connected" else "Guard"), color = CsColors.TextSecondary)
-                    if (denied && access == Access.MISSING) Text(s.denied, color = CsColors.Warn)
-                    Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy, onClick = {
-                        if (access == Access.MISSING) {
-                            try {
-                                val roles = checkNotNull(context.getSystemService(RoleManager::class.java))
-                                launcher.launch(roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
-                            } catch (_: RuntimeException) {
-                                denied = true
-                                update()
-                            }
-                        } else update { if (active) it.off() else it.copy(enabled = true, automatic = false) }
-                    }) {
-                        Text(when {
-                            access == Access.MISSING -> s.choose
-                            active -> s.stop
-                            else -> s.enable
-                        })
+                    style = MaterialTheme.typography.labelLarge, color = tint)
+            }
+            Text(s.disclosure, style = MaterialTheme.typography.bodyMedium, color = CsColors.TextSecondary)
+            if (access != Access.UNAVAILABLE) {
+                Text(s.replace(if (screeningOnly) "Connected" else "Guard"),
+                    style = MaterialTheme.typography.bodyMedium, color = CsColors.TextSecondary)
+                if (denied && access == Access.MISSING) {
+                    Text(s.denied, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = CsColors.Warn)
+                }
+                val action = when {
+                    access == Access.MISSING -> s.choose
+                    active -> s.stop
+                    else -> s.enable
+                }
+                GlowButton(action, enabled = !busy, onClick = {
+                    if (access == Access.MISSING) {
+                        try {
+                            val roles = checkNotNull(context.getSystemService(RoleManager::class.java))
+                            launcher.launch(roles.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                        } catch (_: RuntimeException) {
+                            denied = true
+                            update()
+                        }
+                    } else update { if (active) it.off() else it.copy(enabled = true, automatic = false) }
+                })
+            }
+            // Editing number rules and automatic rejection belong only in System.
+            if (setupOnly) {
+                if (active && !automatic) Text(s.allPass, style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
+            OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                enabled = !busy, onClick = { editing = true }) {
+                Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(s.rules + " (" + current.entries.size + ")")
+            }
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .toggleable(automatic, enabled = active && !busy, role = Role.Switch) { turnOn ->
+                    if (turnOn) confirming = true else update { it.copy(automatic = false) }
+                }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(s.automatic, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                AppSwitch(checked = automatic, enabled = active && !busy, onCheckedChange = null)
+            }
+            if (!automatic) Text(s.allPass, style = MaterialTheme.typography.bodyMedium, color = CsColors.TextSecondary)
+        }
+        if (screeningOnly && !setupOnly) {
+            HorizontalDivider()
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(s.controls to Icons.Outlined.PhoneDisabled, s.audio to Icons.Outlined.MicOff,
+                    s.hangup to Icons.Outlined.CallEnd).forEach { (label, icon) ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(icon, null, Modifier.size(18.dp), tint = CsColors.TextMuted)
+                        Text(label + " · " + s.unavailable, style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                OutlinedButton(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    enabled = !busy, onClick = { editing = true }) {
-                    Text(s.rules + " (" + current.entries.size + ")")
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.automatic, Modifier.weight(1f))
-                    Switch(checked = automatic, enabled = active && !busy,
-                        modifier = Modifier.semantics { contentDescription = s.automatic },
-                        onCheckedChange = { turnOn ->
-                            if (turnOn) confirming = true else update { it.copy(automatic = false) }
-                        })
-                }
-                if (!automatic) Text(s.allPass, color = CsColors.TextSecondary)
             }
-            if (screeningOnly) {
-                HorizontalDivider()
-                listOf(s.controls, s.audio, s.hangup).forEach { label ->
-                    Text(label + " · " + s.unavailable, fontWeight = FontWeight.SemiBold)
-                }
-                Text(s.boundary, color = CsColors.TextSecondary)
-            }
+            Text(s.boundary, style = MaterialTheme.typography.bodyMedium, color = CsColors.TextSecondary)
         }
     }
     if (confirming && active) {
-        AlertDialog(onDismissRequest = { confirming = false }, title = { Text(s.automatic) },
+        AlertDialog(onDismissRequest = { confirming = false },
+            icon = { Icon(Icons.Outlined.Block, null, tint = CsColors.Warn) },
+            title = { Text(s.automatic) },
             text = { Text(s.confirm) },
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(strings.cancel) } },
             confirmButton = {
@@ -186,36 +220,51 @@ internal fun NumberRules(
     AlertDialog(
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         onDismissRequest = { if (adding) adding = false else close() },
-        title = { Text(if (removing && adding) strings.delete else s.rules) },
+        title = { Text(when {
+            !adding -> s.rules
+            removing -> strings.delete
+            original == null -> s.add
+            else -> strings.change
+        }) },
         text = {
             key(adding) {
                 Column(Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!adding) {
                         Text(s.storage)
-                        Button(onClick = { start() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(s.add) }
-                        rules.entries.forEach { (number, type) ->
-                            HorizontalDivider()
-                            Text(number + " · " + if (type == Rule.ALLOW) s.allow else s.block,
-                                fontWeight = FontWeight.SemiBold)
-                            FlowRow {
-                                TextButton(enabled = !busy, onClick = { start(number) }) { Text(strings.change) }
-                                TextButton(enabled = !busy, onClick = { start(number, true) }) { Text(strings.delete) }
+                        GlowButton(s.add, { start() }, icon = Icons.Outlined.Add, enabled = !busy)
+                        rules.entries.entries.forEachIndexed { index, (number, type) ->
+                            val tint = if (type == Rule.ALLOW) CsColors.Safe else CsColors.Danger
+                            Column(Modifier.fillMaxWidth().glassPanel(tint, 18.dp).padding(10.dp)) {
+                                Text(number + " · " + if (type == Rule.ALLOW) s.allow else s.block,
+                                    style = MaterialTheme.typography.titleMedium, color = tint)
+                                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    TextButton(enabled = !busy, onClick = { start(number) },
+                                        modifier = Modifier.heightIn(min = 48.dp).semantics {
+                                            contentDescription = strings.change + " · " + (index + 1)
+                                        }) { Text(strings.change) }
+                                    TextButton(enabled = !busy, onClick = { start(number, true) },
+                                        modifier = Modifier.heightIn(min = 48.dp).semantics {
+                                            contentDescription = strings.delete + " · " + (index + 1)
+                                        }) { Text(strings.delete, color = CsColors.Danger) }
+                                }
                             }
                         }
                     } else if (removing) {
-                        Text(input)
+                        Text(input, Modifier.fillMaxWidth().glassPanel(CsColors.Danger, 18.dp).padding(14.dp),
+                            style = MaterialTheme.typography.titleMedium)
                     } else {
-                        OutlinedTextField(value = input, onValueChange = { if (it.length <= 32) input = it },
-                            label = { Text(s.number) }, placeholder = { Text("+91 …") },
-                            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Rule.entries.forEach { type ->
-                                FilterChip(selected = choice == type, onClick = { choice = type },
-                                    label = { Text(if (type == Rule.ALLOW) s.allow else s.block) })
-                            }
-                        }
                         val number = validRuleNumber(input)
+                        PrivateEditor {
+                            OutlinedTextField(value = input, onValueChange = { if (it.length <= 32) input = it },
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+                                label = { Text(s.number) }, placeholder = { Text("+91 …") },
+                                isError = input.isNotEmpty() && (number == null || (number != original && number in rules.entries)),
+                                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                        }
+                        GlassSegments(listOf(s.allow, s.block), if (choice == Rule.ALLOW) 0 else 1, role = Role.RadioButton) {
+                            choice = if (it == 0) Rule.ALLOW else Rule.BLOCK
+                        }
                         if (input.isNotEmpty()) {
                             when {
                                 number == null -> Text(s.invalid, color = CsColors.Warn)
@@ -237,6 +286,8 @@ internal fun NumberRules(
             val rule = choice
             if (!adding) TextButton(onClick = close) { Text(strings.close) }
             else Button(enabled = !busy && (removing || (number != null && (number == old || number !in rules.entries))),
+                colors = if (removing) ButtonDefaults.buttonColors(containerColor = CsColors.DangerStrong,
+                    contentColor = CsColors.OnDanger) else ButtonDefaults.buttonColors(),
                 onClick = {
                     if (removing && old != null) update { it.remove(old) }
                     else if (number != null) update { it.edit(old, number, rule) }
@@ -244,4 +295,35 @@ internal fun NumberRules(
                 }) { Text(if (removing) strings.delete else strings.save) }
         }
     )
+}
+
+@Composable
+internal fun ScreeningLine() {
+    val context = LocalContext.current.applicationContext
+    val strings = LocalStrings.current
+    val s = remember(strings) { ScreeningStrings(strings) }
+    var snapshot by remember { mutableStateOf<Pair<Access, Rules?>?>(null) }
+    val scope = rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+        snapshot = null
+        val refresh = scope.launch {
+            snapshot = withContext(Dispatchers.IO) {
+                val rules = runCatching { ScreeningStore(context).update() }.getOrNull()
+                context.screeningAccess() to rules
+            }
+        }
+        onPauseOrDispose { refresh.cancel() }
+    }
+    val current = snapshot
+    val rules = current?.second
+    val active = current?.first == Access.HELD && rules?.enabled == true
+    val label = when {
+        current == null -> "…"
+        current.first == Access.UNAVAILABLE -> s.unavailable
+        rules == null -> s.failed
+        !active -> strings.help.off + " · " + strings.navSystem
+        rules.automatic -> s.active + " · " + s.automatic
+        else -> s.active + " · " + s.allPass
+    }
+    com.example.scamcallmonitor.ui.ProtectionLine(s.incoming, label, active)
 }

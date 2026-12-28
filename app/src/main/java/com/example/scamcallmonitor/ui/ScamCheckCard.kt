@@ -2,56 +2,63 @@ package com.example.scamcallmonitor.ui
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.example.scamcallmonitor.SharedInput
-import com.example.scamcallmonitor.media.*
-import com.example.scamcallmonitor.history.CheckSummary
-import com.example.scamcallmonitor.history.LocalHistory
-import com.example.scamcallmonitor.ui.history.ReviewSummary
-import com.example.scamcallmonitor.ui.history.SummaryStrings
 import com.example.scamcallmonitor.detection.*
 import com.example.scamcallmonitor.detection.check.*
-import com.example.scamcallmonitor.ui.help.help
+import com.example.scamcallmonitor.history.CheckSummary
+import com.example.scamcallmonitor.history.InvestmentReview
+import com.example.scamcallmonitor.history.LocalHistory
+import com.example.scamcallmonitor.media.*
 import com.example.scamcallmonitor.ui.help.CheckInStrings
+import com.example.scamcallmonitor.ui.help.help
+import com.example.scamcallmonitor.ui.help.callHelp
+import com.example.scamcallmonitor.ui.history.ReviewSummary
+import com.example.scamcallmonitor.ui.history.SummaryStrings
 import kotlinx.coroutines.*
 
 @Composable
 internal fun ScamCheckCard(
     modifier: Modifier = Modifier,
+    intro: (@Composable () -> Unit)? = null,
+    shortcuts: (@Composable () -> Unit)? = null,
+    onReset: () -> Unit = {},
+    duringCall: (() -> Unit)? = null,
     onHelp: (() -> Unit)? = null,
+    onRecovery: ((Set<Exposure>) -> Unit)? = null,
     onCheckIn: (() -> Unit)? = null,
     share: SharedInput? = null,
     onConsumed: () -> Unit = {},
@@ -62,6 +69,11 @@ internal fun ScamCheckCard(
     val scope = rememberCoroutineScope()
     val session = remember { CheckSession(SystemClock::elapsedRealtime) }
     val state by session.state.collectAsState()
+    var previousId by remember { mutableStateOf(state.id) }
+    LaunchedEffect(state.id) {
+        if (previousId != state.id) onReset()
+        previousId = state.id
+    }
     val context = LocalContext.current
     val resolver = context.contentResolver
     var importedAt by remember { mutableStateOf<Pair<String, Long>?>(null) }
@@ -142,6 +154,11 @@ internal fun ScamCheckCard(
         }
     }
 
+    androidx.activity.compose.BackHandler(enabled = state.items.isNotEmpty() && picking == null) {
+        focus.clearFocus()
+        if (state.adding) session.cancel() else session.clear()
+    }
+
     val media = key(state.id) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
             val ticket = picking?.takeIf { it.source == Source.OCR || it.source == Source.RECORDING } ?: return@rememberLauncherForActivityResult
@@ -155,7 +172,8 @@ internal fun ScamCheckCard(
                 val item = when (response.resultCode) {
                     Activity.RESULT_OK -> MediaText.evidence(ticket, response.data?.getIntArrayExtra(MediaActivity.FACTS),
                         response.data?.getLongExtra(MediaActivity.AMOUNT, 0),
-                        response.data?.getBooleanExtra(MediaActivity.AUDIO_GAP, false) == true)
+                        response.data?.getBooleanExtra(MediaActivity.AUDIO_GAP, false) == true,
+                        response.data?.getIntArrayExtra(MediaActivity.RECOVERY))
                     else -> Evidence(ticket.itemId, ticket.source, limitation = when (response.resultCode) {
                         MediaActivity.MISSING -> if (audio) Limitation.MISSING_SPEECH else Limitation.MISSING_PACK
                         MediaActivity.INTERRUPTED -> Limitation.INTERRUPTED
@@ -166,26 +184,38 @@ internal fun ScamCheckCard(
             }
         }
     }
-    Card(
-        modifier = modifier.fillMaxWidth().semantics { isTraversalGroup = true },
-        colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, CsColors.Outline)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.AutoMirrored.Outlined.ManageSearch, null, tint = CsColors.Accent)
-                Column {
-                    Text(s.checkTitle, Modifier.semantics { heading() }, fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
-                    if (state.items.isEmpty()) Text(s.checkSubtitle, fontSize = 13.sp, color = CsColors.TextSecondary)
-                }
+    Column(modifier.fillMaxWidth().semantics { isTraversalGroup = true },
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val newCheck = state.items.isEmpty()
+        if (newCheck) intro?.invoke()
+        val title = when {
+            newCheck -> s.checkTitle
+            state.adding -> s.check.add
+            else -> s.localized("Check result", "जाँच का नतीजा", "तपासणीचा निकाल", "Check ka result")
+        }
+        val labels = state.items.map { s.origin(it) }
+        val sources = labels.mapIndexed { index, label ->
+            if (labels.count { it == label } > 1) "$label ${index + 1}" else label
+        }
+        if (newCheck || state.adding) {
+            Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall, color = CsColors.TextPrimary)
+                InputHelp()
             }
-            if (state.items.isNotEmpty()) {
-                val labels = state.items.map { s.origin(it) }
-                val sources = labels.mapIndexed { index, label ->
-                    if (labels.count { it == label } > 1) "$label ${index + 1}" else label
+        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!newCheck) {
+                FlowRow(Modifier.fillMaxWidth().padding(start = 4.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!state.adding) Text(title, Modifier.padding(end = 8.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium, color = CsColors.TextPrimary)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Description, null, Modifier.size(18.dp), tint = CsColors.TextSecondary)
+                        Text(sources.joinToString("  +  "), style = MaterialTheme.typography.bodyMedium,
+                            color = CsColors.TextSecondary)
+                    }
                 }
-                Text(sources.joinToString("  +  "), fontSize = 14.sp, color = CsColors.TextSecondary)
                 if (!state.adding) state.payment?.let { PaymentReview(it, state.intent, session::select) }
                 state.items.forEach { item ->
                     item.reportedPaise?.let {
@@ -194,6 +224,11 @@ internal fun ScamCheckCard(
                     }
                 }
                 DecisionPanel(state, sources)
+                if (!state.adding && state.recovery.isNotEmpty() && onRecovery != null) {
+                    CheckButton(s.openRecovery) {
+                        if (!session.expire() && state == session.state.value) onRecovery(state.recovery)
+                    }
+                }
                 if (!state.adding) ObservedCues(state, sources)
             }
             val candidate = state.proposed
@@ -218,6 +253,7 @@ internal fun ScamCheckCard(
                             color = CsColors.Accent)
                     }
                     CheckInput(
+                        bringEditorIntoView = state.adding,
                         restorePicker = returnToPicker,
                         onRestored = { returnToPicker = false },
                         onEdit = session::edit,
@@ -275,142 +311,99 @@ internal fun ScamCheckCard(
             }
             if (state.items.isNotEmpty()) {
                 if (onHelp != null) {
-                    OutlinedButton(onClick = onHelp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(s.help.title)
-                    }
-                }
-                if (onCheckIn != null && !state.adding) {
-                    TextButton(onClick = onCheckIn, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(remember(s) { CheckInStrings(s) }.title)
-                    }
-                }
-                if (history != null && !state.adding && state.decision.level != Level.UNABLE) {
-                    var saved by remember(state.id, state.revision) { mutableStateOf(false) }
-                    var review by remember(state.id, state.revision) { mutableStateOf<CheckSummary?>(null) }
-                    val copy = remember(s) { SummaryStrings(s) }
-                    TextButton(onClick = {
-                        if (!session.expire()) review = CheckSummary.fromCheck(state)
-                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(copy.review) }
-                    if (saved) Text(copy.saved, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        color = CsColors.Accent)
-                    review?.let { draft ->
-                        ReviewSummary(draft, state.payment?.paise, { review = null }) { selection ->
-                            val active = session.state.value
-                            !session.expire() && active.revision == state.revision &&
-                                ActionPolicy.allows(Effect.SAVE_SUMMARY, state.items.first().source,
-                                    selection.id.toString(), active.id, userGesture = true, consent = review != null,
-                                    reviewedMedia = state.items.first().reviewedMedia) &&
-                                history.save(selection).also { saved = it }
-                        }
-                    }
+                    GlowButton(if (intro == null) s.help.title else s.help.subtitle,
+                        onHelp, icon = Icons.Outlined.Support)
                 }
                 if (!state.adding) {
+                    val canReview = history != null && state.decision.level != Level.UNABLE
+                    val actions = listOf(duringCall != null, onCheckIn != null, canReview).count { it }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (duringCall != null) {
+                            ActionRow(s.callHelp.title, Icons.Outlined.PhoneInTalk, CsColors.CatOtpDuringCall,
+                                compact = true, index = 0, count = actions, onClick = duringCall)
+                        }
+                        if (onCheckIn != null) {
+                            ActionRow(remember(s) { CheckInStrings(s) }.title, Icons.Outlined.People, CsColors.Safe,
+                                compact = true, index = if (duringCall == null) 0 else 1, count = actions, onClick = onCheckIn)
+                        }
+                        if (history != null && canReview) {
+                            var saved by remember(state.id, state.revision) { mutableStateOf(false) }
+                            var review by remember(state.id, state.revision) { mutableStateOf<CheckSummary?>(null) }
+                            val copy = remember(s) { SummaryStrings(s) }
+                            if (state.items.any { item -> item.facts.any { it.kind in InvestmentReview.stages } } &&
+                                state.items.none { item -> item.audioGap || item.facts.any { it.kind == Kind.PROTECTIVE } }) {
+                                Text(copy.compareLater, color = CsColors.TextSecondary, fontSize = 14.sp)
+                            }
+                            ActionRow(copy.review, Icons.Outlined.BookmarkBorder, CsColors.CatBankKyc, compact = true, index = actions - 1, count = actions) {
+                                if (!session.expire()) review = CheckSummary.fromCheck(state)
+                            }
+                            if (saved) Text(copy.saved, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                color = CsColors.Accent)
+                            review?.let { draft ->
+                                ReviewSummary(draft, state.payment?.paise, { review = null }) { selection ->
+                                    val active = session.state.value
+                                    !session.expire() && active.revision == state.revision &&
+                                        ActionPolicy.allows(Effect.SAVE_SUMMARY, state.items.first().source,
+                                            selection.id.toString(), active.id, userGesture = true, consent = review != null,
+                                            reviewedMedia = state.items.first().reviewedMedia) &&
+                                        history.save(selection).also { saved = it }
+                                }
+                            }
+                        }
+                    }
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         if (state.items.size == 2) {
-                            TextButton(onClick = session::undo, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.check.undo) }
+                            CheckTextButton(session::undo) { Text(s.check.undo) }
                         } else if (state.decision.level != Level.UNABLE) {
-                            TextButton(onClick = session::add, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.check.add) }
+                            CheckTextButton(session::add) { Text(s.check.add) }
                         }
-                        TextButton(onClick = session::clear, modifier = Modifier.heightIn(min = 48.dp)) { Text(s.payment.newCheck) }
+                        CheckTextButton(session::clear) { Text(s.payment.newCheck) }
                     }
                 }
             }
         }
+        if (newCheck && state.running == null) shortcuts?.invoke()
+    }
+}
+
+// These actions replace or detach their own controls during a press. On Android 16
+// avoid handing a disappearing ripple to HWUI's RenderThread. Keep press and keyboard
+// focus feedback in Compose, and keep the normal Material semantics and hit targets.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CheckFeedback(button: @Composable (MutableInteractionSource?, Boolean) -> Unit) {
+    if (Build.VERSION.SDK_INT != 36) {
+        button(null, false)
+        return
+    }
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val focused by interactions.collectIsFocusedAsState()
+    CompositionLocalProvider(LocalRippleConfiguration provides null) {
+        button(interactions, pressed || focused)
+    }
+}
+
+@Composable
+internal fun CheckTextButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    CheckFeedback { interactions, highlighted ->
+        TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp),
+            interactionSource = interactions, colors = ButtonDefaults.textButtonColors(
+                containerColor = if (highlighted) CsColors.AccentContainer else androidx.compose.ui.graphics.Color.Transparent
+            ), content = content)
     }
 }
 
 @Composable
 private fun CheckButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = CsColors.Accent, contentColor = CsColors.OnAccent)
-    ) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-}
-
-@Composable
-private fun CheckInput(
-    restorePicker: Boolean, onRestored: () -> Unit, onEdit: () -> Unit,
-    onCheck: (String, Limitation?) -> Unit, onMedia: (String?) -> Unit, onChoose: () -> Unit
-) {
-    val s = LocalStrings.current
-    var draft by remember { mutableStateOf("") }
-    // Never save a draft or the text field's internal editing state in the activity bundle.
-    CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-        OutlinedTextField(
-            value = draft,
-            onValueChange = {
-                onEdit()
-                if (it.length > TextScamChecker.MAX_CHARS) onCheck("", Limitation.TOO_LONG)
-                else draft = it
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp).semantics { password(); contentDescription = s.checkSubtitle },
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
-            visualTransformation = { input ->
-                TransformedText(AnnotatedString(input.text.map { if (it.isDigit()) '•' else it }.joinToString("")), OffsetMapping.Identity)
-            },
-            shape = RoundedCornerShape(12.dp), minLines = 3, maxLines = 6,
-            placeholder = { Text(s.checkHint, color = CsColors.TextMuted, fontSize = 14.sp) },
-            trailingIcon = {
-                if (draft.isNotEmpty()) {
-                    IconButton(onClick = { draft = ""; onEdit() }) {
-                        Icon(Icons.Outlined.Close, s.clear, tint = CsColors.TextSecondary)
-                    }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = CsColors.Accent, unfocusedBorderColor = CsColors.Outline,
-                focusedTextColor = CsColors.TextPrimary, unfocusedTextColor = CsColors.TextPrimary,
-                cursorColor = CsColors.Accent
-            )
-        )
-    }
-    CheckButton(s.checkButton) { onCheck(draft, if (draft.isBlank()) Limitation.UNSUPPORTED else null) }
-    if (draft.isEmpty()) {
-        val copy = remember(s) { MediaStrings(s) }
-        val pickerFocus = remember { FocusRequester() }
-        val pickerView = remember { BringIntoViewRequester() }
-        LaunchedEffect(restorePicker) {
-            if (restorePicker) {
-                pickerView.bringIntoView()
-                pickerFocus.requestFocus()
-                onRestored()
-            }
-        }
-        OutlinedButton(onClick = onChoose, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .bringIntoViewRequester(pickerView).focusRequester(pickerFocus)
-            .focusProperties { canFocus = true }, shape = RoundedCornerShape(12.dp)) {
-            Icon(Icons.Outlined.QrCodeScanner, null)
-            Spacer(Modifier.width(10.dp))
-            Text(s.payment.pickQr)
-        }
-        OutlinedButton(onClick = { onMedia(null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(12.dp)) {
-            Icon(Icons.Outlined.DocumentScanner, null)
-            Spacer(Modifier.width(10.dp))
-            Text(copy.pick)
-        }
-        Text(copy.limits, color = CsColors.TextSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-        var choosing by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { choosing = !choosing }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            shape = RoundedCornerShape(12.dp)) {
-            Icon(Icons.Outlined.GraphicEq, null)
-            Spacer(Modifier.width(10.dp))
-            Text(copy.audioPick)
-        }
-        if (choosing) {
-            Text(copy.audioLimits, color = CsColors.TextSecondary)
-            Text(copy.experimental, color = CsColors.TextSecondary)
-            Text(copy.languageLabel, fontWeight = FontWeight.SemiBold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((tag, label) in listOf("en" to "English", "hi" to "हिन्दी", "mr" to "मराठी",
-                    "hi-Latn" to "Hinglish")) {
-                    FilledTonalButton(onClick = { onMedia(tag) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(label)
-                    }
-                }
-            }
-        }
+    CheckFeedback { interactions, highlighted ->
+        Button(
+            onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).primaryFinish(),
+            interactionSource = interactions, shapes = ButtonDefaults.shapes(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (highlighted) Color.Black.copy(.2f) else Color.Transparent,
+                contentColor = CsColors.ButtonInk)
+        ) { Text(label, style = MaterialTheme.typography.titleMedium) }
     }
 }
 
@@ -443,6 +436,21 @@ internal fun AppStrings.reasonText(reason: Reason, hasCredential: Boolean, payin
     when (reason) {
         Reason.MONEY_OUT -> payment.stop
         Reason.PIN_FOR_RECEIPT -> check.pin
+        Reason.ADVANCE_PAYMENT -> localized(
+            "The offer comes with a demand for money. Stop before paying. Check the offer through a contact you find yourself.",
+            "प्रस्ताव के साथ पैसे माँगे हैं। भुगतान रोकें। संपर्क खुद ढूँढकर प्रस्ताव की जाँच करें।",
+            "ऑफरसोबत पैशांची मागणी केली आहे. पैसे देण्यापूर्वी थांबा. संपर्क स्वतः शोधून खात्री करा.",
+            "Offer ke saath paise maange hain. Payment se pehle rukein. Khud contact dhoondhkar offer check karein.")
+        Reason.SAFE_TRANSFER -> localized(
+            "Someone wants you to move money to a supposedly safe account. Stop and contact your bank using its own app or your card.",
+            "सुरक्षित खाते के नाम पर पैसे माँगे हैं। रुकें और अपने बैंक के ऐप या कार्ड से संपर्क पता करें।",
+            "सुरक्षित खात्याच्या नावाखाली पैसे मागितले आहेत. थांबा आणि बँकेचे ॲप किंवा कार्ड वापरून संपर्क साधा.",
+            "Safe account ke naam pe paise maange hain. Rukein aur bank ke app ya card se contact karein.")
+        Reason.PROMISE -> localized(
+            "Check the terms independently. Be wary of promised profits or extra fees to withdraw your money.",
+            "शर्तें खुद जाँचें। मुनाफ़े के वादे या पैसे निकालने के लिए अलग शुल्क से सावधान रहें।",
+            "अटी स्वतः तपासा. नफ्याचे आश्वासन किंवा पैसे काढण्यासाठी जादा शुल्क याबद्दल सावध राहा.",
+            "Shartein khud check karein. Profit ke vaade ya paise nikaalne ki extra fee se saavdhan rahein.")
         Reason.COERCION -> if (hasCredential) check.pressuredCode else check.pressure
         Reason.SECRET -> check.code
         Reason.SCREEN -> check.screen
@@ -460,17 +468,19 @@ internal fun DecisionPanel(state: CheckState, sources: List<String>) {
     val d = state.decision
     val relevant = state.items.flatMap { item -> item.facts.filter { it.id in d.factIds } }
     val cue = relevant.firstNotNullOfOrNull { it.cue }
+    val recovery = state.recovery
+    val guidanceOnly = d.level == Level.NO_CLEAR_WARNING && state.payment == null && recovery.isNotEmpty()
     val title = when (d.level) {
         Level.DANGER -> s.check.danger
         Level.CAUTION -> s.check.caution
         Level.UNABLE -> s.check.unable
-        Level.NO_CLEAR_WARNING -> if (state.payment == null) s.checkVerdictSafe else null
+        Level.NO_CLEAR_WARNING -> if (state.payment == null && !guidanceOnly) s.checkVerdictSafe else null
     }
     val reason = s.reasonText(d.reason, cue != null, state.intent == PaymentIntent.PAY)
-    val (surface, ink) = when (d.level) {
-        Level.DANGER -> CsColors.DangerContainer to CsColors.Danger
-        Level.CAUTION -> CsColors.WarnContainer to CsColors.Warn
-        else -> CsColors.SurfaceRaised to CsColors.TextPrimary
+    val ink = when (d.level) {
+        Level.DANGER -> CsColors.Danger
+        Level.CAUTION -> CsColors.Warn
+        else -> CsColors.Accent
     }
     val origins = if (sources.size > 1) sources.filterIndexed { index, _ ->
         relevant.any { it.itemId == state.items[index].id }
@@ -487,16 +497,57 @@ internal fun DecisionPanel(state: CheckState, sources: List<String>) {
         withFrameNanos { }
         visibility.bringIntoView()
     }
+    val signal = when (d.level) {
+        Level.DANGER -> if (CsColors.dark) Color(0xFFFF3E82) else Color(0xFFDC255A)
+        Level.CAUTION -> Color(0xFFFFAD38)
+        else -> ink
+    }
     Column(
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(visibility).background(surface, RoundedCornerShape(12.dp))
-            .padding(14.dp).semantics(mergeDescendants = true) {
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(visibility).glassPanel(ink, 28.dp)
+            .border(1.dp, ink.copy(.34f), RoundedCornerShape(28.dp))
+            .drawWithCache {
+                val glow = Brush.radialGradient(
+                    0f to signal.copy(.56f), .34f to signal.copy(.21f), 1f to signal.copy(0f),
+                    center = Offset(46.dp.toPx(), 48.dp.toPx()), radius = 148.dp.toPx())
+                val reflection = Brush.radialGradient(listOf(signal.copy(.08f), signal.copy(0f)),
+                    Offset(size.width * .83f, 0f), size.width.coerceAtLeast(1f) * .64f)
+                onDrawBehind {
+                    drawRect(reflection)
+                    drawRect(glow)
+                }
+            }.padding(20.dp).semantics(mergeDescendants = true) {
                 heading()
                 liveRegion = if (d.level == Level.DANGER) LiveRegionMode.Assertive else LiveRegionMode.Polite
             },
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (title != null) Text(title, color = ink, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        if (reason != null) Text(reason, color = CsColors.TextPrimary)
+        if (title != null) {
+            val small = LocalDensity.current.fontScale > 1.3f
+            Row(Modifier.padding(bottom = 5.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (!small) {
+                    val bevel = RoundedCornerShape(18.dp)
+                    Box(Modifier.size(54.dp)
+                        .background(Brush.verticalGradient(listOf(Color.White.copy(.16f), signal.copy(.22f), signal.copy(.66f))), bevel)
+                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(.72f),
+                            ink.copy(.14f), ink.copy(.54f))), bevel), contentAlignment = Alignment.Center) {
+                        Icon(when (d.level) {
+                            Level.DANGER -> Icons.Outlined.GppBad
+                            Level.CAUTION -> Icons.Outlined.WarningAmber
+                            else -> Icons.Outlined.Info
+                        }, null, Modifier.size(31.dp), tint = CsColors.TextPrimary)
+                    }
+                }
+                Text(title, color = ink, style = if (small) MaterialTheme.typography.headlineSmall
+                    else if (d.level == Level.DANGER) MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.SemiBold)
+                    else MaterialTheme.typography.displaySmall)
+            }
+        }
+        if (reason != null && !guidanceOnly) Text(reason, color = CsColors.TextPrimary, style = MaterialTheme.typography.bodyLarge)
+        if (state.amountConflict) Text(s.amountConflict, fontWeight = FontWeight.Bold, color = CsColors.Warn)
+        if (state.items.any { it.uncheckedLink }) Text(s.linkUnchecked, color = CsColors.TextSecondary)
+        if (recovery.isNotEmpty())
+            Text(s.recoveryQuestion(recovery), fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
         if (cue != null) {
             val masked = when (cue) {
                 Cue.OTP -> "OTP ••••••"
@@ -515,8 +566,24 @@ internal fun DecisionPanel(state: CheckState, sources: List<String>) {
                 else -> cue.name.takeUnless { cue == Cue.CODE }
             }
             val spoken = listOfNotNull(name, s.check.hiddenCode).joinToString(". ")
-            Text(masked, Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) },
-                color = ink, fontWeight = FontWeight.SemiBold)
+            // A confirmed pressure cue can explain a combined warning without echoing private input.
+            val pressure = relevant.firstOrNull { it.confirmed && it.stage == Stage.PRESSURE }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(masked, Modifier.background(ink.copy(.1f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp).clearAndSetSemantics { text = AnnotatedString(spoken) },
+                    color = ink, fontWeight = FontWeight.SemiBold)
+                if (d.level == Level.DANGER && pressure != null) {
+                    // The live warning stays concise. TalkBack users can focus the supporting cue separately.
+                    Row(Modifier.semantics(mergeDescendants = true) {}
+                        .border(1.dp, ink.copy(.4f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.WarningAmber, null, Modifier.size(18.dp), tint = ink)
+                        Text(SummaryStrings(s).label(pressure.kind), style = MaterialTheme.typography.labelLarge, color = ink)
+                    }
+                }
+            }
         }
         limitations.forEach { Text(it, color = CsColors.TextPrimary) }
         if (origins != null) Text(origins, color = ink, fontWeight = FontWeight.SemiBold)

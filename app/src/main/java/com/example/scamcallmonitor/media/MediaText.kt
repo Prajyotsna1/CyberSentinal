@@ -28,16 +28,22 @@ internal object MediaText {
     }
 
     // Only fixed enums and offsets can cross back to Home. The editable text dies with the review.
-    fun confirmed(text: String, source: Source = Source.OCR): IntArray? {
+    fun confirmed(text: String, source: Source = Source.OCR): IntArray? = review(text, source)?.facts
+
+    class Review(val facts: IntArray, val recovery: IntArray)
+
+    fun review(text: String, source: Source): Review? {
         if (text.length > TextScamChecker.MAX_CHARS || text.trimStart().startsWith("upi:", true)) return null
         val item = EvidenceReader.message(mask(text), "preview", source, 0)
         if (item.limitation != null || item.payment != null) return null
-        return item.facts.flatMap {
+        val facts = item.facts.flatMap {
             listOf(it.kind.ordinal, it.cue?.ordinal ?: -1, it.range?.first ?: -1, it.range?.last ?: -1)
         }.toIntArray()
+        return Review(facts, item.recovery.map { it.ordinal }.toIntArray())
     }
 
-    fun evidence(ticket: Ticket, result: IntArray?, reportedPaise: Long? = null, audioGap: Boolean = false): Evidence {
+    fun evidence(ticket: Ticket, result: IntArray?, reportedPaise: Long? = null, audioGap: Boolean = false,
+                 recovery: IntArray? = null): Evidence {
         require(ticket.source == Source.OCR || ticket.source == Source.RECORDING)
         val id = ticket.itemId
         val failure = Evidence(id, ticket.source, limitation =
@@ -53,7 +59,11 @@ internal object MediaText {
         }
         if (facts.none { it.kind == Kind.MESSAGE }) return failure
         if (facts.distinctBy { it.kind }.size != facts.size) return failure
-        return Evidence(id, ticket.source, facts, reviewedMedia = true,
+        if (recovery != null && recovery.size > Exposure.entries.size) return failure
+        val hints = recovery?.map {
+            Exposure.entries.getOrNull(it) ?: return failure
+        }?.toSet().orEmpty()
+        return Evidence(id, ticket.source, facts, reviewedMedia = true, recovery = hints,
             audioGap = audioGap && ticket.source == Source.RECORDING,
             reportedPaise = reportedPaise?.takeIf { ticket.source == Source.OCR && it in 1..9_999_999 })
     }

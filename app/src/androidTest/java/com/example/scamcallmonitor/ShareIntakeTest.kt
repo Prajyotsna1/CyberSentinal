@@ -24,6 +24,7 @@ import org.junit.Test
 
 class ShareIntakeTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @org.junit.Before fun enterApp() = ui.skipTourIfPresent()
 
     private fun message(text: CharSequence) = Intent(Intent.ACTION_SEND)
         .setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)

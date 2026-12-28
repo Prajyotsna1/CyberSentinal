@@ -1,0 +1,63 @@
+build,preview,variant,apk_sha256,handset,firmware,api,connection,exercise,observed,result
+56,standard,debug,c2dbf291034590e5ee1efa81f7d6a07ae453e3ed1139e070055bedc043e4cf13,Nothing A001,2610281604,36,USB,full offline suite,98 passed,Pass
+56,standard,debug,c2dbf291034590e5ee1efa81f7d6a07ae453e3ed1139e070055bedc043e4cf13,Nothing A001,2610281604,36,USB,10 cold Help starts,1767 ms p95,Pass
+56,standard,debug,c2dbf291034590e5ee1efa81f7d6a07ae453e3ed1139e070055bedc043e4cf13,Nothing A001,2610281604,36,USB,D6 privacy,No matches for three private markers in available UID logs or scanned private files,Pass
+56,connected,debug,80929fadd2165b811f7d37908b2fdfd4c8cd0b63193fc43e4d4e13b705d03ad2,Nothing A001,2610281604,36,USB,full offline suite,103 passed,Pass
+56,connected,debug,80929fadd2165b811f7d37908b2fdfd4c8cd0b63193fc43e4d4e13b705d03ad2,Nothing A001,2610281604,36,USB,10 cold Help starts,1630 ms p95,Pass
+56,connected,debug,80929fadd2165b811f7d37908b2fdfd4c8cd0b63193fc43e4d4e13b705d03ad2,Nothing A001,2610281604,36,USB,D6 privacy,No matches for three private markers in available UID logs or scanned private files,Pass
+56,lab,debug,b7df961e0ddfa5f14134f6d93d7d5b24097d6a6d9411b06144a383ddf50d043e,Nothing A001,2610281604,36,USB,full offline suite,104 passed,Pass
+56,lab,debug,b7df961e0ddfa5f14134f6d93d7d5b24097d6a6d9411b06144a383ddf50d043e,Nothing A001,2610281604,36,USB,10 cold Help starts,1503 ms p95,Pass
+56,lab,debug,b7df961e0ddfa5f14134f6d93d7d5b24097d6a6d9411b06144a383ddf50d043e,Nothing A001,2610281604,36,USB,D6 privacy,No matches for three private markers in available UID logs or scanned private files,Pass
+56,lab,debug,b7df961e0ddfa5f14134f6d93d7d5b24097d6a6d9411b06144a383ddf50d043e,Nothing A001,2610281604,36,USB,55 to 56 in-place upgrade,"Encrypted labels, amount and expiry retained, deletion persisted",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,focused offline suite,12 passed,Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,10 cold Help starts,1605 ms p95,Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,D6 privacy,No matches for three private markers in available UID logs or scanned private files,Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,55 to 56 in-place upgrade,"Encrypted labels, amount and expiry retained, deletion persisted",Pass
+56,pilot-device,debug,4acc0a4690a2afd439a9db9773606a7f400ac62fb46b290b5017384248052f6a,Nothing A001,2610281604,36,USB,focused offline suite,16 passed,Pass
+56,pilot-device,debug,4acc0a4690a2afd439a9db9773606a7f400ac62fb46b290b5017384248052f6a,Nothing A001,2610281604,36,USB,10 cold Help starts,1567 ms p95,Pass
+56,pilot-device,debug,4acc0a4690a2afd439a9db9773606a7f400ac62fb46b290b5017384248052f6a,Nothing A001,2610281604,36,USB,D6 privacy,No matches for three private markers in available UID logs or scanned private files,Pass
+56,pilot-device,debug,4acc0a4690a2afd439a9db9773606a7f400ac62fb46b290b5017384248052f6a,Nothing A001,2610281604,36,USB,55 to 56 in-place upgrade,"Encrypted labels, amount and expiry retained, deletion persisted",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,55 to 56 release upgrade,"98204434 to 61896397 bytes. Encrypted labels, amount and expiry retained, deletion persisted",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,full offline suite,98 passed,Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,D6 privacy,No matches in available UID logs or scanned private files after debug replacement,Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,10 cold Help starts,733 ms p95,Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Home after final install,6 additional details cycles. 6 checks passed,Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Check-in after final install,4 passed with updated dialog synchronization,Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,OCR,DANGER,Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic en_wav,"DANGER, 588 ms, 13.3% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic en_m4a,"DANGER, 1221 ms, 27.6% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic control_wav,"NO_CLEAR_WARNING, 687 ms, 14.5% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic hi_wav,"DANGER, 1223 ms, 24.9% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic mr_wav,"DANGER, 1200 ms, 24.4% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic hinglish_wav,"DANGER, 1367 ms, 28.1% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic hi_advice_wav,"NO_CLEAR_WARNING, 1204 ms, 48.9% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic mr_advice_wav,"NO_CLEAR_WARNING, 1028 ms, 32.8% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic mixed_advice_wav,"NO_CLEAR_WARNING, 1447 ms, 57.4% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic mr_demand_wav,"DANGER, 947 ms, 54.4% of recording length",Pass
+56,standard,release with development signature,1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713,Nothing A001,2610281604,36,USB,Tiny synthetic mixed_demand_wav,"DANGER, 962 ms, 55.2% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,55 to 56 release upgrade,"98335506 to 62011085 bytes. Encrypted labels, amount and expiry retained, deletion persisted",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,full offline suite,103 passed,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,repeat full offline suite after final install,103 passed with updated tester,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,D6 privacy,No matches in available UID logs or scanned private files after debug replacement,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,10 cold Help starts,735 ms p95,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Home after final install,18 additional details cycles. 18 checks passed,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Check-in after final install,4 passed with updated dialog synchronization,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,OCR,DANGER,Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic en_wav,"DANGER, 597 ms, 13.5% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic en_m4a,"DANGER, 1136 ms, 25.7% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic control_wav,"NO_CLEAR_WARNING, 659 ms, 13.9% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic hi_wav,"DANGER, 1167 ms, 23.8% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic mr_wav,"DANGER, 1142 ms, 23.2% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic hinglish_wav,"DANGER, 1225 ms, 25.1% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic hi_advice_wav,"NO_CLEAR_WARNING, 1241 ms, 50.4% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic mr_advice_wav,"NO_CLEAR_WARNING, 971 ms, 31.0% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic mixed_advice_wav,"NO_CLEAR_WARNING, 1339 ms, 53.1% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic mr_demand_wav,"DANGER, 929 ms, 53.3% of recording length",Pass
+56,connected,release with development signature,08c6c278249c34e41554ac65b0dce51ecd7c6da9b87855933d5bdfa50e4829d7,Nothing A001,2610281604,36,USB,Tiny synthetic mixed_demand_wav,"DANGER, 960 ms, 55.1% of recording length",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,Cached Tiny,"20 short inputs, p95 425 ms, zero deadline misses",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,8 second synthetic speech,"852 ms, file parity checked",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,12 second synthetic speech,"1010 ms, file parity checked",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,20 second synthetic speech,"1267 ms, file parity checked",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,Live queue en,"452 ms to drain, expected decision",Pass
+56,guard,debug,cc253fa6cb7624ccdb0e845de0052cc75c0b809cd1352054772a320fa845aa2b,Nothing A001,2610281604,36,USB,Live queue control,"495 ms to drain, expected decision",Pass
+56,standard,debug,c2dbf291034590e5ee1efa81f7d6a07ae453e3ed1139e070055bedc043e4cf13,Nothing A001,2610281604,36,USB,File repeat,11 of 11 decisions correct and below 80% of recording duration,Pass

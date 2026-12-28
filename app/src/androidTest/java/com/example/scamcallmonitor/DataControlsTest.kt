@@ -8,7 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.scamcallmonitor.ui.*
@@ -19,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class DataControlsTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
 
     private fun tap(label: String) = ui.onNodeWithText(label).performScrollTo()
         .assertHeightIsAtLeast(48.dp).assertIsDisplayed().performClick()

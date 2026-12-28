@@ -3,7 +3,7 @@ package com.example.scamcallmonitor.media
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import com.example.scamcallmonitor.createCheckerRule
 import android.view.View
 import android.view.WindowInsets
 import androidx.compose.ui.focus.FocusManager
@@ -24,7 +24,7 @@ internal fun ComposeTestRule.finishEditing(focus: FocusManager, host: View) {
 }
 
 class ReviewFlowTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val copy = MediaStrings(AppStrings.EN)
     private var result: Pair<String, Long?>? = null
     private lateinit var focus: FocusManager

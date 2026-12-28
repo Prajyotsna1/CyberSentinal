@@ -130,6 +130,17 @@ class LiveEndPolicyTest {
         assertEquals(EndStage.CANCELLED, late.view.stage)
     }
 
+    @Test fun silenceAfterAnUnfinishedDemandDisarmsForTheRestOfTheCall() {
+        for (line in listOf(demand.dropLast(1), "$demand But.", "$demand Unless", "$demand..", "$demand और।")) {
+            val p = armed()
+            val unfinished = Speech(1600, 16000, line, true)
+            p.accept(unfinished, facts(unfinished), 1000, 1200)
+            assertEquals(EndStage.CANCELLED, p.view.stage)
+            p.accept(speech, facts(speech), 1200, 1300)
+            assertFalse(p.monitoring)
+        }
+    }
+
     @Test fun neutralOpeningDoesNotConsumeTheEvidenceWindow() {
         val p = armed()
         val greeting = Speech(1600, 16000, "Hello there.", true)

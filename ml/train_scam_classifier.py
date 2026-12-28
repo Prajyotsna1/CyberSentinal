@@ -3,7 +3,7 @@ CyberSentinel on-device scam classifier: dataset checks -> training -> evaluatio
 
 Model: char n-gram TF-IDF (analyzer='char_wb', n=2..5, sublinear tf, l2 norm) + multinomial Logistic Regression.
 The exported model.json is read by app/.../detection/ScamClassifier.kt, which re-implements the exact same
-maths in Kotlin. `parity_fixtures` in the JSON let the Android unit test prove both give the same output.
+maths in Kotlin. A separate, synthetic test resource checks parity without publishing evaluation text.
 
 Usage (local or Colab):
     python train_scam_classifier.py --train data/dataset.csv --test data/test.csv --out out
@@ -81,14 +81,13 @@ def check_dataset(df: pd.DataFrame, name: str, target: int) -> tuple[pd.DataFram
                         f"{sorted(df.loc[bad_lang, 'language'].unique())}")
 
     df = df.assign(_norm=df["text"].map(normalise))
+    conflicts = (df.groupby("_norm")["label"].nunique() > 1).sum()
+    if conflicts:
+        raise ValueError(f"{name}: {conflicts} conflicting labels. Resolve before deduplication.")
     dup = df.duplicated("_norm", keep="first")
     if dup.any():
         problems.append(f"{dup.sum()} duplicate texts dropped")
     df = df[~dup]
-
-    conflict = df.groupby("_norm")["label"].nunique()
-    if (conflict > 1).any():
-        problems.append(f"{(conflict > 1).sum()} texts appear with different labels")
 
     print(f"\n=== {name}: {len(df)} usable rows (of {n0}) ===")
     table = (df.groupby("label")
@@ -112,8 +111,6 @@ def check_leakage(train: pd.DataFrame, test: pd.DataFrame) -> pd.DataFrame:
     leaked = test["_norm"].isin(set(train["_norm"]))
     if leaked.any():
         print(f"\n  ! {leaked.sum()} test rows also appear in training data - removed from test set:")
-        for t in test.loc[leaked, "text"].head(10):
-            print(f"      {t[:90]}")
     return test[~leaked]
 
 
@@ -174,7 +171,35 @@ def evaluate(y_true, y_pred, out: Path, title: str) -> dict:
     }
 
 
-def export_model(vec, clf, metrics: dict, n_train: int, fixture_texts: list[str], path: Path) -> None:
+# Deliberately independent of both CSV sets. Test-only resource, never an Android asset.
+PARITY_TEXTS = (
+    "", "hello", "Repeat   this phrase twice twice.", "The red bus arrived on time.",
+    "Please check the parcel reference at the counter.", "Never share your verification code.",
+    "Your account will close today. Give your PIN.", "The gallery opens at nine.",
+    "आज दुकान कितने बजे खुलेगी?", "अपना पासवर्ड कभी मत बताओ।", "मला ओटीपी सांगा.",
+    "आज घरी उशिरा येईन.", "Refund ke liye PIN mat dena.", "Kya mera order aa gaya?",
+    "UPI payment के लिए दबाव", "Courier शुल्क ₹२५",
+)
+
+
+def write_parity(model: dict, path: Path) -> None:
+    """Exercise sklearn's analyzer against exactly the rounded, exported parameters."""
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    vec = TfidfVectorizer(analyzer=model["analyzer"], vocabulary=model["vocabulary"],
+                          ngram_range=(model["ngram_min"], model["ngram_max"]),
+                          lowercase=model["lowercase"], sublinear_tf=model["sublinear_tf"],
+                          norm=model["norm"])
+    vec.fit([""])
+    vec.idf_ = np.asarray(model["idf"])
+    weights = np.asarray(model["weights"]).reshape(-1, len(model["labels"]))
+    z = vec.transform(PARITY_TEXTS) @ weights + model["intercept"]
+    e = np.exp(z - z.max(axis=1, keepdims=True))
+    probabilities = e / e.sum(axis=1, keepdims=True)
+    fixtures = [{"text": t, "proba": row.round(8).tolist()} for t, row in zip(PARITY_TEXTS, probabilities)]
+    path.write_text(json.dumps(fixtures, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def export_model(vec, clf, n_train: int, path: Path) -> None:
     labels = [str(c) for c in clf.classes_]
     vocab = {str(k): int(v) for k, v in vec.vocabulary_.items()}
     n_features = len(vocab)
@@ -185,22 +210,6 @@ def export_model(vec, clf, metrics: dict, n_train: int, fixture_texts: list[str]
     idf = np.round(vec.idf_, 6)
     coef_r = np.round(coef, 6)
     intercept = np.round(clf.intercept_, 6)
-
-    def proba_rounded(texts):
-        x = vec.transform(texts)                       # tf-idf with original idf
-        # rebuild with rounded idf: x = l2norm(tf * idf_r)
-        tf = x.multiply(1.0 / vec.idf_)                # undo original idf (sparse elementwise)
-        x_r = tf.multiply(idf).tocsr()
-        norms = np.sqrt(np.asarray(x_r.multiply(x_r).sum(axis=1))).ravel()
-        norms[norms == 0] = 1.0
-        x_r = x_r.multiply(1.0 / norms[:, None]).tocsr()
-        z = x_r @ coef_r.T + intercept
-        z = z - z.max(axis=1, keepdims=True)
-        e = np.exp(z)
-        return e / e.sum(axis=1, keepdims=True)
-
-    fixtures = [{"text": t, "proba": [round(float(p), 6) for p in row]}
-                for t, row in zip(fixture_texts, proba_rounded(fixture_texts))]
 
     model = {
         "format": "cybersentinel-tfidf-lr-v1",
@@ -220,10 +229,9 @@ def export_model(vec, clf, metrics: dict, n_train: int, fixture_texts: list[str]
         # Feature-major layout: weights[j * n_classes + k] = coef[k][j] (fast sparse dot product on device).
         "weights": coef_r.T.reshape(-1).tolist(),
         "intercept": intercept.tolist(),
-        "metrics": metrics,
-        "parity_fixtures": fixtures,
     }
     path.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    write_parity(model, path.with_name("shipped_parity.json"))
     print(f"\nExported {path} ({path.stat().st_size / 1e6:.2f} MB, {n_features} features, {len(labels)} classes)")
 
 
@@ -238,6 +246,9 @@ def main() -> None:
     ap.add_argument("--install", action="store_true", help=f"copy model.json to {APP_ASSET}")
     args = ap.parse_args()
 
+    # Keep evaluation reports and test inputs outside any Android source set.
+    if (APP_ASSET.parents[2] in args.out.resolve().parents or args.out.resolve() == APP_ASSET.parents[2]):
+        ap.error("Use an output directory outside app/src. Use --install for the sanitized model.")
     from sklearn.linear_model import LogisticRegression
     from sklearn.model_selection import train_test_split
 
@@ -280,14 +291,14 @@ def main() -> None:
     (args.out / "metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(f"Wrote {args.out / 'confusion_matrix.png'}, metrics.json, misclassified.csv ({len(wrong)} rows)")
 
-    fixture_texts = list(test_df["text"].sample(min(12, len(test_df)), random_state=0)) + [
-        "", "hello", "OTP bata dijiye sir, aapka parcel customs mein ruka hai",
-    ]
     model_path = args.out / "model.json"
-    export_model(vec, clf, metrics, len(train_df), fixture_texts, model_path)
+    export_model(vec, clf, len(train_df), model_path)
 
     if args.install:
         APP_ASSET.parent.mkdir(parents=True, exist_ok=True)
+        resources = APP_ASSET.parents[2] / "test/resources"
+        resources.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.out / "shipped_parity.json", resources / "shipped_parity.json")
         shutil.copyfile(model_path, APP_ASSET)
         print(f"Installed into app: {APP_ASSET}")
 

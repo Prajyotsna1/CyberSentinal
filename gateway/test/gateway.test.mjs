@@ -184,3 +184,120 @@ for (const mode of ['disconnect','shadow','warn','rejected','expired','early','l
     assert.equal(messages.includes('confirmed'), mode === 'disconnect')
   })
 }
+
+const withdraw = h => ({ From:other, To:h.cfg.gateway, MessageSid:'SM'+'5'.repeat(32), Body:' NO CHECKS ' })
+
+test('messaging withdrawal is opt-in, signed, scoped to the remote and stop-only', async t => {
+  const off = await setup(t)
+  assert.doesNotMatch((await off.incomingCall()).prompt, /NO CHECKS/)
+  assert.equal((await off.post('/withdraw', withdraw(off))).status, 404)
+  const h = await setup(t, { smsWithdrawal:true })
+  assert.match((await h.incomingCall()).prompt, /NO CHECKS/)
+  const s = h.bridge.current
+  assert.equal((await h.post('/withdraw', withdraw(h), false)).status, 403)
+  for (const bad of [{ From:h.cfg.subscriber }, { To:other }, { MessageSid:parent },
+    { Body:'keep' }, { Body:'no checks please' }]) {
+    assert.equal((await h.post('/withdraw', { ...withdraw(h), ...bad })).status, 200)
+    assert.equal(s.stopped,false)
+  }
+  const code = s.pin
+  const receipt = await h.post('/withdraw', withdraw(h))
+  assert.equal(await receipt.text(), '<Response/>')
+  assert.equal(s.pin,null)
+  assert.equal(s.consent,false)
+  assert.equal(s.stopped,true)
+  assert.equal(h.bridge.current,s)
+  assert.equal(h.events.starts.length,0)
+  const ws = await h.device()
+  const closed = once(ws,'close')
+  ws.send(code)
+  await closed
+  assert.deepEqual(h.events.ends,[])
+})
+
+test('withdrawal before the vote or private answer survives a late affirmative vote', async t => {
+  for (const beforeVote of [true,false]) {
+    const h = await setup(t, { smsWithdrawal:true })
+    await h.post('/voice', h.incoming)
+    if (beforeVote) await h.post('/withdraw', withdraw(h))
+    const response = await h.post(h.path('vote'), { Digits:'1' })
+    assert.ok((await response.text()).includes(h.cfg.subscriber))
+    if (!beforeVote) {
+      await h.post('/withdraw', withdraw(h))
+      const answer = await h.post(h.path('answered'), { CallSid:child, ParentCallSid:parent, To:h.cfg.subscriber })
+      assert.doesNotMatch(await answer.text(), /code/)
+    }
+    assert.equal(h.bridge.current.consent,false)
+    assert.equal(h.events.starts.length,0)
+    assert.deepEqual(h.events.ends,[])
+  }
+})
+
+for (const phase of ['speech','countdown','checking','approved']) {
+  test('withdrawal prevents all further audio and dispatch during '+phase, async t => {
+    const h = await setup(t, { smsWithdrawal:true })
+    await h.incomingCall()
+    const { ws, pulse, messages } = await joined(t,h)
+    const s = h.bridge.current
+    let release
+    if (phase !== 'speech') {
+      ws.send('count')
+      await until(() => s.count != null)
+    }
+    if (phase === 'checking' || phase === 'approved') {
+      h.advance(10000)
+      await pulse()
+      if (phase === 'checking') h.api.inProgress = () => new Promise(resolve => { release = resolve })
+      ws.send('check')
+      await until(() => release || messages.includes('ready'))
+    }
+    const n = messages.filter(Buffer.isBuffer).length
+    const closed = once(ws,'close')
+    await h.post('/withdraw',withdraw(h))
+    if (release) release(true)
+    await h.bridge.control(s,'end')
+    await h.post('/withdraw',withdraw(h))
+    await closed
+    assert.ok(messages.includes('withdrawn'))
+    assert.equal(messages.filter(Buffer.isBuffer).length,n)
+    if (phase === 'checking') assert.ok(!messages.includes('ready'))
+    assert.equal(s.approved,null)
+    assert.equal(s.stopped,true)
+    assert.equal(s.consent,false)
+    assert.deepEqual(h.events.stopped,[[parent,stream]])
+    assert.deepEqual(h.events.ends,[])
+  })
+}
+
+test('outgoing remote can stop a pending stream without hanging up or forwarding buffered audio', async t => {
+  const h = await setup(t, { smsWithdrawal:true })
+  assert.ok(await h.bridge.callback(other))
+  await h.post(h.path('answer'), { From:h.cfg.gateway, To:h.cfg.subscriber })
+  await h.post(h.path('confirm'), { Digits:'1' })
+  const prompt = await h.post(h.path('answered'), { CallSid:child, To:other, ParentCallSid:parent })
+  assert.match(await prompt.text(), /NO CHECKS/)
+  await h.post(h.path('vote'), { CallSid:child, Digits:'1' })
+  let release
+  h.api.start = (sid, url) => new Promise(resolve => {
+    h.events.starts.push([sid,url])
+    release = resolve
+  })
+  const ws = await h.device()
+  const messages = []
+  ws.on('message', (data, binary) => messages.push(binary ? data : data.toString()))
+  ws.send(h.bridge.current.pin)
+  await until(() => release)
+  const media = await h.media()
+  media.send(packet(2,'outbound',0,Buffer.alloc(160,255)))
+  await until(() => h.bridge.current.pending.length === 1)
+  const buffered = h.bridge.current.pending[0]
+  const closed = once(ws,'close')
+  await h.post('/withdraw',withdraw(h))
+  release(stream)
+  await closed
+  await until(() => h.events.stopped.length === 1)
+  assert.deepEqual(buffered,Buffer.alloc(buffered.length))
+  assert.deepEqual(messages,['paired','withdrawn'])
+  assert.deepEqual(h.events.ends,[])
+  assert.deepEqual(h.events.stopped,[[parent,stream]])
+})

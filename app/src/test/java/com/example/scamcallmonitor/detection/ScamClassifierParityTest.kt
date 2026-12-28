@@ -1,15 +1,14 @@
 package com.example.scamcallmonitor.detection
 
-import org.json.JSONObject
+import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * Proves the Kotlin re-implementation gives the same probabilities as sklearn.
- * Fixture = a model.json exported by ml/train_scam_classifier.py; its `parity_fixtures`
- * hold sklearn's predict_proba for sample texts. Re-export the fixture whenever the
- * training pipeline's feature extraction changes.
+ * The seed model and synthetic probabilities are separate test-only exports.
+ * Re-export both when feature extraction changes.
  */
 class ScamClassifierParityTest {
 
@@ -19,7 +18,7 @@ class ScamClassifierParityTest {
 
     @Test
     fun probabilitiesMatchSklearn() {
-        val fixtures = JSONObject(json).getJSONArray("parity_fixtures")
+        val fixtures = JSONArray(javaClass.classLoader!!.getResource("seed_parity.json")!!.readText())
         assertTrue("fixture has no parity cases", fixtures.length() > 0)
         for (i in 0 until fixtures.length()) {
             val f = fixtures.getJSONObject(i)

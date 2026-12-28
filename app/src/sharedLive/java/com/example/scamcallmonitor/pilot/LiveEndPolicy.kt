@@ -1,6 +1,7 @@
 package com.example.scamcallmonitor.pilot
 
 import com.example.scamcallmonitor.detection.check.*
+import com.example.scamcallmonitor.media.CtcReading
 
 internal enum class TrialMode { SHADOW, DISCONNECT }
 
@@ -49,7 +50,13 @@ internal class LiveEndPolicy {
         if (stage != EndStage.ARMED || !speech.final || speech.first < lastFinal || speech.first >= speech.end)
             return cancel(reason = DisarmReason.SPEECH)
         if (now - captured !in 0L until 2_000L || now >= expires) return cancel(reason = DisarmReason.TIMING)
-        if (uncertain.containsMatchIn(speech.text)) return cancel(reason = DisarmReason.CONTEXT)
+        // A silence endpoint can still leave a dangling phrase. Such a reading
+        // can warn, but must never contribute to this or a later countdown.
+        val text = speech.text.trimEnd()
+        if (text.lastOrNull() !in endings || text.endsWith("..") || dangling.containsMatchIn(text))
+            return cancel(reason = DisarmReason.SPEECH)
+        if (uncertain.containsMatchIn(text) || CtcReading.negative.containsMatchIn(text))
+            return cancel(reason = DisarmReason.CONTEXT)
         if (evidence.source != Source.LIVE ||
             evidence.limitation != null || evidence.audioGap || evidence.payment != null ||
             evidence.paymentIssue != null || evidence.facts.isEmpty() || evidence.id.isBlank() ||
@@ -122,6 +129,8 @@ internal class LiveEndPolicy {
     }
 
     private companion object {
+        val endings = setOf('.', '!', '।')
+        val dangling = Regex("""(?i)(?:^|\s)(and|or|but|unless|because|except|although|if|और|लेकिन|आणि|पण|aur|lekin)[.!।]$""")
         // Extra exclusions for reported speech, doubts and refusals beyond the warning rules.
         val uncertain = Regex(
             """["“”‘’'?]|\b(no|not|never|cannot|refuse|said|says?|told|asked|quoted?|example|advice|scam(mers?)?|maybe|might|if|mat|nahi+n?|nak[oā]|kaha|bola|bol[ae])\b""" +

@@ -43,26 +43,23 @@ python train_scam_classifier.py --train data/dataset.csv data/news_sourced.csv d
 python eval_scam_type.py --model out/model.json      # type accuracy + false alarms; compare before installing
 ```
 
-`--install` copies `out/model.json` to `app/src/main/assets/scam_model.json`; rebuild the app and the
-System Core screen shows **On-device Scam Classifier (ours) · 7 CLASSES**. Without that file the app
-falls back to keyword rules and says so.
+Build 51 checks for conflicting labels before removing duplicate messages. Resolve label disagreements in the input files. `--install` copies only the inference model to `app/src/main/assets/scam_model.json`. It also puts `shipped_parity.json` in `app/src/test/resources`. Its 16 fixed synthetic messages are independent of the evaluation set.
 
-Outputs in `out/`: `confusion_matrix.png`, `metrics.json` (per-class P/R/F1, scam-vs-benign), and
-`misclassified.csv` (what to write more data for).
-
-If `test.csv` is empty, the script evaluates on a random 20% of the training data and prints a warning —
-**those numbers are not valid for the report.**
+Keep the output directory outside `app/src`. Treat `misclassified.csv` as private because it contains example text. Keep `metrics.json` and `confusion_matrix.png` with that evaluation. If there is no usable held-out test set, the trainer reports a random 20% split for debugging only. Use the [independent evaluation](../docs/CORE_EVALUATION.md) to assess the complete checker.
 
 ## Changing the features
 
-`ScamClassifier.kt` re-implements sklearn's `char_wb` n-grams exactly. If you change the vectorizer
-settings, re-export a fixture and re-run the parity test:
+If you change feature extraction, regenerate both the seed fixture and its test-only probabilities from this directory.
 
 ```bash
 python train_scam_classifier.py --train data/dataset.csv --out ../app/build/ml_seed_out
 cp ../app/build/ml_seed_out/model.json ../app/src/test/resources/scam_model_fixture.json
-cd .. && ./gradlew :app:testDebugUnitTest --tests "*ScamClassifierParityTest*"
+cp ../app/build/ml_seed_out/shipped_parity.json ../app/src/test/resources/seed_parity.json
+cd ..
+./gradlew :app:testStandardReleaseUnitTest --tests '*ScamClassifierParityTest*' --tests '*ShippedModelTest*'
 ```
+
+For a new app model, review the new parameters and evaluation first. Update the approved classifier SHA-256 in `scripts/check-packages.py`, run `python ml/test_model_export.py` from the repository root and repeat the [Build 51 package checks](../docs/BUILD51.md). A model change requires fresh qualification.
 
 ## Offline speech word recognizer
 

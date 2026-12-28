@@ -22,6 +22,14 @@ class PhoneService : InCallService() {
         val bound = MutableStateFlow<PhoneService?>(null)
         const val CHANNEL = "calls"
         const val NOTICE = 4601
+
+        fun ensureChannel(manager: NotificationManager) {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "Phone calls",
+                NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setSound(null, null) // Telecom owns the ringtone.
+            })
+        }
     }
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
@@ -40,11 +48,7 @@ class PhoneService : InCallService() {
 
     override fun onCreate() {
         super.onCreate()
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Phone calls",
-            NotificationManager.IMPORTANCE_HIGH).apply {
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setSound(null, null) // Telecom owns the ringtone.
-        })
+        ensureChannel(manager)
         bound.value = this
         scope.launch {
             book.calls.collect { rows ->

@@ -88,28 +88,48 @@ class GuardIntegrationTest {
             ui.onNodeWithText("Automatic hangup · I understand, enable").performClick()
             ui.onNodeWithText("Automatic hangup · Arm for this call").performClick()
             ui.waitUntil(3000) { call.auto.stage == EndStage.ARMED }
-            val deadline = SystemClock.elapsedRealtime() + 14500
-            ui.waitUntil(16000) {
-                call.auto.stage == EndStage.COUNTING || call.state != LinkState.LIVE ||
-                    call.auto.stage == EndStage.CANCELLED || SystemClock.elapsedRealtime() >= deadline
-            }
-            assertEquals("Call ${call.state} ${call.loss}, decoded ${call.processedSpeech}, alert ${call.warning}, reason ${call.auto.reason}",
-                EndStage.COUNTING, call.auto.stage)
-            ui.onNodeWithText("Keep call").assertIsDisplayed()
-            ui.onNodeWithText("Stop analysis").assertIsDisplayed()
-            ui.onNodeWithText("End now").assertIsDisplayed()
-            if (InstrumentationRegistry.getArguments().getString("keep") == "yes") {
-                ui.onNodeWithText("Keep call").performClick()
-                assertEquals(EndStage.KEPT, call.auto.stage)
-                val after = SystemClock.elapsedRealtime() + 10500
-                ui.waitUntil(12000) { SystemClock.elapsedRealtime() > after }
-                assertEquals(LinkState.LIVE, call.state)
+            val scenario = InstrumentationRegistry.getArguments().getString("scenario")
+            if (scenario == "continuous") {
+                val until = SystemClock.elapsedRealtime() + 25_500
+                ui.waitUntil(28000) {
+                    call.state != LinkState.LIVE || call.auto.counting || SystemClock.elapsedRealtime() >= until
+                }
+                assertEquals("Coverage lost: ${call.loss}", LinkState.LIVE, call.state)
+                assertFalse(call.auto.counting)
+                assertTrue(call.processedSpeech)
+                assertNull(call.warning)
                 ui.onNodeWithText("Stop analysis").performClick()
                 assertEquals(LinkState.STOPPED, call.state)
             } else {
-                ui.waitUntil(15000) { call.state != LinkState.LIVE }
-                assertEquals("Call ${call.state}, reason ${call.auto.reason}", EndStage.CONFIRMED, call.auto.stage)
-                ui.onNodeWithText("Gateway call ended.").assertIsDisplayed()
+                val deadline = SystemClock.elapsedRealtime() + 14500
+                ui.waitUntil(16000) {
+                    call.auto.stage == EndStage.COUNTING || call.state != LinkState.LIVE ||
+                        call.auto.stage == EndStage.CANCELLED || SystemClock.elapsedRealtime() >= deadline
+                }
+                assertEquals("Call ${call.state} ${call.loss}, decoded ${call.processedSpeech}, alert ${call.warning}, reason ${call.auto.reason}",
+                    EndStage.COUNTING, call.auto.stage)
+                ui.onNodeWithText("Keep call").assertIsDisplayed()
+                ui.onNodeWithText("Stop analysis").assertIsDisplayed()
+                ui.onNodeWithText("End now").assertIsDisplayed()
+                if (scenario == "withdraw") {
+                    ui.waitUntil(6000) { call.state != LinkState.LIVE }
+                    assertEquals(LinkState.STOPPED, call.state)
+                    assertEquals(EndStage.CANCELLED, call.auto.stage)
+                    assertNull(call.warning)
+                    ui.onNodeWithText("Consent withdrawn. Analysis stopped.").assertIsDisplayed()
+                } else if (scenario == "keep") {
+                    ui.onNodeWithText("Keep call").performClick()
+                    assertEquals(EndStage.KEPT, call.auto.stage)
+                    val after = SystemClock.elapsedRealtime() + 10500
+                    ui.waitUntil(12000) { SystemClock.elapsedRealtime() > after }
+                    assertEquals(LinkState.LIVE, call.state)
+                    ui.onNodeWithText("Stop analysis").performClick()
+                    assertEquals(LinkState.STOPPED, call.state)
+                } else {
+                    ui.waitUntil(15000) { call.state != LinkState.LIVE }
+                    assertEquals("Call ${call.state}, reason ${call.auto.reason}", EndStage.CONFIRMED, call.auto.stage)
+                    ui.onNodeWithText("Gateway call ended.").assertIsDisplayed()
+                }
             }
             if (sim) {
                 // Only the remote provider is targeted. The independent emulator call stays connected.

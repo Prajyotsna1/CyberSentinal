@@ -90,6 +90,7 @@ class FolderShape(
     }
 }
 
+@Composable
 fun IncidentCategory.hue(): Color = when (this) {
     IncidentCategory.FAKE_POLICE -> CsColors.CatFakePolice
     IncidentCategory.COURIER -> CsColors.CatCourier

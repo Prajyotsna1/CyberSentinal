@@ -1,0 +1,51 @@
+name: Android verification
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install host and Android tools
+        run: |
+          npm ci --prefix gateway --ignore-scripts
+          python3 -m pip install numpy pandas matplotlib scikit-learn
+          sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Resolve dependencies for the offline checks
+        run: |
+          ./gradlew --max-workers=2 :app:assemble{Standard,Connected,Lab,Guard,Phone,Pilot}Debug \
+            :app:assemble{Standard,Connected,Lab,Guard}DebugAndroidTest \
+            :app:assemble{Standard,Connected,Lab,Guard}Release :app:bundle{Standard,Connected,Lab,Guard}Release \
+            :app:test{Standard,Connected,Lab,Guard,Phone,Pilot}DebugUnitTest \
+            :app:test{Standard,Connected,Guard}ReleaseUnitTest :app:lint{Standard,Connected,Guard}Release
+      - name: Verify sources, tests, native code, release lint, packages and model isolation
+        run: ./scripts/test-build55.sh
+      - name: Match Standard and Connected runtime files to the pinned dependency inventory
+        run: ./gradlew --offline --no-configuration-cache --max-workers=2 -I scripts/check-release-dependencies.gradle :app:checkReleaseDependencies
+      - name: Reproduce both direct APKs and exercise disposable signing on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          for track in standard connected; do
+            packet="$RUNNER_TEMP/$track"
+            python3 -B scripts/prepare-release.py --require-clean "$track" "$packet"
+            python3 -B scripts/test-release-apk.py "$packet"
+            result=0
+            python3 -B scripts/check-release.py "$packet" || result=$?
+            test "$result" -eq 1
+          done

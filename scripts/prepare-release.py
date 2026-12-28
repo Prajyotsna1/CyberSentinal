@@ -54,7 +54,9 @@ def reproduce(work, track, hashes, digest):
 
 def inventory(apk, bundle, work):
     with ZipFile(apk) as android, ZipFile(bundle) as base:
-        assets = {p.name: p for p in (work / "app/src/main/assets").iterdir()}
+        root = work / "app/src/main/assets"
+        # Preserve subdirectories such as licenses/ when comparing APK and bundle entries.
+        assets = {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file()}
         packaged = {n[7:] for n in android.namelist() if n.startswith("assets/")
                     and not n.startswith("assets/dexopt/")}
         bundled = {n[12:] for n in base.namelist() if n.startswith("base/assets/")}

@@ -5,6 +5,16 @@
 
 [Guard Build 50](GUARD_BUILD50.md) combines the optional default phone and screening roles, plus opt-in speech analysis for calls routed through a private provider. Direct SIM audio remains unavailable. The Guard package has its own application ID and needs separate field, provider, privacy and distribution review.
 
+[Build 56](BUILD56.md) verifies smaller Standard and Connected release APKs, repeated Home details interactions and complete short advice transcripts on one Android 16 phone.
+
+[Build 55](BUILD55.md) adds CPU feature detection for local speech, comparative device benchmarks, signing verification and staged direct APK delivery. The release gates and two-second live deadline remain in force.
+
+[Build 53](BUILD53.md) extends the four-language offline checker, adds consent-based comparison of saved investment checks and suggests follow-up Practice pairs for missed demands. The expanded development cases are excluded from independent evaluation.
+
+[Build 52](BUILD52.md) adds bounded long-turn recognition, per-call Tiny reuse, power-aware scheduling and an optional signed gateway withdrawal webhook. It keeps the two-second processing deadline and existing release gates.
+
+[Build 51](BUILD51.md) adds local recovery guidance, linked amount checks, protection status and callback readiness. It separates classifier test examples from app assets. The existing field and distribution review requirements still apply.
+
 **Starting point** · `dec_month`, commit `ff74b8a` plus the local [Build 39 preview](MILESTONE_AUDIT.md#build-39-checks), version 1.14.0-dec-preview. Android 12+ (API 31), target 36, arm64.
 
 **Scope** · Android for India, English, Hindi, Marathi and Hinglish. Keep the existing four tabs. [Revision 4](PRD.md) remains the reference for existing preview flows and regression cases. This proposal replaces the old bridge-dependent live plan and adds optional call controls and accounts in separate builds.
@@ -144,6 +154,8 @@ These are targets. The first rows retain [revision 4 thresholds](PRD.md#release-
 | Usability | Repeat the [32-person pilot](PRD.md#user-study) with eight per language, older adults, newer UPI users and TalkBack users. Require ≥80% independent verification, ≥10 percentage points improvement, ≤5 points loss of genuine-task completion and ≥28 of 32 finding Help unaided in 20 s |
 
 ## 6. Physical-device acceptance plan
+
+[Build 54](BUILD54.md) provides a development runner for physical USB devices and separate emulator checks. These runs support the D1 and D6 exercises. Keep the stock-device trial with developer options off, manual accessibility review and production evidence separate.
 
 QA maintains a matrix with build digest, device, firmware, API, RAM, language, model, transport, carrier where applicable, route, expected outcome, observed outcome and defect reference. Use non-identifying fixture IDs. Mark untested combinations **Unverified**. Emulator results never fill hardware rows.
 

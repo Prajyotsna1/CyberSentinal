@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.state.CallStateSource
 import com.example.scamcallmonitor.state.TestMonitor
@@ -20,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class SetupAndDemoTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val s = AppStrings.EN
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var listener: ((Boolean) -> Unit)? = null

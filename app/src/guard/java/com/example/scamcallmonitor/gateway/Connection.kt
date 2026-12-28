@@ -22,6 +22,10 @@ internal class Connection(val origin: String, private val token: String, val num
         require(internationalNumber(number) == number)
     }
 
+    fun samePair(other: Connection?) = origin == other?.origin && token == other.token && number == other.number
+
+    suspend fun verify() = provision(origin, token)
+
     fun socketRequest() = request(origin, token, "/device").build()
 
     suspend fun callback(target: String) = withContext(Dispatchers.IO) {

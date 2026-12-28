@@ -45,22 +45,49 @@ void indicFilter(whisper_context *, whisper_state *, const whisper_token_data *t
 }
 void quiet(ggml_log_level, const char *, void *) {}
 
-// Whisper workers wait for each other. Oversubscribing the calling thread's CPU set
-// can make even a short file stall on two-core devices.
+// Whisper workers wait for each other at each barrier. Reserve a core for
+// Telecom, the UI and the media stream when the CPU set allows it.
 int recognitionThreads() {
     cpu_set_t available{};
     if (sched_getaffinity(0, sizeof(available), &available) != 0) return 1;
-    return std::clamp(CPU_COUNT(&available), 1, 3);
+    return std::clamp(static_cast<int>(CPU_COUNT(&available)) - 1, 1, 3);
 }
 }
 
-// No handle, microphone, callbacks to UI, transcript log or persistent model context.
+// The JVM owner serializes use of one context. Only weights survive between reads.
+// Never attach a default decoder state to a reusable context.
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_example_scamcallmonitor_media_FileSpeech_loadModel(
+        JNIEnv *env, jobject, jstring file, jint layers) {
+    if (strcmp(whisper_version(), "1.9.5-dev") != 0) return 0;
+    static const bool configured = [] {
+        whisper_log_set(quiet, nullptr);
+        ggml_log_set(quiet, nullptr);
+        return true;
+    }();
+    auto settings = whisper_context_default_params();
+    settings.use_gpu = false;
+    const char *path = env->GetStringUTFChars(file, nullptr);
+    if (!path) return 0;
+    std::unique_ptr<whisper_context, decltype(&whisper_free)> ctx(
+            whisper_init_from_file_with_params_no_state(path, settings), whisper_free);
+    env->ReleaseStringUTFChars(file, path);
+    if (!ctx || !whisper_is_multilingual(ctx.get()) || whisper_model_n_audio_layer(ctx.get()) != layers)
+        return 0;
+    return reinterpret_cast<jlong>(ctx.release());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_scamcallmonitor_media_FileSpeech_releaseModel(JNIEnv *, jobject, jlong handle) {
+    whisper_free(reinterpret_cast<whisper_context *>(handle));
+}
+
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_example_scamcallmonitor_media_FileSpeech_recognize(
-        JNIEnv *env, jobject, jstring file, jshortArray samples, jint count,
-        jstring language, jint layers, jobject thread) {
-    if (count < 1600 || count > 600 * WHISPER_SAMPLE_RATE || count > env->GetArrayLength(samples) ||
-        strcmp(whisper_version(), "1.9.5-dev") != 0) return nullptr;
+        JNIEnv *env, jobject, jlong handle, jshortArray samples, jint count,
+        jstring language, jobject thread) {
+    if (!handle || count < 1600 || count > 600 * WHISPER_SAMPLE_RATE ||
+        count > env->GetArrayLength(samples)) return nullptr;
     Worker worker{std::this_thread::get_id(), env, thread,
                   env->GetMethodID(env->GetObjectClass(thread), "isInterrupted", "()Z")};
     const char *tag = env->GetStringUTFChars(language, nullptr);
@@ -68,18 +95,11 @@ Java_com_example_scamcallmonitor_media_FileSpeech_recognize(
     std::string lang(tag);
     env->ReleaseStringUTFChars(language, tag);
     if (lang != "en" && lang != "hi" && lang != "mr") return nullptr;
-
-    whisper_log_set(quiet, nullptr);
-    ggml_log_set(quiet, nullptr);
-    auto settings = whisper_context_default_params();
-    settings.use_gpu = false;
-    const char *path = env->GetStringUTFChars(file, nullptr);
-    if (!path) return nullptr;
-    std::unique_ptr<whisper_context, decltype(&whisper_free)> ctx(
-            whisper_init_from_file_with_params(path, settings), whisper_free);
-    env->ReleaseStringUTFChars(file, path);
-    if (!ctx || !whisper_is_multilingual(ctx.get()) || whisper_model_n_audio_layer(ctx.get()) != layers ||
-        cancelled(&worker)) return nullptr;
+    auto *ctx = reinterpret_cast<whisper_context *>(handle);
+    if (cancelled(&worker)) return nullptr;
+    std::unique_ptr<whisper_state, decltype(&whisper_free_state)> state(
+            whisper_init_state(ctx), whisper_free_state);
+    if (!state || cancelled(&worker)) return nullptr;
 
     std::vector<float> audio(count);
     jshort buffer[4096];
@@ -104,8 +124,8 @@ Java_com_example_scamcallmonitor_media_FileSpeech_recognize(
     if (lang != "en") {
         // Tokens can contain fragments of UTF-8. Exclude only leading bytes
         // of unrelated scripts, never the continuation bytes of Devanagari.
-        for (int id = 0; id < whisper_token_eot(ctx.get()); ++id) {
-            const char *token = whisper_token_to_str(ctx.get(), id);
+        for (int id = 0; id < whisper_token_eot(ctx); ++id) {
+            const char *token = whisper_token_to_str(ctx, id);
             for (auto p = reinterpret_cast<const unsigned char *>(token); *p; ++p) {
                 if (*p >= 0xc0 && *p != 0xe0 && *p != 0xe2 && *p != 0xc2) {
                     worker.excluded.push_back(id);
@@ -116,17 +136,19 @@ Java_com_example_scamcallmonitor_media_FileSpeech_recognize(
         params.logits_filter_callback = indicFilter;
         params.logits_filter_callback_user_data = &worker;
     }
-    const int status = whisper_full(ctx.get(), params, audio.data(), count);
+    const int status = whisper_full_with_state(ctx, state.get(), params, audio.data(), count);
+    std::fill(audio.begin(), audio.end(), 0.f);
+    std::fill_n(buffer, 4096, 0);
     if (worker.looping) return env->NewByteArray(0);
     if (status != 0 || cancelled(&worker)) return nullptr;
 
     // Plain UTF-8, including Devanagari and non-BMP text. Times are centiseconds.
     std::string output;
-    for (int i = 0; i < whisper_full_n_segments(ctx.get()); ++i) {
-        std::string text(whisper_full_get_segment_text(ctx.get(), i));
+    for (int i = 0; i < whisper_full_n_segments_from_state(state.get()); ++i) {
+        std::string text(whisper_full_get_segment_text_from_state(state.get(), i));
         for (char &c : text) if (c == '\n' || c == '\r' || c == '\t') c = ' ';
-        output += std::to_string(whisper_full_get_segment_t0(ctx.get(), i)) + "\t" +
-                  std::to_string(whisper_full_get_segment_t1(ctx.get(), i)) + "\t" + text + "\n";
+        output += std::to_string(whisper_full_get_segment_t0_from_state(state.get(), i)) + "\t" +
+                  std::to_string(whisper_full_get_segment_t1_from_state(state.get(), i)) + "\t" + text + "\n";
         if (output.size() > 100000) return nullptr;
     }
     auto result = env->NewByteArray(output.size());

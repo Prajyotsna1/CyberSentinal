@@ -28,6 +28,18 @@ buildOutput/
 local.properties
 **/local.properties
 
+# Local signing material and service credentials
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.key
+keystore.properties
+signing.properties
+.env
+.env.*
+!.env.example
+
 # Android Studio / IntelliJ / Eclipse / VS Code
 .idea/
 **/.idea/

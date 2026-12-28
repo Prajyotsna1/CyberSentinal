@@ -1,6 +1,6 @@
 # Core evaluation
 
-Build 20 closes the development walkthrough for H01 and H02. The independent Core release decision remains open. The 48 Practice messages and the 120 generated payment regressions are development material. Neither those cases nor copies of them belong in the independent set.
+Build 20 closes the development walkthrough for H01 and H02. The independent Core release decision remains open. [Build 53](BUILD53.md) has 128 Practice messages, 400 synthetic contrast messages and 240 generated payment regressions. All are development material. Keep them and their variants out of the independent set.
 
 ## Preparing a run
 
@@ -29,7 +29,9 @@ Keep the evaluation outside the checkout. Supply UTF-8 JSON Lines, one object pe
   --tests '*CoreEvaluationTest' -PcoreEvaluation=/absolute/path/to/adjudicated.jsonl
 ```
 
-The runner checks the message detector and the payment parser directly, without any Android actions. It rejects repeated IDs, duplicated inputs, Practice messages, demo lines and exact copies of the 120 generated payment cases. For text it ignores case, punctuation and digit changes when checking duplicates. Other overlaps and label quality require human review. The report contains per-class decision counts and 95% Wilson intervals for Danger and payment correctness. Keep results by group. A missing group, a malformed fixture or a missed threshold fails the run. Omitting the property runs only the development tests.
+The runner checks the message detector and the payment parser directly, without any Android actions. It rejects repeated IDs, duplicated inputs, Practice messages, demo lines, the 400 development messages, normalized matches from the repository ML files and exact copies of the 240 generated payment cases. For text it ignores case, punctuation and digit changes when checking duplicates. Other overlaps and label quality require human review. The report contains per-class decision counts and 95% Wilson intervals for Danger and payment correctness. Keep results by group. A missing group, a malformed fixture or a missed threshold fails the run. Omitting the property runs only the development tests.
+
+Run `python3 -B scripts/check-core-corpus.py` after changes to ML data. The script checks the four development files for duplicates and overlap with the repository CSVs. After reviewing changes, use `--write` to refresh the test-only fingerprints and the 45 fixed team and ordinary conversation probes. Never put independent inputs in these files. The JVM checks the same fingerprints before scoring an external message. Only the separate external run emits an M7 aggregate.
 
 For an [M7 worksheet](M7_RELEASE_REVIEW.md#collect-aggregate-measurements), use the exact reviewed source and run one consumer release variant at a time. Substitute `:app:testConnectedReleaseUnitTest` for Connected.
 

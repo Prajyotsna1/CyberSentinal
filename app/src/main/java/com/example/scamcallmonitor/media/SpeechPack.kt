@@ -47,6 +47,7 @@ internal enum class SpeechModel(val bytes: Long, val layers: Int, val sha: Strin
 /** One Whisper slot and two independent local language slots. Authenticate each block before writing it, even with a non-seekable picker. */
 internal class SpeechPack(private val root: File, private val assets: AssetManager,
                           private val selfTest: (File, SpeechModel) -> Boolean) {
+    val revision = kotlinx.coroutines.flow.MutableStateFlow(0)
     private val pending = root.resolve("pending")
     private fun active(model: SpeechModel) = root.resolve(model.language ?: "model")
     private val bundled by lazy { assets.list("").orEmpty().toSet() }
@@ -99,6 +100,13 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
         return model.takeIf { file.inputStream().use { verify(model, it) } }
     }
 
+    // Hold the same lock as install/remove through authentication AND native loading.
+    @Synchronized fun openTiny(): FileSpeech.Model {
+        require(current() == SpeechModel.Tiny)
+        checkInterrupted()
+        return FileSpeech.Model(active(SpeechModel.Tiny), SpeechModel.Tiny)
+    }
+
     @Synchronized fun available(language: String): Boolean =
         specialist(language)?.let { current(it) } != null || current() != null
 
@@ -115,6 +123,7 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
             checkInterrupted()
             Files.move(pending.toPath(), active(model).toPath(), StandardCopyOption.ATOMIC_MOVE,
                 StandardCopyOption.REPLACE_EXISTING)
+            revision.value++
             return true
         } finally {
             pending.delete()
@@ -123,10 +132,12 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
 
     @Synchronized fun remove(slot: SpeechModel): Boolean {
         val file = active(slot)
-        return !included(slot) && (!file.exists() || file.delete())
+        val removed = !included(slot) && (!file.exists() || file.delete())
+        if (removed) revision.value++
+        return removed
     }
 
-    @Synchronized fun remove() = root.deleteRecursively()
+    @Synchronized fun remove() = root.deleteRecursively().also { revision.value++ }
 
     @Synchronized fun read(input: InputStream, language: String, required: SpeechModel? = null): SpeechDraft {
         val preferred = specialist(language)?.let { current(it) }
@@ -230,8 +241,55 @@ internal object SpeechQuality {
 
 internal object FileSpeech {
     init { System.loadLibrary("cs_media") }
-    private external fun recognize(file: String, samples: ShortArray, count: Int, language: String,
-                                   layers: Int, thread: Thread): ByteArray?
+    private external fun loadModel(file: String, layers: Int): Long
+    private external fun releaseModel(handle: Long)
+    private external fun recognize(handle: Long, samples: ShortArray, count: Int, language: String,
+                                   thread: Thread): ByteArray?
+
+    /** One exclusive reader. Stop never waits for inference or frees a context under JNI. */
+    class Model internal constructor(file: File, model: SpeechModel) : AutoCloseable {
+        private var handle = loadModel(file.absolutePath, model.layers).also { check(it != 0L) }
+        private var reading = false
+        private var closed = false
+
+        fun decode(pcm: ShortArray, count: Int, language: String): ByteArray {
+            checkInterrupted()
+            val current = synchronized(this) {
+                check(!reading && !closed)
+                reading = true
+                handle
+            }
+            try {
+                val result = recognize(current, pcm, count, language, Thread.currentThread())
+                if (synchronized(this) { closed } || Thread.currentThread().isInterrupted) {
+                    result?.fill(0)
+                    checkInterrupted()
+                    error("Reader closed")
+                }
+                return requireNotNull(result)
+            } finally {
+                synchronized(this) {
+                    reading = false
+                    if (closed) release()
+                }
+            }
+        }
+
+        @Synchronized override fun close() {
+            closed = true
+            if (!reading) release()
+        }
+
+        private fun release() {
+            if (handle != 0L) releaseModel(handle)
+            handle = 0
+        }
+    }
+
+    fun english(model: Model, pcm: ShortArray): SpeechDraft {
+        require(pcm.size >= 1600 && pcm.any { kotlin.math.abs(it.toInt()) > 128 })
+        return parse(model.decode(pcm, pcm.size, "en"), pcm.size, "en") { error("Unreadable speech") }
+    }
 
     fun selfTest(file: File, model: SpeechModel, assets: AssetManager): Boolean {
         val lang = model.language
@@ -249,11 +307,21 @@ internal object FileSpeech {
         val decoder = if (language == "hi-Latn") "hi" else language
         require(decoder == "en" || decoder == "hi" || decoder == "mr")
         checkInterrupted()
-        val bytes = requireNotNull(recognize(file.absolutePath, samples.data, samples.count, decoder,
-            model.layers, Thread.currentThread()))
-        checkInterrupted()
-        val output = try { bytes.decodeToString() } finally { bytes.fill(0) }
-        val duration = samples.count / 160
+        val bytes = Model(file, model).use { it.decode(samples.data, samples.count, decoder) }
+        return parse(bytes, samples.count, language) {
+            require(decoder != "en")
+            // The word spotter alone can never clear a file. Ask the independent
+            // network to verify short readings against the original PCM and a shifted grid.
+            requireNotNull(IndicWords.read(samples, assets, verify = true))
+        }
+    }
+
+    private fun parse(bytes: ByteArray, count: Int, language: String, fallback: () -> SpeechDraft): SpeechDraft {
+        val output = try {
+            checkInterrupted()
+            bytes.decodeToString()
+        } finally { bytes.fill(0) }
+        val duration = count / 160
         val spans = output.lineSequence().filter { it.isNotBlank() }.mapNotNull {
             val (start, end, raw) = it.split('\t', limit = 3)
             val text = raw.trim()
@@ -265,15 +333,12 @@ internal object FileSpeech {
         require(raw.length <= com.example.scamcallmonitor.detection.TextScamChecker.MAX_CHARS)
         // Mask spoken numbers across segment boundaries before displaying any line.
         val text = MediaText.mask(raw)
-        if (!SpeechQuality.readable(text, language)) {
-            require(decoder != "en")
-            return requireNotNull(IndicWords.read(samples, assets))
-        }
+        if (!SpeechQuality.readable(text, language)) return fallback()
         val lines = text.split('\n')
         require(lines.size == spans.size)
         // A phonetic Latin rendering can lose negation or a loanword.
         // Keep it editable and carry uncertainty into the resulting check.
-        val phonetic = decoder != "en" && !SpeechQuality.hasDevanagari(text)
+        val phonetic = language != "en" && !SpeechQuality.hasDevanagari(text)
         return SpeechDraft(spans.mapIndexed { index, span -> span.copy(text = lines[index]) }, duration,
             partialWords = phonetic)
     }

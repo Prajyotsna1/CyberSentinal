@@ -25,6 +25,7 @@ internal class SyncSummary private constructor(
     init {
         require(id.version() == 4 && id.variant() == 2)
         require(savedAt > 0 && expiresAt in 1..MAX_SAFE_INTEGER && revision > 0)
+        require(cues.none { it.localOnly })
         require(cues.isNotEmpty() && cues.distinct().size == cues.size)
         require(payment || intent == PaymentIntent.UNSURE)
         require(paise == null || payment && paise in 1..MAX_SAFE_INTEGER)

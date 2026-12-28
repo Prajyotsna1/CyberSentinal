@@ -41,12 +41,12 @@ internal fun AccountSettings() {
     val copy = AccountStrings(LocalStrings.current)
     val account = viewModel<AccountViewModel>()
     var chosen by remember(account.signedIn) { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
+    Box(Modifier.fillMaxWidth().glassPanel()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(copy.account, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Text(copy.intro)
             if (!account.signedIn) {
-                if (!chosen) Action(copy.choose, !account.busy) { chosen = true }
+                if (!chosen) GlowButton(copy.choose, { chosen = true }, enabled = !account.busy)
                 Action(copy.offline, !account.busy) { chosen = false }
                 if (chosen) Credentials(account, false)
             } else {
@@ -64,13 +64,15 @@ private fun Credentials(account: AccountViewModel, deleting: Boolean) {
     var password by remember { mutableStateOf("") }
     val ready = !account.busy && email.endsWith("@example.invalid")
     val valid = ready && password.length in 6..256
-    OutlinedTextField(email, { email = it.take(128) }, Modifier.fillMaxWidth(),
-        label = { Text(copy.email) }, singleLine = true, enabled = !account.busy,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-    OutlinedTextField(password, { password = it.take(256) }, Modifier.fillMaxWidth(),
-        label = { Text(copy.password) }, singleLine = true, enabled = !account.busy,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+    com.example.scamcallmonitor.PrivateEditor {
+        OutlinedTextField(email, { email = it.take(128) }, Modifier.fillMaxWidth(),
+            label = { Text(copy.email) }, singleLine = true, enabled = !account.busy,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+        OutlinedTextField(password, { password = it.take(256) }, Modifier.fillMaxWidth(),
+            label = { Text(copy.password) }, singleLine = true, enabled = !account.busy,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+    }
     if (deleting) {
         Action(copy.erase, valid) {
             account.delete(email, password)
@@ -148,7 +150,7 @@ private fun Fields(record: SyncSummary) {
 internal fun SyncChoice(row: CheckSummary) {
     val copy = AccountStrings(LocalStrings.current)
     val account = viewModel<AccountViewModel>()
-    if (!account.enabled || row.readings.any { it.audioGap }) return
+    if (!account.enabled || row.readings.any { it.audioGap || it.kind.localOnly }) return
     val revision = account.revision(row)
     var reviewing by remember(row, revision) { mutableStateOf(false) }
     var include by remember(row, revision) { mutableStateOf(false) }

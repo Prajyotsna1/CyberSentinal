@@ -55,7 +55,7 @@ def results(raw, expected):
             record = {}
     terminal = [s for s in lines if s.startswith("INSTRUMENTATION_CODE:")]
     if (record or current or completed != expected or terminal != ["INSTRUMENTATION_CODE: -1"]
-            or lines.count(f"OK ({count} tests)") != 1 or lines[-1] != terminal[0]):
+            or lines.count(f"OK ({count} test{'s' if count != 1 else ''})") != 1 or lines[-1] != terminal[0]):
         raise ValueError("Missing or incomplete instrumentation result")
     return dict(sorted(Counter(name for name, _ in completed).items()))
 

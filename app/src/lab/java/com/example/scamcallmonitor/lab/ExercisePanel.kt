@@ -2,7 +2,6 @@ package com.example.scamcallmonitor.lab
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -283,7 +282,7 @@ internal class ExercisePanel(private val scope: CoroutineScope) : CallPreview {
     private val button = Modifier.fillMaxWidth().heightIn(min = 48.dp)
 
     @Composable private fun Action(label: String, primary: Boolean = false, click: () -> Unit) {
-        if (primary) Button(click, modifier = button) { Text(label) }
+        if (primary) GlowButton(label, click, button)
         else OutlinedButton(click, modifier = button) { Text(label) }
     }
 
@@ -307,9 +306,7 @@ internal class ExercisePanel(private val scope: CoroutineScope) : CallPreview {
     }
 
     @Composable private fun Frame(content: @Composable ColumnScope.() -> Unit) {
-        Card(Modifier.fillMaxWidth(), border = BorderStroke(1.dp, CsColors.Outline),
-            colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-        }
+        Column(Modifier.fillMaxWidth().glassPanel().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }

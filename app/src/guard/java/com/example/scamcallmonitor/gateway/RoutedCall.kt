@@ -3,9 +3,7 @@ package com.example.scamcallmonitor.gateway
 import android.content.Context
 import android.os.SystemClock
 import androidx.compose.runtime.mutableStateOf
-import com.example.scamcallmonitor.ScamCallApplication
 import com.example.scamcallmonitor.detection.check.Level
-import com.example.scamcallmonitor.media.SpeechModel
 import com.example.scamcallmonitor.pilot.*
 import com.example.scamcallmonitor.screening.Rule
 import com.example.scamcallmonitor.screening.ScreeningStore
@@ -52,11 +50,14 @@ internal class RoutedCall(
 
     var loss: Loss? = null
         private set
-    private var lastDecodeMs = 1000L
+    private val decoder = WindowDecoder()
     private val stream = PilotStream(scope, now, { loss = it; close(LinkState.UNAVAILABLE) },
         verifiedQuiet = { fresh() },
         onFinal = { speech, facts, captured ->
-            if (withdrawal.containsMatchIn(speech.text)) close(LinkState.STOPPED)
+            if (withdrawal.containsMatchIn(speech.text)) {
+                loss = Loss.WITHDRAWN
+                close(LinkState.STOPPED)
+            }
             else if (policy.monitoring) {
                 policy.accept(speech, facts, captured, now())
                 checkPolicy()
@@ -69,9 +70,7 @@ internal class RoutedCall(
         if (state != LinkState.IDLE || !code.matches(Regex("[0-9]{6}")) || !eligible()) return
         currentState.value = LinkState.CONNECTING
         scope.launch {
-            val installed = withContext(Dispatchers.IO) {
-                runCatching { ScamCallApplication.instance.speech.current() == SpeechModel.Tiny }.getOrDefault(false)
-            }
+            val installed = runCatching { runInterruptible(Dispatchers.IO) { decoder.prepare() } }.isSuccess
             if (!installed) return@launch close(LinkState.MISSING_PACK)
             if (!eligible()) return@launch close(LinkState.STOPPED)
             start = now()
@@ -80,6 +79,7 @@ internal class RoutedCall(
                 delay(150)
                 // Provider completion can stop media before its HTTPS response reaches us.
                 if (auto.stage == EndStage.SUBMITTED) continue
+                if (!decoder.current) return@launch close(LinkState.MISSING_PACK)
                 if (!eligible() || (state == LinkState.LIVE && now() - lastAudio > 1000) ||
                     (state != LinkState.LIVE && now() - start > 60000)) return@launch close(LinkState.UNAVAILABLE)
                 stream.tick()
@@ -130,6 +130,10 @@ internal class RoutedCall(
                 check(state == LinkState.CONNECTING)
                 currentState.value = LinkState.PAIRED
             }
+            "withdrawn" -> {
+                loss = Loss.WITHDRAWN
+                close(LinkState.STOPPED)
+            }
             "ready" -> policy.acknowledge()
             "confirmed", "unconfirmed" -> {
                 check(auto.stage == EndStage.SUBMITTED)
@@ -170,18 +174,16 @@ internal class RoutedCall(
         stream.offer(AudioPair(first, local, remote) { pcm ->
             val window = synchronized(windows) {
                 // Prioritise complete utterances on a cold model or a slow processor.
-                if (closed) null else windows.append(pcm, end, streaming = lastDecodeMs < 1000)
+                if (closed) null else windows.append(pcm, end, decoder::preview)
             } ?: return@AudioPair null
             try {
-                val began = now()
-                val result = runInterruptible { decodeWindow(window.pcm, Spoken.EN) }
-                lastDecodeMs = now() - began
+                val result = runInterruptible { decoder.decode(window.pcm, Spoken.EN) }
                 synchronized(windows) { if (closed) null else windows.accept(window, result) }
             } finally { window.pcm.fill(0) }
         })
     }
 
-    private fun fresh() = !closed && state == LinkState.LIVE && now() - lastAudio in 0..450L
+    private fun fresh() = !closed && decoder.current && state == LinkState.LIVE && now() - lastAudio in 0..450L
     private fun ready(): Boolean {
         val first = policy.firstEvidence
         return fresh() && eligible() && mode != null && now() - start < 300000 &&
@@ -228,6 +230,7 @@ internal class RoutedCall(
         if (socket?.send(command) != true) close(LinkState.UNAVAILABLE)
         if (command == "end") scope.launch {
             stream.close()
+            decoder.close()
             audio.close()
             delay(9000)
             if (auto.stage == EndStage.SUBMITTED) close(LinkState.UNAVAILABLE)
@@ -243,6 +246,7 @@ internal class RoutedCall(
         currentState.value = reason
         currentAlert.value = null
         stream.close()
+        decoder.close()
         audio.close()
         socket?.send("stop")
         socket?.close(1000, null)

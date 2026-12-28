@@ -1,0 +1,12 @@
+{
+  "name": "CyberSentinel",
+  "mark": {"file":"mark.png","keepColor":true,"detail":"flat","scale":3.4},
+  "colors": {"main":"#FFD252","dark":"#100F0D","light":"#FFFAF1","accents":["#FFAB20","#FF8739"]},
+  "fonts": {"display":{"file":"fonts/plus_jakarta_sans.ttf","weight":700,"tracking":-0.035}},
+  "lines": ["Is this a scam?", "Messages and UPI ready", "Help during a call"],
+  "words": ["UPI","QR","Offline checks","Screenshot","Audio file","Practice"],
+  "world":[{"name":"parcel","file":"art/parcel.svg"},{"name":"chat","file":"art/chat.svg"},{"name":"call","file":"art/call.svg"},{"name":"pay","file":"art/pay.svg"},{"name":"memo","file":"art/memo.svg"}],
+  "format":"square","seconds":7,
+  "dials":{"loud":0.65,"play":0.7,"clean":0.9,"hand":0.2},
+  "fix":{"stance":"house","shape":"round","rhythm":"bursts","prints":["flat","lines"],"ending":"end-under","endGround":"#100F0D","tick":"glass"}
+}

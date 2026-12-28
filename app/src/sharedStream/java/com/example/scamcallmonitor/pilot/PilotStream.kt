@@ -3,7 +3,9 @@ package com.example.scamcallmonitor.pilot
 import com.example.scamcallmonitor.detection.check.*
 import kotlinx.coroutines.*
 
-internal enum class Loss { DECLINED, WITHDRAWN, ROUTE, INELIGIBLE, ALERTS, MODEL, ONE_SIDE, GAP, SILENCE, DELAY, LANGUAGE }
+internal enum class Loss { DECLINED, WITHDRAWN, ROUTE, INELIGIBLE, ALERTS, MODEL, ONE_SIDE, GAP, SILENCE, DELAY, LANGUAGE, INCOMPLETE }
+
+internal class IncompleteSpeech : Exception()
 
 internal data class Warning(val level: Level, val reason: Reason, val demands: Set<Kind>, val bypassWarning: Boolean)
 
@@ -78,6 +80,8 @@ internal class PilotStream(
                 } catch (e: CancellationException) {
                     if (!closed) fail(Loss.MODEL)
                     throw e
+                } catch (_: IncompleteSpeech) {
+                    if (!closed) fail(Loss.INCOMPLETE)
                 } catch (_: Exception) {
                     if (!closed) fail(Loss.MODEL)
                 } finally {
@@ -132,6 +136,7 @@ internal class PilotStream(
         val previous = demands()
         window.addLast(Reading(evidence, work.deadline - 2_000 + 60_000))
         onFinal(segment, evidence, work.deadline - 2_000 - (frame.end - segment.end) / 16)
+        if (closed) return
         val result = Detector.evaluate(window.map { it.data })
         if (result.level != Level.CAUTION && result.level != Level.DANGER) return
         val distinct = demands() - previous

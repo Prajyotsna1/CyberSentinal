@@ -4,7 +4,6 @@ import android.app.NotificationManager
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.state.CallStateSource
 import com.example.scamcallmonitor.state.TestMonitor
@@ -16,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class PracticeFlowTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private fun tap(text: String) = ui.onNodeWithText(text).performScrollTo().assertIsDisplayed().performClick()
 
     @Test fun h01_allTopicsInFourLanguagesExplainBothChoicesWithoutEffects() {
@@ -64,6 +63,39 @@ class PracticeFlowTest {
         }
         assertEquals(saved, history.state.value.records)
         assertEquals(before, notifications.activeNotifications.map { it.id })
+    }
+
+    @Test fun missedDemandOffersDifferentExamplesAndResetClearsProgress() {
+        var language by mutableStateOf(AppStrings.EN)
+        ui.setContent {
+            SaffronTheme {
+                CompositionLocalProvider(LocalStrings provides language) { PracticeScreen { error("Exit") } }
+            }
+        }
+        for (s in listOf(AppStrings.EN, AppStrings.HI, AppStrings.MR, AppStrings.HINGLISH)) {
+            ui.runOnIdle { language = s }
+            val copy = PracticeStrings(s)
+            val pair = s.practicePairs.first { it.topic == Topic.TASKS }
+            fun answerBoth(item: PracticePair, alwaysPause: Boolean) {
+                repeat(2) { index ->
+                    val demand = ui.onAllNodesWithText(item.demand.message, substring = true).fetchSemanticsNodes().isNotEmpty()
+                    if (!demand) ui.onNodeWithText(item.ordinary.message, substring = true).assertExists()
+                    tap(if (alwaysPause) copy.pause else copy.routine)
+                    val next = if (index == 0) copy.next else copy.finish
+                    ui.waitUntil(5000) { ui.onAllNodesWithText(next).fetchSemanticsNodes().isNotEmpty() }
+                    tap(next)
+                }
+            }
+            tap(pair.title)
+            answerBoth(pair, false)
+            ui.onNodeWithText(copy.suggested).assertExists()
+            tap("${copy.title} · ${pair.title}")
+            answerBoth(s.followUp(pair), true)
+            ui.onNodeWithText(copy.suggested).assertDoesNotExist()
+            ui.onNodeWithText(copy.progress(1, s.practicePairs.size)).assertExists()
+            tap(copy.reset)
+            ui.onNodeWithText(copy.progress(0, s.practicePairs.size)).assertExists()
+        }
     }
 
     @Test fun h01_homeAndTipsOpenTheSamePracticeWithoutResumingADemo() {

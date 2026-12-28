@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -25,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class CheckerAccessibilityTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
 
     @Test fun u03_narrowDarkLayoutKeepsOneMaskedAnnouncementAndReachableActions() {
         var strings by mutableStateOf(AppStrings.EN)

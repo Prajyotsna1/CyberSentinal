@@ -3,7 +3,6 @@ package com.example.scamcallmonitor
 import android.content.Intent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.state.CallStateSource
 import com.example.scamcallmonitor.state.TestMonitor
@@ -16,7 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class CheckInTest {
-    @get:Rule val ui = createComposeRule()
+    @get:Rule val ui = createCheckerRule()
     private val s = AppStrings.EN
     private val copy = CheckInStrings(s)
     private val launches = mutableListOf<Intent>()
@@ -40,6 +39,18 @@ class CheckInTest {
 
     private fun tap(label: String) = ui.onNodeWithText(label).performScrollTo().performClick()
 
+    private fun openCheckIn() {
+        // Help and the editor are separate Android windows. The editor heading
+        // repeats the action label, and its controls can attach on the next frame.
+        ui.onNode(hasText(copy.title) and hasClickAction()).performScrollTo().performClick()
+        val option = hasText(copy.label(Request.TALK)) and hasClickAction()
+        ui.waitUntil(5_000) {
+            val size = ui.onAllNodes(option).fetchSemanticsNodes().singleOrNull()?.size
+            size != null && size.width > 0 && size.height > 0
+        }
+        ui.onNodeWithText(CheckIn().text(copy)).assertExists()
+    }
+
     @Suppress("DEPRECATION")
     private fun assertPlainTextOnly(chooser: Intent, expected: String) {
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
@@ -60,14 +71,14 @@ class CheckInTest {
     @Test fun h02_cancelFromHelpAndLeavingPracticeRetainNoDraft() {
         dashboard()
         ui.onNodeWithText(s.help.title).performClick()
-        tap(copy.title)
+        openCheckIn()
         tap(copy.label(Request.TALK))
         tap(copy.label(Subject.PAYMENT))
         val edited = CheckIn(Request.TALK, Subject.PAYMENT).text(copy)
         ui.onNodeWithText(edited).assertExists()
         tap(s.cancel)
         ui.onNodeWithText(edited).assertDoesNotExist()
-        tap(copy.title)
+        openCheckIn()
         ui.onNodeWithText(CheckIn().text(copy)).assertExists()
         tap(s.cancel)
         ui.onNodeWithContentDescription(s.close).performClick()
@@ -83,7 +94,7 @@ class CheckInTest {
         ui.onNode(hasSetTextAction()).performTextInput("upi://pay?pa=fixture@invalid&am=2000")
         tap(s.checkButton)
         ui.waitUntil(5000) { ui.onAllNodesWithText("₹2,000.00").fetchSemanticsNodes().isNotEmpty() }
-        tap(copy.title)
+        openCheckIn()
         tap(copy.label(Subject.PAYMENT))
         val expected = "Please call me on my usual number. I want to check a payment request."
         ui.onNodeWithText(expected).assertExists()
@@ -92,7 +103,7 @@ class CheckInTest {
         assertPlainTextOnly(launches.single(), expected)
         ui.onNodeWithText(copy.choose).assertDoesNotExist()
         ui.onNodeWithText("₹2,000.00").assertExists()
-        tap(copy.title)
+        openCheckIn()
         ui.onNodeWithText(expected).assertDoesNotExist()
         ui.onNodeWithText(CheckIn().text(copy)).assertExists()
         tap(s.cancel)
@@ -102,7 +113,7 @@ class CheckInTest {
     @Test fun h02_noChooserShowsAFallbackAndNeverClaimsDelivery() {
         dashboard(available = false)
         ui.onNodeWithText(s.help.title).performClick()
-        tap(copy.title)
+        openCheckIn()
         tap(copy.choose)
         ui.onNodeWithText(copy.failed).assertExists()
         tap(s.cancel)

@@ -1,139 +1,164 @@
 package com.example.scamcallmonitor.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
+private data class Destination(val label: String, val outline: ImageVector, val filled: ImageVector)
 
-/**
- * Saffron design tokens - the ONLY colours screens may use (no inline hex in screens).
- * Warm near-black ground, one saffron brand accent, and severity colours that differ in
- * lightness as well as hue. All text pairs meet WCAG 4.5:1 on their surfaces.
- */
-object CsColors {
-    // Surfaces (back to front)
-    val Bg = Color(0xFF14110F)
-    val Surface = Color(0xFF1E1A17)
-    val SurfaceRaised = Color(0xFF28221D)
-    val Outline = Color(0xFF3A332D)
-    val Divider = Color(0xFF2C2621)
-
-    // Text
-    val TextPrimary = Color(0xFFFFF7ED)
-    val TextSecondary = Color(0xFFD6CEC4)
-    val TextMuted = Color(0xFFA89E92)
-
-    // Brand accent (saffron) and the text that sits on it
-    val Accent = Color(0xFFF59E0B)
-    val OnAccent = Color(0xFF14110F)
-    val AccentContainer = Color(0xFF3A2A0E)
-
-    // Severity
-    val Safe = Color(0xFF4ADE80)
-    val SafeContainer = Color(0xFF15291C)
-    val Warn = Color(0xFFFB923C)
-    val WarnContainer = Color(0xFF3A2412)
-    val Danger = Color(0xFFF87171)
-    val DangerStrong = Color(0xFFDC2626)
-    val OnDanger = Color(0xFFFFFFFF)
-    val DangerContainer = Color(0xFF3A1714)
-
-    // Scam-type hues (History folder cards: soft corner glow + edge). Each passes 4.5:1 on Surface
-    // for the tab label; they differ in lightness as well as hue.
-    val CatFakePolice = Color(0xFFF2555A)
-    val CatCourier = Color(0xFFF5A524)
-    val CatBankKyc = Color(0xFF5B9BFF)
-    val CatLoanLottery = Color(0xFFB79CFF)
-    val CatJobTask = Color(0xFF2DD4BF)
-    val CatInvestment = Color(0xFFF472B6)
-    val CatOtpDuringCall = Color(0xFF38D4F0)
-    val CatOther = Color(0xFFB4B4BC)
+@Composable
+private fun destinations(): List<Destination> {
+    val s = LocalStrings.current
+    return listOf(
+        Destination(s.navHome, Icons.Outlined.Home, Icons.Rounded.Home),
+        Destination(s.navHistory, Icons.Outlined.BookmarkBorder, Icons.Rounded.Bookmark),
+        Destination(s.navTips, Icons.Outlined.Lightbulb, Icons.Rounded.Lightbulb),
+        Destination(s.navSystem, Icons.Outlined.Settings, Icons.Rounded.Settings)
+    )
 }
 
-/**
- * Bottom navigation: icon over label, saffron for the selected tab. Labels follow the app language.
- */
 @Composable
-fun CyberBottomBar(
-    selectedTab: Int,
-    onTabSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val s = LocalStrings.current
-    Column(modifier = modifier.fillMaxWidth().background(CsColors.Bg)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(CsColors.Divider))
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            CyberNavItem(Icons.Outlined.Shield, s.navHome, selectedTab == 0) { onTabSelected(0) }
-            CyberNavItem(Icons.Outlined.History, s.navHistory, selectedTab == 1) { onTabSelected(1) }
-            CyberNavItem(Icons.Outlined.Lightbulb, s.navTips, selectedTab == 2) { onTabSelected(2) }
-            CyberNavItem(Icons.Outlined.Settings, s.navSystem, selectedTab == 3) { onTabSelected(3) }
+private fun Destination.Item(selected: Boolean, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val tone by animateColorAsState(if (active) CsColors.Accent else CsColors.TextSecondary, tween(160), label = "Tab ink")
+    val zoom = animateFloatAsState(if (active) 1.09f else 1f, spring(.48f, 480f), label = "Tab icon")
+    Column(modifier.pressScale(source).clip(RoundedCornerShape(26.dp))
+        .selectable(selected, role = Role.Tab, interactionSource = source,
+            indication = LocalIndication.current, onClick = onClick)
+        .heightIn(min = 56.dp).padding(vertical = 6.dp, horizontal = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(if (active) filled else outline, null,
+            Modifier.size(22.dp).graphicsLayer { scaleX = zoom.value; scaleY = zoom.value }, tone)
+        Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
+            fontSize = 12.sp, lineHeight = 16.sp, color = tone,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+// Cue's stretching pill. Reserve extra space for the longer Saved checks label.
+// Preview while scrubbing and commit only on release, so passing over a tab cannot discard a draft.
+private val stops = listOf(0f, .226f, .548f, .755f, 1f)
+
+@Composable
+fun CyberBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val tabs = destinations()
+    val feedback = LocalHapticFeedback.current
+    val select by rememberUpdatedState(onTabSelected)
+    val c = CsColors
+    BoxWithConstraints(modifier.fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+        .padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+        val twoRows = LocalDensity.current.fontScale > 1.48f || maxWidth < 276.dp
+        if (twoRows) {
+            FlowRow(Modifier.fillMaxWidth().glassPanel().selectableGroup().padding(4.dp), maxItemsInEachRow = 2) {
+                tabs.forEachIndexed { i, tab ->
+                    val active = selectedTab == i
+                    tab.Item(active, active, Modifier.weight(1f)
+                        .background(if (active) c.AccentContainer else Color.Transparent, RoundedCornerShape(22.dp))
+                    ) { select(i) }
+                }
+            }
+            return@BoxWithConstraints
+        }
+
+        var dragging by remember { mutableIntStateOf(-1) }
+        val target = if (dragging >= 0) dragging else selectedTab
+        val fast = animateFloatAsState(target.toFloat(), spring(.8f, 660f), label = "Pill front")
+        val slow = animateFloatAsState(target.toFloat(), spring(.82f, 255f), label = "Pill tail")
+        val night = c.dark
+        val fill = if (night) listOf(Color(0xFF58421D), Color(0xFF392C16))
+            else listOf(Color(0xFFFFF2CD), Color(0xFFFFDF80))
+        fun edge(value: Float, end: Int): Float {
+            val x = value.coerceIn(0f, tabs.lastIndex.toFloat())
+            val i = min(x.toInt(), tabs.lastIndex - 1)
+            val from = stops[i + end]
+            return from + (stops[i + end + 1] - from) * (x - i)
+        }
+        Row(Modifier.fillMaxWidth().glassPanel(radius = 36.dp)
+            .border(1.dp, Brush.verticalGradient(listOf(c.Accent.copy(.24f), c.Accent.copy(0f))), RoundedCornerShape(36.dp))
+            .selectableGroup().padding(5.dp)
+            .pointerInput(feedback) {
+                fun preview(x: Float) {
+                    val index = stops.indexOfLast { it <= x / size.width }.coerceIn(tabs.indices)
+                    if (dragging != index) {
+                        dragging = index
+                        feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    }
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = { preview(it.x) },
+                    onDragEnd = { if (dragging >= 0) select(dragging); dragging = -1 },
+                    onDragCancel = { dragging = -1 }
+                ) { change, _ -> change.consume(); preview(change.position.x) }
+            }
+            .drawWithCache {
+                val brush = Brush.verticalGradient(fill)
+                onDrawBehind {
+                    val left = edge(min(fast.value, slow.value), 0) * size.width
+                    val right = edge(max(fast.value, slow.value), 1) * size.width
+                    val inset = abs(fast.value - slow.value).coerceAtMost(1f) * 3.dp.toPx()
+                    val start = Offset(left, inset)
+                    val extent = Size(right - left, size.height - 2 * inset)
+                    val radius = CornerRadius(28.dp.toPx())
+                    drawRoundRect(brush, start, extent, radius)
+                    drawRoundRect(c.Accent.copy(.16f), start, extent, radius, style = Stroke(1.dp.toPx()))
+                }
+            }, verticalAlignment = Alignment.CenterVertically) {
+            tabs.forEachIndexed { index, tab ->
+                tab.Item(selectedTab == index, target == index, Modifier.weight(stops[index + 1] - stops[index])) {
+                    if (selectedTab != index) feedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    select(index)
+                }
+            }
         }
     }
 }
 
 @Composable
-fun RowScope.CyberNavItem(
-    icon: ImageVector,
-    title: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val tint = if (isSelected) CsColors.Accent else CsColors.TextMuted
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .semantics { selected = isSelected }
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(3.dp))
-        Text(
-            text = title,
-            fontSize = if (LocalDensity.current.fontScale > 1.5f) 10.sp else 12.sp,
-            lineHeight = 14.sp,
-            textAlign = TextAlign.Center,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = tint
-        )
+internal fun CyberRail(selectedTab: Int, onTabSelected: (Int) -> Unit) {
+    Column(Modifier.width(116.dp).fillMaxHeight().verticalScroll(rememberScrollState())
+        .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().glassPanel().selectableGroup().padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            destinations().forEachIndexed { i, tab ->
+                val active = selectedTab == i
+                tab.Item(active, active, Modifier.fillMaxWidth().background(
+                    if (active) CsColors.AccentContainer else Color.Transparent, RoundedCornerShape(20.dp))
+                ) { onTabSelected(i) }
+            }
+        }
     }
 }

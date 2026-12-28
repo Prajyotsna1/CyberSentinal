@@ -1,0 +1,4 @@
+trial,fixture,expected,actual,bound_to_decision_ms
+1,blocked,Allow,Allow,12
+2,allowed,Allow,Allow,5
+3,unlisted,Allow,Allow,5

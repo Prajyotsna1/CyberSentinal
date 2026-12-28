@@ -31,6 +31,7 @@ internal class ScreeningStore(
 
     companion object {
         private val lock = Any()
+        val revision = kotlinx.coroutines.flow.MutableStateFlow(0)
     }
 
     // A role grant is never a request to start rejecting calls. Disarm both switches on role loss.
@@ -40,7 +41,10 @@ internal class ScreeningStore(
         val next = change(if (held) previous else previous.off()).let {
             if (held && access() == Access.HELD) it else it.off()
         }
-        if (previous != next) file.write(next.encode(BuildConfig.VERSION_CODE))
+        if (previous != next) {
+            file.write(next.encode(BuildConfig.VERSION_CODE))
+            revision.value++
+        }
         next
     }
 

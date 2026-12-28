@@ -42,12 +42,18 @@ export function gateway(cfg, api = provider(cfg)) {
         }), 'application/json')
         return reply(await bridge.callback(body) ? 202 : 409)
       }
-      if ((req.url !== '/status' && !/^\/voice(?:\/[a-f0-9]{48}\/(answer|confirm|answered|vote|done|complete))?$/.test(req.url)) ||
+      const withdrawal = req.url === '/withdraw' && cfg.smsWithdrawal
+      if ((!withdrawal && req.url !== '/status' && !/^\/voice(?:\/[a-f0-9]{48}\/(answer|confirm|answered|vote|done|complete))?$/.test(req.url)) ||
           !req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) return reply(404)
       const fields = new URLSearchParams(body)
       const params = Object.fromEntries(fields)
       if (fields.size !== Object.keys(params).length || params.AccountSid !== cfg.account ||
           !signed(req, params)) return reply(403)
+      if (withdrawal) {
+        bridge.withdraw(params)
+        // No reply SMS and no confirmation of the existence of a call.
+        return reply(200, '<Response/>', 'text/xml')
+      }
       const xml = bridge.webhook(req.url, params)
       return xml ? reply(200, xml, 'text/xml') : reply(409)
     } catch { reply(400) }

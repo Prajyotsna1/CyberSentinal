@@ -1,0 +1,138 @@
+{
+  "seed": 2471,
+  "W": 1080,
+  "H": 1080,
+  "frames": 210,
+  "hand": {
+    "stance": "house",
+    "shape": "round",
+    "glyphs": "ramp",
+    "rhythm": "bursts",
+    "ending": "end-under",
+    "tick": "glass",
+    "prints": [
+      "flat",
+      "lines"
+    ]
+  },
+  "palette": {
+    "main": "#FFD252",
+    "dark": "#100F0D",
+    "light": "#FFFAF1",
+    "all": [
+      "#FFD252",
+      "#FFAB20",
+      "#FF8739",
+      "#f9eac4",
+      "#534000"
+    ],
+    "colours": [
+      "#FFD252",
+      "#FFAB20",
+      "#FF8739",
+      "#f9eac4",
+      "#534000"
+    ]
+  },
+  "shots": [
+    {
+      "scene": "signal",
+      "len": 20,
+      "hex": "#181410",
+      "from": 0,
+      "pick": 0,
+      "seed": 12,
+      "mark": "own"
+    },
+    {
+      "scene": "courier",
+      "len": 10,
+      "hex": "#ff971c",
+      "from": 20,
+      "pick": 1,
+      "seed": 13,
+      "mark": "own"
+    },
+    {
+      "scene": "brand",
+      "len": 15,
+      "hex": "#36210e",
+      "from": 30,
+      "pick": 2,
+      "seed": 14,
+      "mark": "own"
+    },
+    {
+      "scene": "inbox",
+      "len": 18,
+      "hex": "#77402a",
+      "from": 45,
+      "pick": 3,
+      "seed": 15,
+      "mark": "own"
+    },
+    {
+      "scene": "upi",
+      "len": 16,
+      "hex": "#ffd252",
+      "from": 63,
+      "pick": 4,
+      "seed": 16,
+      "mark": "own"
+    },
+    {
+      "scene": "qr",
+      "len": 17,
+      "hex": "#201c15",
+      "from": 79,
+      "pick": 5,
+      "seed": 17,
+      "mark": "own"
+    },
+    {
+      "scene": "ringtone",
+      "len": 12,
+      "hex": "#f68b37",
+      "from": 96,
+      "pick": 6,
+      "seed": 18,
+      "mark": "own"
+    },
+    {
+      "scene": "voice",
+      "len": 12,
+      "hex": "#341f12",
+      "from": 108,
+      "pick": 7,
+      "seed": 19,
+      "mark": "own"
+    },
+    {
+      "scene": "private",
+      "len": 20,
+      "hex": "#d97c12",
+      "from": 120,
+      "pick": 8,
+      "seed": 20,
+      "mark": "own"
+    },
+    {
+      "scene": "checkburst",
+      "len": 12,
+      "hex": "#52330f",
+      "from": 140,
+      "pick": 9,
+      "seed": 21,
+      "mark": "own"
+    },
+    {
+      "scene": "end-under",
+      "len": 58,
+      "hex": "#100f0d",
+      "from": 152,
+      "pick": 10,
+      "seed": 22,
+      "mark": "own"
+    }
+  ]
+}

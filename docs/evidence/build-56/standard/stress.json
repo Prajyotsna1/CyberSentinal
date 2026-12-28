@@ -1,0 +1,10 @@
+{
+  "apk_sha256": "1a85fea2fab82f25d4c7598d17c2bf422a04e2cdf55951d0dce9310fab5fc713",
+  "test_sha256": "6d57c85ca4c207b714a46687a5837cd21c2734d58bc1fae86be2e046248862b0",
+  "suite_repeat": {},
+  "home_tests": [
+    6
+  ],
+  "dialog_tests": 4,
+  "details_cycles": 6
+}

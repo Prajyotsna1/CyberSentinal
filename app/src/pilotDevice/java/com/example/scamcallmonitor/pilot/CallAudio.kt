@@ -65,6 +65,7 @@ internal class CallAudio(
     private val stop: (Loss) -> Unit,
     private val language: Spoken = Spoken.EN,
     private val retry: () -> Unit,
+    private val decoder: WindowDecoder = WindowDecoder(),
     verifiedQuiet: () -> Boolean = { false },
     onFinal: (Speech, Evidence, Long) -> Unit = { _, _, _ -> },
     publish: (Warning?, Int, Int) -> Unit
@@ -84,7 +85,7 @@ internal class CallAudio(
     private var lastLocalSpeech = 0L
     private var lastRemoteSpeech = 0L
 
-    @Synchronized fun fresh(now: Long) = !closed && verified && now - lastPair in 0..350L &&
+    @Synchronized fun fresh(now: Long) = !closed && decoder.current && verified && now - lastPair in 0..350L &&
         local.size <= 1 && remote.size <= 1
 
     // Include speech queued during recognition before allowing any action.
@@ -99,7 +100,6 @@ internal class CallAudio(
     @Volatile private var closed = false
     private var verified = false
     private var matched = false
-    private var lastDecodeMs = 0L
 
     // Discard pending calibration samples before starting a new utterance for detection.
     @Synchronized fun verify() {
@@ -112,7 +112,7 @@ internal class CallAudio(
         if (closed || eligible != verified || (!eligible && matched)) return null
         // Two consecutive reads must fit in the queue budget. When the device
         // is busy, retain the entire utterance and give the final read priority.
-        return windows.append(pcm, end, streaming = eligible && lastDecodeMs < 1000)
+        return windows.append(pcm, end) { eligible && decoder.preview(it) }
     }
 
     @Synchronized private fun accept(window: SpeechWindows.Window, result: SpeechDraft, eligible: Boolean): Speech? {
@@ -169,9 +169,7 @@ internal class CallAudio(
         return AudioPair(first, local.removeFirst(), remote.removeFirst()) { pcm ->
             val window = append(pcm, eligible, first + pcm.size) ?: return@AudioPair null
             try {
-                val started = SystemClock.elapsedRealtime()
-                val result = runInterruptible { decodeWindow(window.pcm, if (eligible) language else Spoken.EN) }
-                lastDecodeMs = SystemClock.elapsedRealtime() - started
+                val result = runInterruptible { decoder.decode(window.pcm, if (eligible) language else Spoken.EN) }
                 accept(window, result, eligible)
             } finally { window.pcm.fill(0) }
         }
@@ -193,6 +191,7 @@ internal class CallAudio(
     @Synchronized fun close() {
         closed = true
         stream.close()
+        decoder.close()
         discardBuffers()
     }
     private fun discardBuffers() {

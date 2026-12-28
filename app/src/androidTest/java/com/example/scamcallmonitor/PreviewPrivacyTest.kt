@@ -54,7 +54,15 @@ class PreviewPrivacyTest {
         val services = info.services.orEmpty().filter { it.name.startsWith("com.example.scamcallmonitor.") }
         val devicePhone = context.packageName == "com.example.scamcallmonitor.phone.device"
         val devicePilot = context.packageName == "com.example.scamcallmonitor.pilot.device"
-        if (devicePhone) {
+        val guard = BuildConfig.FLAVOR == "guard"
+        if (guard) {
+            assertEquals(2, services.size)
+            assertTrue(services.all { it.exported })
+            assertEquals(mapOf(
+                "com.example.scamcallmonitor.phone.PhoneService" to "android.permission.BIND_INCALL_SERVICE",
+                "com.example.scamcallmonitor.screening.IncomingScreeningService" to "android.permission.BIND_SCREENING_SERVICE"
+            ), services.associate { it.name to it.permission })
+        } else if (devicePhone) {
             val service = services.single()
             assertEquals("com.example.scamcallmonitor.phone.PhoneService", service.name)
             assertTrue(service.exported)
@@ -73,10 +81,10 @@ class PreviewPrivacyTest {
         val prohibited = setOf("READ_CALL_LOG", "RECEIVE_SMS", "READ_CONTACTS", "CALL_PHONE",
             "ANSWER_PHONE_CALLS", "RECORD_AUDIO", "MANAGE_ONGOING_CALLS", "POST_NOTIFICATIONS")
         val permissions = info.requestedPermissions.orEmpty().map { it.substringAfterLast('.') }
-        assertEquals(devicePilot, "INTERNET" in permissions)
-        assertEquals(devicePhone || BuildConfig.FLAVOR == "lab", "READ_PHONE_STATE" in permissions)
+        assertEquals(devicePilot || guard, "INTERNET" in permissions)
+        assertEquals(devicePhone || guard || BuildConfig.FLAVOR == "lab", "READ_PHONE_STATE" in permissions)
         val exceptions = when {
-            devicePhone -> setOf("CALL_PHONE", "POST_NOTIFICATIONS")
+            devicePhone || guard -> setOf("CALL_PHONE", "POST_NOTIFICATIONS")
             devicePilot -> setOf("RECORD_AUDIO", "POST_NOTIFICATIONS")
             else -> emptySet()
         }

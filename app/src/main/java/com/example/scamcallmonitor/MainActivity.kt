@@ -3,23 +3,14 @@
 package com.example.scamcallmonitor
 
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.os.Bundle
-import android.view.View
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.content.edit
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -27,35 +18,39 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.scamcallmonitor.detection.check.ActionPolicy
-import com.example.scamcallmonitor.detection.check.Effect
-import com.example.scamcallmonitor.detection.check.Source
-import com.example.scamcallmonitor.ui.help.HelpEntry
-import com.example.scamcallmonitor.ui.help.callHelp
-import com.example.scamcallmonitor.ui.settings.refreshCallAccess
-import com.example.scamcallmonitor.ui.help.HelpNow
-import com.example.scamcallmonitor.ui.help.CheckInDialog
-import com.example.scamcallmonitor.ui.help.CheckInStrings
-import com.example.scamcallmonitor.ui.help.openChooser
-import com.example.scamcallmonitor.ui.awareness.TipsScreen
-import com.example.scamcallmonitor.ui.practice.PracticeEntry
-import com.example.scamcallmonitor.ui.practice.PracticeScreen
-import com.example.scamcallmonitor.history.LocalHistory
-import com.example.scamcallmonitor.ui.history.HistoryScreen
-import com.example.scamcallmonitor.ui.history.SummaryCard
-import com.example.scamcallmonitor.ui.history.SummaryStrings
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.example.scamcallmonitor.detection.check.ActionPolicy
+import com.example.scamcallmonitor.detection.check.Effect
+import com.example.scamcallmonitor.detection.check.Exposure
+import com.example.scamcallmonitor.detection.check.Source
+import com.example.scamcallmonitor.history.LocalHistory
 import com.example.scamcallmonitor.state.*
 import com.example.scamcallmonitor.ui.*
+import com.example.scamcallmonitor.ui.awareness.TipsScreen
+import com.example.scamcallmonitor.ui.help.CheckInDialog
+import com.example.scamcallmonitor.ui.help.CheckInStrings
+import com.example.scamcallmonitor.ui.help.HelpEntry
+import com.example.scamcallmonitor.ui.help.HelpNow
+import com.example.scamcallmonitor.ui.help.callHelp
+import com.example.scamcallmonitor.ui.help.openChooser
+import com.example.scamcallmonitor.ui.history.HistoryScreen
+import com.example.scamcallmonitor.ui.history.SummaryCard
+import com.example.scamcallmonitor.ui.practice.PracticeEntry
+import com.example.scamcallmonitor.ui.practice.PracticeStrings
+import com.example.scamcallmonitor.ui.practice.PracticeScreen
+import com.example.scamcallmonitor.ui.settings.refreshCallAccess
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var monitor: TestMonitor
@@ -65,16 +60,11 @@ class MainActivity : ComponentActivity() {
     private var incoming by mutableStateOf<SharedInput?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-        )
+        enableEdgeToEdge()
+        // The opaque app background and theme-aware icons supply contrast on three-button devices.
+        window.isNavigationBarContrastEnforced = false
         super.onCreate(savedInstanceState)
-        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        window.addFlags(FLAG_SECURE)
-        // The checker has no login fields. Exclude private drafts from autofill and content capture.
-        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        protectPrivateWindow()
         AppLanguageState.init(this)
         val prefs = getSharedPreferences("test_monitor", MODE_PRIVATE)
         monitor = TestMonitor(
@@ -89,7 +79,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             SaffronTheme {
                 key(launchRevision) {
-                    CyberSentinelApp(monitor, openHelp, incoming) { incoming = null }
+                    // A shortcut or incoming share must always take the direct path, even after rotation.
+                    if (launchRevision == 0) {
+                        FirstLaunch(access = { com.example.scamcallmonitor.ui.settings.TourAccess(monitor) }) {
+                            CyberSentinelApp(monitor)
+                        }
+                    } else CyberSentinelApp(monitor, openHelp, incoming) { incoming = null }
                     // System pickers can be translucent and own the task snapshot.
                     if (!foreground) Box(Modifier.fillMaxSize().background(CsColors.Bg))
                 }
@@ -151,16 +146,8 @@ internal fun CyberSentinelApp(
     val context = androidx.compose.ui.platform.LocalContext.current
     val preview = rememberCallPreview()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    // Home can show both private drafts and the latest saved check. Protect it and Call logs
-    // before the first frame, including while Android transitions to the lock screen.
-    val window = LocalActivity.current?.window
-    val privateTab = selectedTab <= 1 || preview?.showOnHome == true
-    DisposableEffect(window, privateTab) {
-        if (privateTab || android.os.Build.VERSION.SDK_INT < 33) window?.addFlags(FLAG_SECURE)
-        else window?.clearFlags(FLAG_SECURE)
-        onDispose { window?.addFlags(FLAG_SECURE) }
-    }
     var duringCall by rememberSaveable { mutableStateOf(false) }
+    var recovery by remember { mutableStateOf(emptySet<Exposure>()) }
     var helpOpen by rememberSaveable { mutableStateOf(openHelp) }
     var practiceOpen by remember { mutableStateOf(false) }
     var checkInId by remember { mutableStateOf<String?>(null) }
@@ -197,50 +184,67 @@ internal fun CyberSentinelApp(
     }
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
 
+    // Child screens register their own back handlers after this root fallback.
+    androidx.activity.compose.BackHandler(enabled = selectedTab != 0 && !practiceOpen) {
+        preview?.stop()
+        selectedTab = 0
+    }
+
+    val wide = androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.width >= 600.dp
+    val selectTab: (Int) -> Unit = {
+        if (it != 0) monitor.demo.stop()
+        if (it != 0 && it != 3) preview?.stop()
+        practiceOpen = false
+        selectedTab = it
+    }
     Scaffold(
-        containerColor = CsColors.Bg,
+        modifier = Modifier.sentinelBackdrop(selectedTab),
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = {
-            CyberBottomBar(
-                selectedTab = selectedTab,
-                onTabSelected = {
-                    if (it != 0) monitor.demo.stop()
-                    if (it != 0 && it != 3) preview?.stop()
-                    practiceOpen = false
-                    selectedTab = it
-                },
-                modifier = Modifier.navigationBarsPadding()
-            )
-        }
+        bottomBar = { if (!wide) CyberBottomBar(selectedTab, selectTab) }
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().padding(innerPadding)) {
-            when (selectedTab) {
-                0 -> if (preview?.showOnHome == true) {
-                    preview.Home(onHelp = { preview.stop(); helpOpen = true })
-                } else LiveDefenseScreen(
-                    state = demo, history = history, player = monitor.demo,
-                    share = share, onConsumed = onConsumed,
-                    onPractice = ::openPractice,
-                    onCheckIn = ::openCheckIn,
-                    onOpenHistory = {
-                        monitor.demo.stop()
-                        selectedTab = 1
-                    },
-                    onCallHelp = {
-                        focus.clearFocus()
-                        duringCall = true
-                        helpOpen = true
-                    },
-                    onHelp = {
-                        focus.clearFocus()
-                        monitor.demo.stop()
-                        helpOpen = true
+        Row(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            if (wide) CyberRail(selectedTab, selectTab)
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                    when (selectedTab) {
+                        0 -> if (preview?.showOnHome == true) {
+                            preview.Home(onHelp = { preview.stop(); helpOpen = true })
+                        } else LiveDefenseScreen(
+                            state = demo, history = history, player = monitor.demo,
+                            share = share, onConsumed = onConsumed,
+                            onPractice = ::openPractice,
+                            onCheckIn = ::openCheckIn,
+                            onOpenHistory = {
+                                monitor.demo.stop()
+                                selectedTab = 1
+                            },
+                            onRecovery = { choices ->
+                                focus.clearFocus()
+                                monitor.demo.stop()
+                                recovery = choices
+                                helpOpen = true
+                            },
+                            onCallHelp = {
+                                focus.clearFocus()
+                                duringCall = true
+                                helpOpen = true
+                            },
+                            onHelp = {
+                                focus.clearFocus()
+                                monitor.demo.stop()
+                                helpOpen = true
+                            }
+                        )
+                        1 -> HistoryScreen(history, onNewCheck = { selectedTab = 0 }) { preview?.History() }
+                        2 -> if (practiceOpen) PracticeScreen { practiceOpen = false } else TipsScreen(::openPractice)
+                        3 -> com.example.scamcallmonitor.ui.settings.SettingsScreen(monitor) {
+                            if (!busy) preview?.Setup { monitor.demo.stop(); selectedTab = 0 }
+                        }
                     }
-                )
-                1 -> HistoryScreen(history) { preview?.History() }
-                2 -> if (practiceOpen) PracticeScreen { practiceOpen = false } else TipsScreen(::openPractice)
-                3 -> com.example.scamcallmonitor.ui.settings.SettingsScreen(monitor) {
-                    if (!busy) preview?.Setup { monitor.demo.stop(); selectedTab = 0 }
+                    // Ease the scroll boundary into the floating navigation dock.
+                    if (!wide) Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(8.dp)
+                        .background(Brush.verticalGradient(listOf(CsColors.Bg.copy(0f), CsColors.Bg))))
                 }
             }
         }
@@ -249,7 +253,12 @@ internal fun CyberSentinelApp(
         val helpId = remember { java.util.UUID.randomUUID().toString() }
         var activeId by remember { mutableStateOf<String?>(helpId) }
         DisposableEffect(helpId) { onDispose { activeId = null } }
-        HelpNow(duringCall = duringCall, onClose = { activeId = null; helpOpen = false; duringCall = false }, onCheckIn = ::openCheckIn, open = { destination ->
+        HelpNow(duringCall = duringCall, initialRecovery = recovery, onClose = {
+            activeId = null
+            helpOpen = false
+            recovery = emptySet()
+            duringCall = false
+        }, onCheckIn = ::openCheckIn, open = { destination ->
             // The only entry here is the tap on the named destination in manual Help.
             ActionPolicy.allows(Effect.OPEN_HELP_DESTINATION, Source.MANUAL, helpId, activeId,
                 userGesture = true, consent = helpOpen && !monitor.demo.state.value.isSimulation) &&
@@ -274,13 +283,28 @@ internal fun CyberSentinelApp(
     }
 }
 
-/**
- * =========================================================================
- * PAGE 1: LIVE DEFENSE (TEACHER PRESENTATION & DEMO PAGE)
- * Systematic, professional display focusing purely on live speech-to-text,
- * detected threat score, scam tactics, and in-depth forensic explanation.
- * =========================================================================
- */
+@Composable
+private fun HomeHeader(onHelp: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val small = maxWidth < 360.dp || LocalDensity.current.fontScale > 1.05f ||
+            LocalStrings.current == AppStrings.HINGLISH
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(27.dp), contentAlignment = Alignment.Center) {
+                    Image(painterResource(R.drawable.sentinel_crystal), null, Modifier.requiredSize(32.dp))
+                }
+                Text("CyberSentinel", style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, fontSize = if (small) 18.sp else 20.sp, letterSpacing = (-0.75).sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LanguageSwitch(compact = true, iconOnly = true)
+                HelpEntry(compact = small, onClick = onHelp)
+            }
+        }
+    }
+}
+
 @Composable
 internal fun LiveDefenseScreen(
     state: UiMonitorState,
@@ -292,6 +316,7 @@ internal fun LiveDefenseScreen(
     onConsumed: () -> Unit,
     onPractice: () -> Unit,
     onCheckIn: () -> Unit,
+    onRecovery: (Set<Exposure>) -> Unit = {},
     onOpenHistory: () -> Unit = {}
 ) {
     val s = LocalStrings.current
@@ -300,194 +325,64 @@ internal fun LiveDefenseScreen(
     var demosExpanded by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     LaunchedEffect(state.isSimulation) {
-        if (state.isSimulation) {
-            demosExpanded = false
-            scroll.scrollTo(0)
-        }
+        if (state.isSimulation) demosExpanded = false
+        scroll.scrollTo(0)
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(scroll),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .verticalScroll(scroll)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Allow the language switch to wrap on narrow screens.
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.heightIn(min = 54.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Outlined.Shield, contentDescription = null, tint = CsColors.Accent, modifier = Modifier.size(22.dp))
-                Text("CyberSentinel", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
-            }
-            LanguageSwitch()
-        }
-
-        // --- 1b. STATUS HERO: one word the user can read at a glance ---
-        val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.5f
-        val (statusWord, statusSub, statusColor) = when {
-            state.isSimulation -> Triple(s.statusDemo, s.demoSubtitle, CsColors.Warn)
-            else -> Triple(s.statusIdle, s.statusSubIdle, CsColors.Accent)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = s.statusCaption,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.2.sp,
-                color = CsColors.TextSecondary
-            )
-            Text(
-                text = statusWord,
-                fontSize = if (largeText) 32.sp else 52.sp,
-                lineHeight = if (largeText) 38.sp else 62.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = statusColor
-            )
-            if (!largeText && !state.isSimulation) {
-                Text(text = statusSub, fontSize = 15.sp, lineHeight = 21.sp, color = CsColors.TextSecondary)
-            }
-        }
-
-        HelpEntry(onHelp)
-
+        HomeHeader(onHelp)
         if (state.isSimulation) {
+            Text(s.statusDemo, style = MaterialTheme.typography.titleLarge, color = CsColors.Warn)
             DemoConversation(state, player, scripts)
             return@Column
         }
 
-        OutlinedButton(onClick = onCallHelp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.PhoneInTalk, null)
-            Spacer(Modifier.width(8.dp))
-            Text(s.callHelp.title)
-        }
-
-        ScamCheckCard(onHelp = onHelp, share = share, onConsumed = onConsumed,
-            onCheckIn = onCheckIn, history = history)
-        val saved by history.state.collectAsState()
-        saved.rows.firstOrNull()?.let { recent ->
-            Text(remember(s) { SummaryStrings(s) }.title, fontWeight = FontWeight.SemiBold, color = CsColors.TextSecondary)
-            SummaryCard(recent, onOpenHistory)
-        }
-
-        val busy by player.callBusy.collectAsState()
-        PracticeEntry(onPractice)
-        if (!busy) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = CsColors.Surface),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, CsColors.Outline)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClickLabel = s.demoTitle) { demosExpanded = !demosExpanded }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Science,
-                            contentDescription = null,
-                            tint = CsColors.Accent,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = s.demoTitle, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = CsColors.TextPrimary)
-                            Text(text = s.demoSubtitle, fontSize = 13.sp, color = CsColors.TextSecondary)
+        ScamCheckCard(
+            intro = { ProtectionDashboard() },
+            onReset = { scope.launch { scroll.scrollTo(0) } },
+            onHelp = onHelp, onRecovery = onRecovery,
+            share = share, onConsumed = onConsumed, onCheckIn = onCheckIn, history = history,
+            duringCall = onCallHelp,
+            shortcuts = {
+                val busy by player.callBusy.collectAsState()
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val stack = maxWidth < 310.dp || LocalDensity.current.fontScale > 1.1f
+                    Column(verticalArrangement = Arrangement.spacedBy(if (stack) 4.dp else 10.dp)) {
+                        if (stack) {
+                            Text(s.localized("Quick access", "त्वरित विकल्प", "झटपट पर्याय", "Quick access"),
+                                Modifier.padding(start = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
+                            val count = if (busy) 2 else 3
+                            ActionRow(s.callHelp.title, Icons.Outlined.PhoneInTalk, CsColors.Safe,
+                                index = 0, count = count, onClick = onCallHelp)
+                            PracticeEntry(onPractice, index = 1, count = count)
+                        } else {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                QuickAction(s.callHelp.title, Icons.Outlined.PhoneInTalk, CsColors.Safe, onCallHelp)
+                                QuickAction(PracticeStrings(s).title, Icons.Outlined.School, CsColors.Accent, onPractice)
+                            }
                         }
-                        Icon(
-                            imageVector = if (demosExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = null,
-                            tint = CsColors.TextSecondary
-                        )
+                        if (!busy) {
+                            DemoMenu(demosExpanded, { demosExpanded = it }, scripts, grouped = stack) { scenario ->
+                                player.startSimulationScenario(scenario, scripts.lines(scenario), scope)
+                            }
+                        }
                     }
-
-                    if (demosExpanded) {
-                        fun start(scenario: DemoScenario) {
-                            player.startSimulationScenario(scenario, scripts.lines(scenario), scope)
-                        }
-                        CyberScenarioButton(Icons.Outlined.LocalShipping, s.demoCourierTitle, s.demoCourierSub, CsColors.Accent) {
-                            start(DemoScenario.COURIER)
-                        }
-                        CyberScenarioButton(Icons.Outlined.AccountBalance, s.demoKycTitle, s.demoKycSub, CsColors.Warn) {
-                            start(DemoScenario.BANK)
-                        }
-                        CyberScenarioButton(Icons.Outlined.Gavel, s.demoArrestTitle, s.demoArrestSub, CsColors.Danger) {
-                            start(DemoScenario.POLICE)
-                        }
-                        CyberScenarioButton(Icons.Outlined.Info, scripts.advice, scripts.adviceSub, CsColors.Accent) {
-                            start(DemoScenario.ADVICE)
-                        }
-                    } // if (demosExpanded)
                 }
-            }
-        }
+                val saved by history.state.collectAsState()
+                saved.rows.firstOrNull()?.let { recent ->
+                    Text(s.localized("Latest saved check", "आखिरी सहेजी गई जाँच", "शेवटची जतन केलेली तपासणी", "Aakhri saved check"), fontWeight = FontWeight.SemiBold, color = CsColors.TextSecondary)
+                    SummaryCard(recent, onOpenHistory)
+                }
 
-        Spacer(modifier = Modifier.height(16.dp))
-    }
-}
-
-@Composable
-fun CyberScenarioButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    subtitle: String,
-    accentColor: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(CsColors.Bg)
-            .border(1.dp, CsColors.Outline, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(12.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(20.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = CsColors.TextPrimary
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    color = CsColors.TextSecondary,
-                    lineHeight = 15.sp
-                )
             }
-            Icon(
-                imageVector = Icons.Outlined.PlayArrow,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp)
-            )
-        }
+        )
+        Spacer(Modifier.height(8.dp))
     }
 }

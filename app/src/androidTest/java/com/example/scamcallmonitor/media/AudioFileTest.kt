@@ -127,6 +127,15 @@ class AudioFileTest {
                     "advice" in name -> {
                         assertTrue(name, item.facts.any { it.kind == Kind.PROTECTIVE })
                         assertFalse(name, item.facts.any { it.kind.stage == Stage.DEMAND })
+                        if (model == SpeechModel.Tiny) {
+                            val expected = when (lang) {
+                                "hi" -> "अपना पासवर्ड कभी किसी को मत बताओ"
+                                "mr" -> "तुमचा पासवर्ड कुणालाही सांगू नका"
+                                else -> "अपना पिन किसी को भी शेयर मत करो"
+                            }
+                            assertEquals(name, expected, draft.reviewedText(draft.spans.map { it.original ?: it.text }))
+                            assertFalse(name, draft.incomplete)
+                        }
                         assertEquals(name, if (draft.incomplete) Level.UNABLE else Level.NO_CLEAR_WARNING, decision)
                     }
                     else -> {

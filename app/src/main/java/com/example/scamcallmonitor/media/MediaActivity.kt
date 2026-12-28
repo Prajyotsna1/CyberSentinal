@@ -1,5 +1,6 @@
 package com.example.scamcallmonitor.media
 
+import com.example.scamcallmonitor.protectPrivateWindow
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -7,8 +8,6 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import com.example.scamcallmonitor.detection.check.CheckSession
 import com.example.scamcallmonitor.detection.check.Source
-import android.view.View
-import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -84,10 +83,7 @@ internal class MediaActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
-        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        window.addFlags(FLAG_SECURE)
-        window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
+        protectPrivateWindow()
         AppLanguageState.init(this)
         importing = intent.getBooleanExtra(IMPORT, false)
         lifecycleScope.launch {
@@ -101,8 +97,9 @@ internal class MediaActivity : ComponentActivity() {
                         checking = true
                         work {
                             val source = if (language == null) Source.OCR else Source.RECORDING
-                            val facts = runInterruptible(Dispatchers.Default) { MediaText.confirmed(text, source) }
-                            if (facts == null) done(FAILED) else done(RESULT_OK, Intent().putExtra(FACTS, facts)
+                            val review = runInterruptible(Dispatchers.Default) { MediaText.review(text, source) }
+                            if (review == null) done(FAILED) else done(RESULT_OK, Intent().putExtra(FACTS, review.facts)
+                                .putExtra(RECOVERY, review.recovery)
                                 .putExtra(AUDIO_GAP, (draft as? SpeechDraft)?.incomplete == true)
                                 .putExtra(AMOUNT, amount ?: 0L))
                         }
@@ -170,6 +167,7 @@ internal class MediaActivity : ComponentActivity() {
         private const val MODEL = "speech_model"
         const val AMOUNT = "possible_amount"
         const val AUDIO_GAP = "audio_gap"
+        const val RECOVERY = "recovery_choices"
         const val FACTS = "confirmed_facts"
         const val FAILED = Activity.RESULT_FIRST_USER
         const val MISSING = FAILED + 1

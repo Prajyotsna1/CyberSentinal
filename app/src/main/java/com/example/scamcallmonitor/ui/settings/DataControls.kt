@@ -7,22 +7,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
-import com.example.scamcallmonitor.ui.AppStrings
-import com.example.scamcallmonitor.ui.CsColors
-import com.example.scamcallmonitor.ui.LocalStrings
+import com.example.scamcallmonitor.ui.*
 import com.example.scamcallmonitor.ui.help.help
 import com.example.scamcallmonitor.ui.history.SummaryStrings
 
@@ -36,6 +33,12 @@ internal class DataStrings(s: AppStrings) {
     }
 
     val title = local("Privacy and data", "निजता और डेटा", "गोपनीयता आणि डेटा", "Privacy aur data")
+    val unsaved = local(
+        "Home clears an unsaved check after 15 minutes of inactivity. Leaving Home clears it right away. Practice answers disappear when you leave Practice.",
+        "होम पर 15 मिनट तक कुछ न करने या होम छोड़ने पर बिना सहेजी जाँच मिट जाती है। अभ्यास से बाहर आते ही जवाब मिट जाते हैं।",
+        "होमवर १५ मिनिटे काही न केल्यास किंवा होम सोडल्यास जतन न केलेली तपासणी मिटते. सरावातून बाहेर पडताच उत्तरे मिटतात.",
+        "Home par 15 minute kuch na karne par ya Home chhodte hi unsaved check mit jaata hai. Practice chhodte hi jawaab mit jaate hain."
+    )
     val deleteAll = local("Delete all app data", "ऐप का सारा डेटा मिटाएँ", "ॲपचा सर्व डेटा मिटवा", "App ka saara data mitaayein")
     val scope = local(
         "This permanently removes saved checks, older records, drafts, settings, keys, cached files and downloaded packs from this app. The app will close. Copies outside this app will stay where they are.",
@@ -51,6 +54,14 @@ internal class DataStrings(s: AppStrings) {
 }
 
 @Composable
+private fun PrivacyDetail(icon: ImageVector, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, Modifier.padding(top = 1.dp).size(19.dp), tint = CsColors.TextMuted)
+        Text(text, color = CsColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
 internal fun DataControls() {
     val context = LocalContext.current
     // Android clears this package's private storage, grants and Keystore namespace, then stops it.
@@ -63,18 +74,22 @@ internal fun DataControls(requestErase: () -> Boolean) {
     val s = LocalStrings.current
     val copy = remember(s) { DataStrings(s) }
     var reviewing by remember { mutableStateOf(false) }
-    Card(shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, CsColors.Outline),
-        colors = CardDefaults.cardColors(containerColor = CsColors.Surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(Icons.Outlined.Lock, null, tint = CsColors.Accent)
-                Text(copy.title, Modifier.semantics { heading() }, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            }
-            Text(s.help.privacy, color = CsColors.TextSecondary)
-            Text(remember(s) { SummaryStrings(s) }.privacy, color = CsColors.TextSecondary)
-            OutlinedButton(onClick = { reviewing = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(copy.deleteAll, color = CsColors.Danger)
-            }
+    Column(Modifier.fillMaxWidth().glassPanel(CsColors.Safe).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SectionTitle(copy.title, Icons.Outlined.Lock, CsColors.Safe)
+        PrivacyDetail(Icons.Outlined.Smartphone, s.help.privacy)
+        PrivacyDetail(Icons.Outlined.Timer, copy.unsaved)
+        val summary = remember(s) { SummaryStrings(s) }
+        PrivacyDetail(Icons.Outlined.BookmarkBorder, summary.privacy)
+        PrivacyDetail(Icons.Outlined.FolderOpen, summary.preserve)
+        HorizontalDivider()
+        OutlinedButton(onClick = { reviewing = true },
+            border = BorderStroke(1.dp, CsColors.Danger.copy(alpha = .55f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = CsColors.Danger),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Outlined.DeleteOutline, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(copy.deleteAll)
         }
     }
     if (!reviewing) return
@@ -83,12 +98,13 @@ internal fun DataControls(requestErase: () -> Boolean) {
     var failed by remember { mutableStateOf(false) }
     fun cancel() { if (!requested) reviewing = false }
     Dialog(onDismissRequest = ::cancel, properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)) {
-        Surface(shape = RoundedCornerShape(20.dp), color = CsColors.Surface) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(copy.deleteAll, Modifier.semantics { heading() }, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Surface(shape = RoundedCornerShape(28.dp), color = CsColors.Surface) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally)) { IconTile(Icons.Outlined.DeleteForever, CsColors.Danger) }
+                Text(copy.deleteAll, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 Text(copy.scope, color = CsColors.TextSecondary)
-                com.example.scamcallmonitor.ui.AccountResetNotice()
+                AccountResetNotice()
                 if (failed) Text(copy.failed, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = CsColors.Warn)
                 OutlinedButton(onClick = ::cancel, enabled = !requested, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(s.cancel)

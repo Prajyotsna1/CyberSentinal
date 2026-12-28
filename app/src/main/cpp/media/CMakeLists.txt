@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
-set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE ON CACHE BOOL "" FORCE)
 set(GGML_CPU_ARM_ARCH "armv8-a" CACHE STRING "" FORCE)
 set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -22,6 +22,14 @@ if(ANDROID AND NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
     endif()
 endif()
 add_subdirectory(../whisper-src offline EXCLUDE_FROM_ALL)
+# Keep the baseline armv8-a backend on older phones. Only the guarded
+# matrix multiply implementation may use half-precision arithmetic.
+set_source_files_properties(
+    "${CMAKE_CURRENT_SOURCE_DIR}/../whisper-src/ggml/src/ggml-cpu/llamafile/sgemm.cpp"
+    TARGET_DIRECTORY ggml-cpu PROPERTIES
+    COMPILE_OPTIONS "-march=armv8-a+fp16"
+    COMPILE_DEFINITIONS "llamafile_sgemm=cs_fp16_sgemm")
+target_sources(ggml-cpu PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/speech_cpu.cpp")
 add_library(cs_media SHARED file_reader.cpp word_reader.cpp)
 target_link_libraries(cs_media PRIVATE whisper)
 if(CS_PILOT_LOG_PRIVACY)

@@ -358,7 +358,7 @@ def verify_models(apk, facts):
         require(not pins, "Missing expected file reader pins in APK")
 
 
-def check_apk(folder, review, facts, trust):
+def verify_certificate(folder, review, trust):
     final = packet_path(folder, "release.apk")
     require(digest(final) == review["release_apk_sha256"], "Release APK changed")
     pin = (trust / "apk-cert.sha256").read_text().strip()
@@ -366,8 +366,11 @@ def check_apk(folder, review, facts, trust):
     certs = subprocess.check_output(["apksigner", "verify", "--print-certs", final], text=True)
     require(re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)$", certs, re.M) == [pin]
             and "android debug" not in certs.lower(), "Unexpected APK signer")
-    require("m7 disposable test" not in certs.lower() or "preview" in facts["version_name"].lower(),
-            "Disposable test certificate on a production candidate")
+    return certs
+
+
+def verify_signed_payload(folder, facts):
+    final = packet_path(folder, "release.apk")
     # With minSdk 31 use APK signing blocks only. No archive entries can be added or replaced.
     with ZipFile(folder / "unsigned.apk") as original, ZipFile(final) as signed:
         require(len(set(signed.namelist())) == len(signed.namelist())
@@ -387,6 +390,12 @@ def check_apk(folder, review, facts, trust):
             and int(sdk.attrib[android + "minSdkVersion"]) == facts["min_sdk"]
             and int(sdk.attrib[android + "targetSdkVersion"]) == facts["target_sdk"],
             "Release version or SDK mismatch")
+
+
+def check_apk(folder, review, facts, trust):
+    certs = verify_certificate(folder, review, trust)
+    require("m7 disposable test" not in certs.lower(), "Disposable test certificate on a production candidate")
+    verify_signed_payload(folder, facts)
 
 
 def check_signatures(folder, raw, trust):

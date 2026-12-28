@@ -5,6 +5,10 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.Color
+import com.example.scamcallmonitor.ui.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,8 +25,15 @@ internal fun Pad(inCall: Boolean, press: (Char) -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (digit in row) {
                 if (digit == ' ') Spacer(Modifier.weight(1f))
-                else FilledTonalButton(onClick = { press(digit) }, modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    contentPadding = PaddingValues(4.dp)) { Text(digit.toString(), fontSize = 22.sp) }
+                else {
+                    val source = remember { MutableInteractionSource() }
+                    FilledTonalButton(onClick = { press(digit) }, interactionSource = source,
+                        modifier = Modifier.weight(1f).heightIn(min = 56.dp).pressScale(source).glassPanel(radius = 28.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(Color.Transparent, CsColors.TextPrimary),
+                        contentPadding = PaddingValues(6.dp)) {
+                        Text(digit.toString(), style = MaterialTheme.typography.titleLarge, fontSize = 23.sp)
+                    }
+                }
             }
         }
     }

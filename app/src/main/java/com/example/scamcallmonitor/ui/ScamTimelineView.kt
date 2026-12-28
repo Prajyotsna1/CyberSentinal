@@ -29,6 +29,7 @@ import com.example.scamcallmonitor.detection.ScamTimeline
 import com.example.scamcallmonitor.detection.TimelineEvent
 import com.example.scamcallmonitor.detection.TimelineSeverity
 
+@Composable
 fun TimelineSeverity.color(): Color = when (this) {
     TimelineSeverity.SUSPICIOUS -> CsColors.Accent
     TimelineSeverity.WARNING -> CsColors.Warn

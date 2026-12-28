@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.scamcallmonitor.MainActivity
+import com.example.scamcallmonitor.skipTourIfPresent
 import com.example.scamcallmonitor.pilot.PilotStrings
 import com.example.scamcallmonitor.ui.AppLanguageState
 import org.junit.Rule
@@ -14,6 +15,7 @@ import org.junit.Test
 
 class ShadowLifecycleTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+    @org.junit.Before fun enterApp() = ui.skipTourIfPresent()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val strings = AppLanguageState.strings(instrumentation.targetContext)
     private val copy = ShadowStrings(strings)

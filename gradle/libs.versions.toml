@@ -1,7 +1,7 @@
 [versions]
 # Core Android
 agp = "9.1.1"
-coreKtx = "1.18.0"
+coreKtx = "1.19.0"
 documentfile = "1.1.0"
 lifecycleRuntimeKtx = "2.10.0"
 activityCompose = "1.13.0"
@@ -9,7 +9,7 @@ androidxAppcompat = "1.7.1"
 
 # Compose
 kotlin = "2.3.21"
-composeBom = "2026.06.01"
+composeBom = "2026.12.00"
 
 # Firebase (Auth + Firestore) and Google sign-in via Credential Manager
 firebaseBom = "34.4.0"
@@ -31,6 +31,7 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 # Compose Core
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }

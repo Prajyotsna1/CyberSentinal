@@ -13,7 +13,6 @@ import androidx.core.telecom.*
 import com.example.scamcallmonitor.R
 import com.example.scamcallmonitor.ScamCallApplication
 import com.example.scamcallmonitor.detection.check.Level
-import com.example.scamcallmonitor.media.SpeechModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.UUID
@@ -96,6 +95,7 @@ class PeerService : Service() {
     private var control: CallControlScope? = null
     private var voice: VoicePeer? = null
     private var audio: CallAudio? = null
+    private var decoder: WindowDecoder? = null
     internal val processedSpeech get() = audio?.processedSpeech == true
     internal val lastVoiceMs get() = audio?.lastVoiceMs ?: 0L
     private var pendingStop: Signal? = null
@@ -233,6 +233,7 @@ class PeerService : Service() {
                         stopAnalysis(Loss.ALERTS)
                     }
                     if (audio != null && !state.calibrated && now - calibrating > 25_000) stopAnalysis(Loss.ONE_SIDE)
+                    if (decoder?.current == false) stopAnalysis(Loss.MODEL)
                     audio?.tick()
                     refreshTrial(now)
                     delay(500)
@@ -328,14 +329,15 @@ class PeerService : Service() {
     internal fun agree(language: Spoken = Spoken.EN) {
         if (!eligible() || state.localConsent || state.checkingPack) return
         state = state.copy(checkingPack = true)
+        val reader = WindowDecoder()
+        decoder = reader
         scope.launch {
-            val ready = withContext(Dispatchers.IO) {
-                runCatching {
-                    val packs = ScamCallApplication.instance.speech
-                    packs.current() == SpeechModel.Tiny &&
-                        (language == Spoken.EN || packs.current(language.model) == language.model)
-                }.getOrDefault(false)
-            }
+            val ready = runCatching {
+                runInterruptible(Dispatchers.IO) {
+                    reader.prepare()
+                    language == Spoken.EN || ScamCallApplication.instance.speech.current(language.model) == language.model
+                }
+            }.getOrDefault(false) && reader.current
             if (ending || state.stopped != null) return@launch
             state = state.copy(checkingPack = false)
             if (!ready) return@launch stopAnalysis(Loss.MODEL)
@@ -365,7 +367,7 @@ class PeerService : Service() {
             if ((!state.host || state.heardMe) && !state.heardOther && voice?.send(Signal.REPEAT) != true) {
                 stopAnalysis(Loss.GAP)
             }
-        }, verifiedQuiet = {
+        }, decoder = requireNotNull(decoder), verifiedQuiet = {
             verifiedPair(SystemClock.elapsedRealtime())
         }, onFinal = { segment, facts, captured ->
             if (policy.monitoring) {
@@ -482,6 +484,8 @@ class PeerService : Service() {
         voice?.analysis = null
         audio?.close()
         audio = null
+        decoder?.close()
+        decoder = null
         state = state.copy(stopped = reason, canArm = false, localLanguage = null, peerLanguage = null, checkingPack = false,
             receivingAudio = false, calibrated = false, warning = null, warnings = 0, vibrate = false,
             heardMe = false, heardOther = false, repeatPhrase = false)
@@ -521,6 +525,8 @@ class PeerService : Service() {
         voice?.analysis = null
         audio?.close()
         audio = null
+        decoder?.close()
+        decoder = null
         voice?.send(Signal.END)
         voice?.close()
         voice = null
