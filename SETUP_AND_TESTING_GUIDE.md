@@ -1,5 +1,11 @@
 # Complete Setup & Testing Guide: ScamCallMonitor on Android (From Scratch)
 
+## OnPhone 3 setup
+
+For the Shizuku-free live SIM build, [download the OnPhone 3 prerelease and follow its Wireless debugging setup](https://github.com/Prajyotsna1/CyberSentinal/blob/v1.31.0-onphone.3/SETUP_AND_TESTING_GUIDE.md#live-sim-scam-detection-with-onphone-3).
+
+## Original prototype setup
+
 This guide provides a comprehensive, step-by-step walkthrough to build, install, configure, and test **ScamCallMonitor** (Milestone 1) on your physical Android phone from scratch without root access.
 
 ---
