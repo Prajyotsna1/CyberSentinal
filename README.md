@@ -9,11 +9,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.1/CyberSentinel-OnPhone.apk"><strong>Download OnPhone APK · Live SIM test</strong></a> &nbsp;·&nbsp;
   <a href="#test-a-live-sim-call">Live SIM setup</a> &nbsp;·&nbsp;
   <a href="#choose-your-apk">APKs</a> &nbsp;·&nbsp;
   <a href="#try-a-check">Try a check</a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
-  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1">Release</a>
+  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases">Releases</a>
 </p>
 
 **CyberSentinel** helps you spot pressure tactics in a message, a payment request or something a caller just said. It shows which words raised a warning and what you can do next. Checks run on your phone in **English, Hindi, Marathi and Hinglish**.
@@ -22,7 +23,11 @@
 
 ## Test a live SIM call
 
-**No “Live SIM test” on Home?** The preview downloads and Guard don’t transcribe ordinary SIM calls. Install the team’s `CyberSentinel-OnPhone.apk` or [build it from `dec_month`](app/src/onPhone/README.md#local-build). This English-only test starts manually and lasts up to 45 seconds.
+**[Download CyberSentinel-OnPhone.apk](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.1/CyberSentinel-OnPhone.apk)** · Android 12+ · ARM64 · 180 MiB · [Prerelease notes and checksum](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-onphone.1)
+
+Open the downloaded APK on your test phone and tap **Install**. If you already have the matching test viewer, tap **Update** to keep its saved text. Finish or skip the tour, then look for **Live SIM test** on Home. Standard, Connected and Guard don’t include this feature.
+
+The English speech model is bundled. Each test starts manually and lasts up to 45 seconds. Pairing grants broad debugging access. Use a trusted test phone and keep the pairing code private.
 
 1. **Pair.** On trusted Wi-Fi, enable **Developer options → Wireless debugging**. Open **Home → Live SIM test** beside Settings in split screen. Enter the **connection port** from the Wireless debugging page. Tap **Pair device with pairing code**. Keep the dialog open, enter its separate **pairing port** and code in CyberSentinel, then tap **Pair on this phone**.
 2. **Call.** Once **Ready for one agreed test call** appears, exit split screen and make a SIM call. Get everyone’s consent to transcribe and save text. Once connected, return to CyberSentinel full screen, tap **Open test during a call**, check consent and tap **Start 45-second test**.
@@ -30,14 +35,15 @@
 
 **Troubleshooting.** Re-pair after an app restart. Locking the screen or switching apps stops detection. [Testing so far](scripts/sim-audio-check/README.md) covers a USB-launched SIM call and standalone pairing on an emulator. Phone-only SIM detection still needs verification.
 
-Pairing grants broad access. After testing, tap **Disconnect**, forget **CyberSentinel-local-test** in Settings and turn off Wireless debugging.
+After testing, tap **Disconnect**, forget **CyberSentinel-local-test** in Settings and turn off Wireless debugging. See the [setup and build guide](app/src/onPhone/README.md) for details.
 
 ## Choose your APK
 
-[**1.31.0 Preview 1**](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1) runs on **Android 12 or newer** with a **64-bit ARM** processor. Both editions work without an account or an internet permission.
+All three APKs target **Android 12 or newer** with a **64-bit ARM** processor. Standard and Connected are the [1.31.0 Preview 1](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1) editions. OnPhone is a separate development prerelease from `dec_month`.
 
 | Download | Choose it for | Setup |
 | --- | --- | --- |
+| [**OnPhone APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.1/CyberSentinel-OnPhone.apk) | English caller transcription and scam warnings during a short, consented SIM call | [Pair on the phone and start each test](#test-a-live-sim-call) |
 | [**Standard APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-standard-arm64.apk) | Message checks, UPI QR review, practice and manual call help | No runtime permissions required |
 | [**Connected APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-connected-arm64.apk) | All Standard features plus local allow and block rules for eligible incoming numbers | Optional Android call-screening role, then a separate enable switch |
 
@@ -46,10 +52,19 @@ The separate [Guard test build](SETUP_AND_TESTING_GUIDE.md#real-calls) can warn 
 Download the APK on your phone and open it with the Android package installer. The first screen opens in Hindi. Tap **हिं** at the top to change languages. You can finish the four-step tour without granting access. Use **System → Replay the tour** to see it again, or **System → Appearance** to switch from Dark to Light or Device.
 
 > [!IMPORTANT]
-> These are signed release builds for testing. Production review is still open. A build signed with a different certificate, including a local debug build, cannot be upgraded in place. Uninstalling erases local data. Use a separate test device if you need to keep your current installation.
+> OnPhone uses a development signing certificate. Standard and Connected use the Preview certificate. A build signed with a different certificate cannot be upgraded in place. Uninstalling erases local data. Use a separate test device if you need to keep your current installation.
 
 <details>
-<summary>Verify the download and signing certificate</summary>
+<summary>Verify the downloads and signing certificates</summary>
+
+For OnPhone, download its [SHA256SUMS.txt](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.1/SHA256SUMS.txt) into the same folder as the APK. Use a separate folder for the other preview checksums.
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+apksigner verify --print-certs CyberSentinel-OnPhone.apk
+```
+
+The OnPhone certificate SHA-256 fingerprint is `31f11878904d3808810276b60c6345ddeff121073d8dfcd67e77e17ac6c24930`.
 
 Download [SHA256SUMS.txt](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/SHA256SUMS.txt) alongside your APK. For Standard, run the following in the download folder with Android Build Tools on your path.
 
@@ -58,7 +73,7 @@ grep 'standard-arm64.apk$' SHA256SUMS.txt | shasum -a 256 -c -
 apksigner verify --print-certs CyberSentinel-1.31.0-standard-arm64.apk
 ```
 
-Both APKs use the CyberSentinel Preview certificate. Its SHA-256 fingerprint is `ba2102340330c530e545f199a0b6c2ceca55946e3ca141b3baccef2db79bba3b`.
+Standard and Connected use the CyberSentinel Preview certificate. Its SHA-256 fingerprint is `ba2102340330c530e545f199a0b6c2ceca55946e3ca141b3baccef2db79bba3b`.
 
 </details>
 
@@ -83,7 +98,9 @@ For a payment example, save the [₹2,000 test QR](docs/evidence/qr-2000-test.pn
 
 ### What stays on the phone
 
-You choose the text and files to check. Neither edition reads your SMS inbox, listens to live calls or uploads your checks. Saved summaries expire after 30 days and can be deleted sooner. Opening a website, calling a number or sharing a report hands that action to another app.
+Standard and Connected check text and files you choose. Neither reads your SMS inbox, listens to live calls or uploads your checks. Saved summaries expire after 30 days and can be deleted sooner. Opening a website, calling a number or sharing a report hands that action to another app.
+
+OnPhone uses network permission for pairing with the phone itself. During a consented test it processes the caller’s speech locally and saves encrypted text and warnings on the phone. It discards the audio. Use **View saved transcript → Delete all saved tests** to erase the transcripts.
 
 The checker can miss scams or flag legitimate messages. A result cannot verify a caller’s identity or prove that a payment is safe.
 
@@ -128,6 +145,6 @@ Find the APKs under `app/build/outputs/apk/<edition>/release/`. Signing credenti
 | Optional call screening | [Connected service and rules](app/src/connected/java/com/example/scamcallmonitor/screening) |
 | Verification | [Android tests](app/src/androidTest) · [Evaluation methods](docs/CORE_EVALUATION.md) · [Production review](docs/M7_RELEASE_REVIEW.md) |
 
-The repository also includes separate Lab, Guard, Phone and Pilot experiments. The [gateway](gateway) and [account sandbox](backend) are outside the two downloadable APKs.
+The repository also includes separate Lab, Guard, Phone and Pilot experiments. The [gateway](gateway) and [account sandbox](backend) are outside the three downloadable APKs.
 
 [GNU GPL v3](LICENSE) · [Third-party software, artwork and model notices](THIRD_PARTY_NOTICES.md)
