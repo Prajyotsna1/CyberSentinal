@@ -84,8 +84,8 @@ android {
             if (onPhoneTest) {
                 // Signed in-place update of the consenting test viewer, retaining its encrypted file.
                 applicationId = "dev.cybersentinel.transcript"
-                versionCode = 57
-                versionNameSuffix = "-onphone.2"
+                versionCode = 58
+                versionNameSuffix = "-onphone.3"
             }
         }
         create("connected") {

@@ -19,7 +19,7 @@ internal fun CallProtectionRows() {
         val context = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.material3.OutlinedButton(onClick = {
             context.startActivity(android.content.Intent().setClassName(context, "dev.cybersentinel.transcript.PairActivity"))
-        }) { androidx.compose.material3.Text("Live SIM test") }
+        }) { androidx.compose.material3.Text("Live SIM scam detection") }
     } else com.example.scamcallmonitor.ui.ManualCallLine()
 }
 

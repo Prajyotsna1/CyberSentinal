@@ -16,7 +16,8 @@ public final class PairActivity extends Activity {
     private LinearLayout form;
     private TextView status;
     private EditText pairing, code, connect;
-    private Button pairButton,connectButton, test,reminders;
+    private CheckBox remember;
+    private Button pairButton,connectButton, test,reminders,disconnect;
     private boolean busy, openAfterCheck;
     private static final int INK=0xff10171f, FG=0xffedf3fc, GOLD=0xffffd88a, MINT=0xff8ce9ca;
     private int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
@@ -51,11 +52,11 @@ public final class PairActivity extends Activity {
             v.setPadding(dp(21)+i.left,i.top+dp(14),dp(21)+i.right,i.bottom+dp(24));return in;});
         form=new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL); scroll.addView(form,-1,-2);
         note("CYBERSENTINEL    /    ENGLISH",12,GOLD).setLetterSpacing(.1f);
-        note("Live SIM test",27,FG).setTypeface(null,Typeface.BOLD);
+        note("Live SIM scam detection",27,FG).setTypeface(null,Typeface.BOLD);
         note("Checks one call until you stop, leave the screen or hang up. Get everyone’s permission first. The test saves text on this phone and discards audio.",15,FG);
         action("View saved transcript",FG,v->open(true));
         status=note("",17,MINT);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        test=action("Open test during a call",MINT,v->open(false));
+        test=action("Open live check during a call",MINT,v->openCall());
         note("Optional call reminders use Phone and Notifications to show a shortcut when you dial or answer. No numbers are read. You still confirm each call.",15,FG);
         reminders=action("",FG,v->toggleReminders());
         note("Pairing grants broad debugging access. Use trusted Wi-Fi. This test connects only to this phone. Turn Wireless debugging off and forget the pairing when done.",15,GOLD);
@@ -67,11 +68,20 @@ public final class PairActivity extends Activity {
         connect=number("Connection port",false);
         note("2   Tap Pair device with pairing code. Enter the new port in the dialog and its code here. Keep the dialog open.",15,FG);
         pairing=number("Pairing port",false);code=number("Six-digit code",true);
+        remember=new CheckBox(this);
+        remember.setText("Remember this phone’s debugging pairing for up to 30 days");
+        remember.setTextColor(FG);
+        remember.setTextSize(15);
+        remember.setFilterTouchesWhenObscured(true);
+        remember.setChecked(new RememberedPairing(this).exists());
+        form.addView(remember,-1,-2);
         pairButton=action("Pair on this phone",GOLD,v->run(true));
         connectButton=action("Check connection",MINT,v->run(false));
-        action("Disconnect",FG,v->{ if(!busy){clear();worker.execute(()->{PhoneLink.disconnectHere();update("Disconnected. Forget the pairing in Settings.");});} });
-        note("3   Leave split screen. Once connected, tap the call reminder or open the test here. Reuse the connection for later calls while it stays active. If the app process restarts, pair again.",15,FG);
-        setContentView(scroll); update(PhoneLink.ready()?"Connected to this phone":"No active test");
+        disconnect=action("Disconnect and forget pairing",FG,v->forget());
+        note("3   Leave split screen. Once the SIM call connects, tap the reminder or open the live check here. Confirm consent for each call. If the connection port changes, enter the new port and tap Check connection.",15,FG);
+        setContentView(scroll);
+        update(PhoneLink.ready() ? "Connected to this phone" :
+            PhoneLink.canReconnect(this) ? "Pairing available. Open a live check to reconnect." : "No active test");
     }
     private void refreshReminders(){
         boolean enabled=CallReminder.enabled(this);
@@ -101,11 +111,34 @@ public final class PairActivity extends Activity {
     }
     private void clear(){code.setText("");pairing.setText("");}
     private void update(String text){
-        runOnUiThread(()->{
-            if(isDestroyed())return;
-            status.setText(text);test.setEnabled(!busy && PhoneLink.ready());test.setAlpha(test.isEnabled()?1f:.45f);
-            pairButton.setEnabled(!busy && !PhoneLink.ready());connectButton.setEnabled(!busy && PhoneLink.paired());
-            if(!busy && !"No active test".equals(text)) Toast.makeText(this,text,Toast.LENGTH_LONG).show();
+        status.setText(text);
+        boolean canReconnect=PhoneLink.canReconnect(this);
+        test.setEnabled(!busy && canReconnect);
+        test.setAlpha(test.isEnabled()?1f:.45f);
+        pairButton.setEnabled(!busy && !PhoneLink.ready());
+        connectButton.setEnabled(!busy && canReconnect);
+        disconnect.setEnabled(!busy && canReconnect);
+        remember.setEnabled(!busy);
+    }
+    private void forget(){
+        clear();
+        busy=true;
+        update("Disconnecting…");
+        worker.execute(()->{
+            String result;
+            try {
+                PhoneLink.forgetHere(getApplicationContext());
+                result="Disconnected. Also forget CyberSentinel-local-test in Wireless debugging settings.";
+            } catch(Exception e) {
+                result="Disconnected. Remove CyberSentinel-local-test in Wireless debugging settings.";
+            }
+            String message=result;
+            runOnUiThread(()->{
+                if(isDestroyed() || isFinishing())return;
+                remember.setChecked(new RememberedPairing(this).exists());
+                busy=false;
+                update(message);
+            });
         });
     }
     private int port(EditText t){
@@ -116,25 +149,54 @@ public final class PairActivity extends Activity {
         String pin=code.getText().toString();int a=port(pairing),b=port(connect);
         if(pair && (!PhoneLink.validPort(a)||!pin.matches("[0-9]{6}"))){update("Enter the pairing port and six digits.");return;}
         if(!PhoneLink.validPort(b)||b==a){update("Enter the separate connection port from Wireless debugging.");return;}
+        checkConnection(pair,a,pin,b,false);
+    }
+    private void openCall(){
+        if(busy)return;
+        if(PhoneLink.ready()){open(false);return;}
+        if(!PhoneLink.canReconnect(this)){
+            update("Pair first to check this call.");
+            return;
+        }
+        checkConnection(false,0,"",port(connect),true);
+    }
+    private void checkConnection(boolean pair,int pairingPort,String pin,int requestedPort,boolean openWhenReady){
+        openAfterCheck=openWhenReady;
+        boolean savePairing=remember.isChecked();
         clear();busy=true;update(pair?"Pairing…":"Checking this phone…");
         worker.execute(()->{
+            android.content.Context context=getApplicationContext();
+            int tryPort=requestedPort;
             String result;
             try{
-                if(pair)PhoneLink.pairHere(a,pin);
-                PhoneLink.connectHere(getApplicationContext(),b);
-                result="Ready for one agreed test call";
-            } catch(Throwable e){
-                PhoneLink.disconnectHere();
-                result=PhoneLink.paired()?"Check the connection port and try again.":"Pairing failed. Get a new code and check both ports.";
-                result+=" ("+e.getClass().getSimpleName()+")";
+                if(pair) {
+                    PhoneLink.pairHere(pairingPort,pin);
+                } else {
+                    int savedPort=PhoneLink.restorePort(context);
+                    if(!PhoneLink.validPort(tryPort))tryPort=savedPort;
+                }
+                PhoneLink.connectHere(context,tryPort);
+                try {
+                    PhoneLink.rememberHere(context,savePairing);
+                    result="Ready for one agreed test call";
+                } catch(Exception e) {
+                    result="Connected. Could not update the saved pairing.";
+                }
+            } catch(io.github.muntashirakon.adb.AdbPairingRequiredException e) {
+                result="Android no longer accepts this pairing. Pair again with a new code.";
+            } catch(Exception e){
+                result=PhoneLink.paired() ? "Check that Wireless debugging is on and enter its current connection port."
+                    : pair ? "Pairing failed. Get a new code and check both ports." : "Saved pairing unavailable. Pair again.";
             }
+            int attemptedPort=tryPort;
             final String msg=result;
             runOnUiThread(()->{
                 busy=false;
                 if(isDestroyed() || isFinishing())return;
-                if(openAfterCheck && PhoneLink.ready() && hasWindowFocus()){
-                    open(false);finish();
-                } else update(msg);
+                if(connect.getText().length()==0 && PhoneLink.validPort(attemptedPort))
+                    connect.setText(Integer.toString(attemptedPort));
+                update(msg);
+                if(openAfterCheck && PhoneLink.ready() && hasWindowFocus())open(false);
                 openAfterCheck=false;
             });
         });
@@ -144,15 +206,8 @@ public final class PairActivity extends Activity {
         refreshReminders();
         if(getIntent().getBooleanExtra("fromCall",false)){
             getIntent().removeExtra("fromCall");
-            if(PhoneLink.ready()){open(false);finish();return;}
-            int port=PhoneLink.reconnectPort();
-            if(PhoneLink.validPort(port)){
-                connect.setText(Integer.toString(port));
-                openAfterCheck=true;
-                run(false);
-                return;
-            }
-            update(PhoneLink.paired() ? "Check the connection port to reconnect." : "Pair first to check this call.");
+            openCall();
+            return;
         }
         if(test!=null && !busy && test.isEnabled() && !PhoneLink.ready())update("Connection ended. Check Wireless debugging.");
     }

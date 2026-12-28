@@ -179,6 +179,7 @@ public final class TestScreen extends Activity {
         super.onWindowFocusChanged(f); if (!f && running) finishTest("Test stopped");
     }
     @Override protected void onDestroy(){ if(speech!=null)speech.close();super.onDestroy(); }
+    boolean isChecking(){return running;}
     void modelReady(){
         if(finished || isDestroyed())return;
         state.setText("English ready  ·  Caller only");

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.2/CyberSentinel-OnPhone.apk"><strong>Download OnPhone 2 APK · Live SIM test</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk"><strong>Download OnPhone 3 APK · Live SIM scam detection</strong></a> &nbsp;·&nbsp;
   <a href="#test-a-live-sim-call">Live SIM setup</a> &nbsp;·&nbsp;
   <a href="#choose-your-apk">APKs</a> &nbsp;·&nbsp;
   <a href="#try-a-check">Try a check</a> &nbsp;·&nbsp;
@@ -23,21 +23,21 @@
 
 ## Test a live SIM call
 
-**[Download CyberSentinel-OnPhone.apk](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.2/CyberSentinel-OnPhone.apk)** · Android 12+ · ARM64 · 180 MiB · [Prerelease notes and checksum](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-onphone.2)
+**[Download CyberSentinel-OnPhone.apk](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk)** · Android 12+ · ARM64 · 180 MiB · [Prerelease notes and checksum](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-onphone.3)
 
-**Install OnPhone 2 for live SIM calls.** Standard, Connected and Guard don’t transcribe SIM calls. OnPhone includes the offline English speech model and has no fixed session timer. Call reminders are automatic once enabled. **You still need to start each check and keep the transcript visible.**
+OnPhone 3 checks what the caller says during a SIM call. English transcription and scam detection run on the phone without Shizuku or a Gemini API key. Android Wireless debugging gives the app access to caller audio on compatible phones.
 
-1. **Install or update.** Open the APK on your phone. Choose **Update** if you already have the matching OnPhone build. Uninstalling erases saved transcripts. Finish or skip the tour, then open **Home → Live SIM test**.
+1. **Install or update.** Open the APK on your phone. Choose **Update** if you already have the matching OnPhone build. Uninstalling erases saved transcripts. Finish or skip the tour, then open **Home → Live SIM scam detection**.
 2. **Enable reminders** if you want a shortcut when you dial or answer. Tap **Enable call reminders** and allow Phone and Notifications. You can also start manually without these permissions.
-3. **Pair on trusted Wi-Fi.** Open **Developer options → Wireless debugging** in Settings beside CyberSentinel in split screen. Turn on Wireless debugging. Enter the **connection port** shown on the main settings page. Tap **Pair device with pairing code**. Keep the dialog open, enter its separate **pairing port** and six-digit code in CyberSentinel, then tap **Pair on this phone**. Pairing grants broad debugging access. Keep the code private.
-4. **Start a check.** Once **Ready for one agreed test call** appears, leave split screen. On a connected SIM call, tap the reminder or **Open test during a call**. Get everyone’s agreement to transcription and saving text. Check the consent box and tap **Start for this call**. Wait for **Listening**.
+3. **Pair on trusted Wi-Fi.** Open **Developer options → Wireless debugging** beside CyberSentinel in split screen. Enter the **connection port** shown on the main Wireless debugging screen. Tap **Pair device with pairing code**. Keep the dialog open and enter its separate **pairing port** and six-digit code in CyberSentinel. Select **Remember this phone’s debugging pairing for up to 30 days** if you want to reuse it after the app restarts. Tap **Pair on this phone**. Pairing grants broad debugging access. Keep the code private.
+4. **Start a check.** Once **Ready for one agreed test call** appears, leave split screen. On a connected SIM call, tap the reminder or **Open live check during a call**. Get everyone’s agreement to transcription and saving text. Check the consent box and tap **Start for this call**. Wait for **Listening** and keep the transcript visible and unlocked.
 5. **Try a fictional example.** Ask the other person to say “Your bank account will be blocked. Tell me your one-time password immediately.” Pause and look for a transcript and **Possible scam** warning. Never use real codes. The app can miss scams even when no warning appears.
 
-**For the next call**, reuse the active pairing and confirm consent again. If the connection drops, check Wireless debugging and enter its current connection port, then tap **Check connection**. Pair again if Android restarted the app process. Leaving the transcript, locking the phone or hanging up ends detection.
+**For the next call**, confirm consent again. Tapping the reminder can reconnect using your saved pairing and last working port. If the port changed, enter the current connection port and tap **Check connection**. Leaving the transcript, locking the phone or hanging up ends detection.
 
-**After testing**, tap **Disconnect**, forget **CyberSentinel-local-test** in Settings and turn off Wireless debugging.
+**After testing**, tap **Disconnect and forget pairing**, forget **CyberSentinel-local-test** in Android’s Wireless debugging settings and turn Wireless debugging off.
 
-An Android 16 emulator ran a session for 64 seconds and reused pairing across two simulated calls in a separate test. Live caller speech on a physical SIM call with this standalone build remains unverified. See the [setup guide and test results](app/src/onPhone/README.md).
+An Android 16 emulator verified restoration and deletion of saved pairing, the consent gate and refusal to start while idle. A fresh Wireless debugging connection and caller speech on a physical SIM call remain unverified with OnPhone 3. See the [setup guide and test results](app/src/onPhone/README.md).
 
 ## Choose your APK
 
@@ -45,7 +45,7 @@ All three APKs target **Android 12 or newer** with a **64-bit ARM** processor. S
 
 | Download | Choose it for | Setup |
 | --- | --- | --- |
-| [**OnPhone APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.2/CyberSentinel-OnPhone.apk) | English caller transcription and scam warnings during a consented SIM call | [Pair on the phone and start each test](#test-a-live-sim-call) |
+| [**OnPhone APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk) | English caller transcription and scam warnings during a consented SIM call | [Pair on the phone and start each test](#test-a-live-sim-call) |
 | [**Standard APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-standard-arm64.apk) | Message checks, UPI QR review, practice and manual call help | No runtime permissions required |
 | [**Connected APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-connected-arm64.apk) | All Standard features plus local allow and block rules for eligible incoming numbers | Optional Android call-screening role, then a separate enable switch |
 
@@ -59,7 +59,7 @@ Download the APK on your phone and open it with the Android package installer. T
 <details>
 <summary>Verify the downloads and signing certificates</summary>
 
-For OnPhone, download its [SHA256SUMS.txt](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.2/SHA256SUMS.txt) into the same folder as the APK. Use a separate folder for the other preview checksums.
+For OnPhone, download its [SHA256SUMS.txt](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/SHA256SUMS.txt) into the same folder as the APK. Use a separate folder for the other preview checksums.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt

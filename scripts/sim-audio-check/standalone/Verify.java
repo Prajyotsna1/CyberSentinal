@@ -58,7 +58,52 @@ public class Verify extends Instrumentation {
       if(running.getBoolean(a)||session.get(a)!=null)throw new AssertionError("idle");
       b.putBoolean("idle-refusal",true);
       runOnMainSync(a::finish);
+      verifyRememberedPairing(ctx);
+      b.putBoolean("remembered-pairing-roundtrip-and-delete",true);
     }catch(Throwable e){b.putString("error",e.getClass().getName());b.putString("at",e.getStackTrace()[0].toString());}
     finish(Activity.RESULT_OK,b);
+  }
+
+  private void verifyRememberedPairing(Context ctx) throws Exception {
+    ClassLoader loader=ctx.getClassLoader();
+    String pkg="dev.cybersentinel.transcript.";
+    Class<?> link=loader.loadClass(pkg+"PhoneLink");
+    Class<?> store=loader.loadClass(pkg+"RememberedPairing");
+    Class<?> identity=loader.loadClass(pkg+"RememberedPairing$Identity");
+    Constructor<?> openStore=store.getDeclaredConstructor(Context.class);
+    openStore.setAccessible(true);
+    Object saved=openStore.newInstance(ctx);
+    Method exists=store.getDeclaredMethod("exists");
+    Method save=store.getDeclaredMethod("save",identity);
+    Method generate=link.getDeclaredMethod("newIdentity");
+    Method privateKey=link.getDeclaredMethod("getPrivateKey");
+    Method certificate=link.getDeclaredMethod("getCertificate");
+    Method restore=link.getDeclaredMethod("restorePort",Context.class);
+    Method forget=link.getDeclaredMethod("forgetHere",Context.class);
+    for(Method method : new Method[]{exists,save,generate,privateKey,certificate,restore,forget}) {
+      method.setAccessible(true);
+    }
+    if((boolean)exists.invoke(saved))throw new AssertionError("expected clean test install");
+    Object original=generate.invoke(null);
+    Constructor<?> identityCtor=identity.getDeclaredConstructor(java.security.PrivateKey.class,
+        java.security.cert.X509Certificate.class,int.class);
+    identityCtor.setAccessible(true);
+    save.invoke(saved,identityCtor.newInstance(privateKey.invoke(original),certificate.invoke(original),34789));
+    Field linkInstance=link.getDeclaredField("instance");
+    linkInstance.setAccessible(true);
+    if(linkInstance.get(null)!=null)throw new AssertionError("expected a cold process");
+    try {
+      if((int)restore.invoke(null,ctx)!=34789)throw new AssertionError("port did not survive");
+      Object restored=linkInstance.get(null);
+      if(!privateKey.invoke(original).equals(privateKey.invoke(restored)) ||
+          !certificate.invoke(original).equals(certificate.invoke(restored))) {
+        throw new AssertionError("debugging identity changed");
+      }
+    } finally {
+      forget.invoke(null,ctx);
+    }
+    if((boolean)exists.invoke(saved) || (int)restore.invoke(null,ctx)!=0) {
+      throw new AssertionError("pairing survived deletion");
+    }
   }
 }

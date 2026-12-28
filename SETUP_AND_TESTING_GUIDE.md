@@ -2,9 +2,17 @@
 
 ## Real calls
 
-### Live transcription on one test phone
+### Live SIM scam detection with OnPhone 3
 
-Follow the [on-phone build and pairing guide](app/src/onPhone/README.md) for a short, consented English SIM call test. This experimental APK includes the speech model, local scam detector and encrypted transcript viewer. Pairing gives the app broad debugging access. Use a trusted test phone, then disconnect and forget the pairing. The [device test report](scripts/sim-audio-check/README.md) distinguishes the USB-launched live call from the standalone emulator test.
+[Download the OnPhone 3 APK](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk) for an Android 12+ ARM64 phone. English speech and scam checks run on the phone without Shizuku or a Gemini API key. The test uses Android Wireless debugging for caller audio.
+
+1. Install the APK or update a matching OnPhone installation to keep saved transcripts. Go to **Home → Live SIM scam detection**. Enable call reminders if you want a shortcut when you dial or answer.
+2. Follow the [Wireless debugging pairing steps](app/src/onPhone/README.md#onphone-3-setup) on trusted Wi-Fi. Pairing grants broad debugging access. Select **Remember this phone’s debugging pairing for up to 30 days** to reuse your pairing after the app restarts.
+3. Once a SIM call connects, open the live check. Get everyone’s agreement to transcription and saving text, then tap **Start for this call**. Wait for **Listening** and keep the live screen open. Ask the caller to use fictional English phrases and pause between sentences.
+4. If a reminder opens setup, check that Wireless debugging is on. Enter the current connection port and tap **Check connection**. If Android revoked or expired the pairing, pair again with a new code.
+5. When finished, tap **Disconnect and forget pairing**, remove **CyberSentinel-local-test** from Android’s paired devices and turn Wireless debugging off.
+
+See the [OnPhone 3 test coverage](app/src/onPhone/README.md#test-coverage) and [release checksum](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-onphone.3). The earlier [device test report](scripts/sim-audio-check/README.md) distinguishes a USB-launched live call from the standalone emulator test.
 
 ### Other test builds
 

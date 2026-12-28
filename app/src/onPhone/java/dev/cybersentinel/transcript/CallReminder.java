@@ -37,17 +37,19 @@ public final class CallReminder extends BroadcastReceiver {
             cancel(context);
             return;
         }
-        if (TestMessages.screen != null) return;
+        if (TestMessages.screen != null && TestMessages.screen.isChecking()) return;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel(CHANNEL, "SIM call reminders", NotificationManager.IMPORTANCE_HIGH));
         boolean ready = PhoneLink.ready();
+        boolean canReconnect = PhoneLink.canReconnect(context);
         Intent open = new Intent(context, PairActivity.class).putExtra("fromCall", true);
         PendingIntent tap = PendingIntent.getActivity(context, ID, open,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification = new Notification.Builder(context, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(ready ? "Check this call for scams?" : "Live SIM check needs setup")
-            .setContentText(ready ? "Tap to confirm consent after the call connects." : "Tap to check pairing. No audio is being analyzed.")
+            .setContentTitle(canReconnect ? "Check this call for scams?" : "Live SIM check needs setup")
+            .setContentText(ready ? "Tap to confirm consent after the call connects." :
+                canReconnect ? "Tap to reconnect and confirm consent." : "Tap to pair this phone.")
             .setVisibility(Notification.VISIBILITY_SECRET)
             .setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(tap).build();
         try { manager.notify(ID, notification); } catch (SecurityException ignored) { /* Permission revoked. */ }
