@@ -25,7 +25,7 @@ internal class TestVoice(private val assets: AssetManager) : JavaAudioDeviceModu
 
     fun say(file: String) {
         val source = if (file == "near-repeat.wav") InstrumentationRegistry.getInstrumentation().context.assets else assets
-        val clip = source.open(file).use(AudioFile::read)
+        val clip = source.open(if (file == "near-repeat.wav") file else "exercise/$file").use(AudioFile::read)
         synchronized(this) {
             data.fill(0)
             data = clip.data.copyOf(clip.count)

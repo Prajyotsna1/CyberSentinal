@@ -181,6 +181,14 @@ internal val AppStrings.callHelp: CallHelp
     get() {
         val help = defaultCallHelp
         if (com.example.scamcallmonitor.BuildConfig.FLAVOR != "guard") return help
+        if (com.example.scamcallmonitor.BuildConfig.APPLICATION_ID == "dev.cybersentinel.transcript") {
+            return help.copy(note = when (this) {
+                AppStrings.HI -> "कॉलर ने क्या माँगा, यह यहाँ जाँचें। कॉल की आवाज़ जाँचने के लिए होम पर Live SIM scam detection खोलें।"
+                AppStrings.MR -> "कॉलरने काय मागितले ते इथे तपासा. कॉलचा आवाज तपासण्यासाठी होमवर Live SIM scam detection उघडा."
+                AppStrings.HINGLISH -> "Caller ne kya maanga, yahan check karein. Caller ki awaaz check karne ke liye Home par Live SIM scam detection kholein."
+                else -> "Check what the caller asked for here. Open Live SIM scam detection on Home to check the caller’s speech."
+            })
+        }
         return help.copy(note = when (this) {
             AppStrings.HI -> "सीधी सिम कॉल की आवाज़ की जाँच नहीं होती। आपसे क्या माँगा गया, यह खुद जाँचें।"
             AppStrings.MR -> "थेट सिम कॉलचा आवाज तपासला जात नाही. तुमच्याकडे काय मागितले ते तपासा."

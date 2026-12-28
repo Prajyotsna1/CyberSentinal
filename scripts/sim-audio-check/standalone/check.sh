@@ -28,10 +28,14 @@ javac --release 17 -classpath "$sdk" -d "$work" Verify.java
 "$tools/aapt2" link -I "$sdk" --manifest AndroidManifest.xml -o "$work/verify.apk"
 (cd "$work" && zip -q verify.apk classes.dex)
 "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android "$work/verify.apk"
-device install -t --no-incremental "$work/verify.apk"
+device install -t --no-streaming --no-incremental "$work/verify.apk"
 installed=true
 result="$(device shell am instrument -w dev.cybersentinel.test/.Verify)"
 printf '%s\n' "$result"
 for test in model-and-consent-gate idle-refusal encrypted-roundtrip-and-delete encrypted-pages-and-upgrade duration-display remembered-pairing-roundtrip-and-delete; do
     grep -q "INSTRUMENTATION_RESULT: $test=true" <<<"$result"
 done
+version="$(device shell dumpsys package dev.cybersentinel.transcript | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -n 1)"
+if (( version >= 59 )); then
+    grep -q "INSTRUMENTATION_RESULT: combined-components-and-pilot-screens=true" <<<"$result"
+fi

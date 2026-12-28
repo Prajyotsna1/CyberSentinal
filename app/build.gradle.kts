@@ -13,7 +13,7 @@ plugins {
 val accountSandbox = providers.gradleProperty("accountSandbox").orNull == "true"
 val deviceCalls = providers.gradleProperty("deviceCalls").orNull == "true"
 val pilotLan = providers.gradleProperty("pilotLan").orNull == "true"
-// A local, opt-in Standard build. Keep pairing and the test files out of every shipping variant.
+// Opt-in combined Guard and Pilot build with the local SIM audio path.
 val onPhoneTest = providers.gradleProperty("onPhoneTest").orNull == "true"
 require(!onPhoneTest || (!deviceCalls && !accountSandbox))
 if (onPhoneTest) layout.buildDirectory.set(layout.projectDirectory.dir("build/onPhone"))
@@ -21,7 +21,7 @@ require(!pilotLan || deviceCalls) { "Use -PdeviceCalls=true for a LAN Pilot" }
 require(!deviceCalls || !accountSandbox) { "Use separate builds for device calls and account tests" }
 val callPreviews = listOf("phone", "pilot")
 androidComponents.beforeVariants { variant ->
-    if ((onPhoneTest && variant.name != "standardDebug") ||
+    if ((onPhoneTest && variant.name != "guardDebug") ||
         (variant.flavorName in callPreviews && variant.buildType != "debug") ||
         (deviceCalls && variant.flavorName !in callPreviews)) {
         variant.enable = false
@@ -81,12 +81,6 @@ android {
         create("standard") {
             dimension = "track"
             isDefault = true
-            if (onPhoneTest) {
-                // Signed in-place update of the consenting test viewer, retaining its encrypted file.
-                applicationId = "dev.cybersentinel.transcript"
-                versionCode = 58
-                versionNameSuffix = "-onphone.3"
-            }
         }
         create("connected") {
             dimension = "track"
@@ -95,8 +89,16 @@ android {
         }
         create("guard") {
             dimension = "track"
-            applicationIdSuffix = ".guard"
-            versionName = "1.31.0-guard"
+            if (onPhoneTest) {
+                applicationId = "dev.cybersentinel.transcript"
+                versionCode = 59
+                versionName = "1.31.0-onphone.4"
+                buildConfigField("boolean", "DESKTOP_PAIRING", "false")
+                externalNativeBuild.cmake.arguments += "-DCS_PILOT_LOG_PRIVACY=ON"
+            } else {
+                applicationIdSuffix = ".guard"
+                versionName = "1.31.0-guard"
+            }
         }
         create("lab") {
             dimension = "track"
@@ -142,11 +144,13 @@ android {
 
     if (onPhoneTest) {
         val inputsDir = rootProject.file("out/onphone/assets")
-        sourceSets.getByName("standard").apply {
+        sourceSets.getByName("debug").manifest.srcFile("src/pilotDevice/AndroidManifest.xml")
+        sourceSets.maybeCreate("guardDebug").apply {
             manifest.srcFile("src/onPhone/AndroidManifest.xml")
             java.directories.add("src/onPhone/java")
-            kotlin.directories.addAll(listOf("src/onPhone/kotlin", "src/sharedLive/java", "src/sharedStream/java"))
-            assets.directories.add(inputsDir.absolutePath)
+            kotlin.directories.add("src/onPhone/kotlin")
+            res.directories.add("src/onPhone/res")
+            assets.directories.addAll(listOf(inputsDir.absolutePath, "src/lab/assets"))
         }
         buildTypes.getByName("debug").isDebuggable = false
         androidResources.noCompress += "bin"
@@ -175,16 +179,25 @@ android {
         tasks.named("preBuild") { dependsOn(verifyCallAssets) }
     }
     // Only Lab observes calls to interrupt simulations.
-    for (track in listOf("standard", "connected", "guard") + callPreviews) {
+    for (track in listOf("standard", "connected", "guard").filterNot { onPhoneTest && it == "guard" } + callPreviews) {
         sourceSets.getByName(track).kotlin.directories.add("src/offlineUi/java")
     }
     for (track in callPreviews) {
-        sourceSets.getByName(track).kotlin.directories.add("src/callPreview/java")
+        sourceSets.getByName(track).kotlin.directories.addAll(listOf("src/callPreview/java", "src/$track/preview"))
     }
     val packagePath = "com/example/scamcallmonitor"
     sourceSets.getByName("guard").kotlin.directories.addAll(listOf(
         "src/connected/java/$packagePath/screening", "src/connected/java/$packagePath/ui/settings",
         "src/phoneDevice/java", "src/sharedLive/java"))
+    if (onPhoneTest) {
+        sourceSets.getByName("guard").kotlin.directories.addAll(listOf(
+            "src/pilot/java", "src/pilotDevice/java", "src/phone/java",
+            "src/lab/java/$packagePath/lab", "src/lab/java/$packagePath/state"))
+        sourceSets.maybeCreate("testGuard").kotlin.directories.addAll(listOf(
+            "src/testPilot/java", "src/testPhone/java", "src/testLab/java", "src/pilotDeviceUnitTest/java"))
+    } else {
+        sourceSets.getByName("guard").kotlin.directories.add("src/guard/standalone")
+    }
     for (track in listOf("guard", "phone")) {
         sourceSets.getByName(track).kotlin.directories.add("src/phoneCore/java")
     }
@@ -196,7 +209,7 @@ android {
         "src/sharedLiveTest/java"))
     if (deviceCalls) {
         sourceSets.getByName("phone").kotlin.directories.add("src/phoneDevice/standalone")
-        sourceSets.getByName("pilot").kotlin.directories.add("src/sharedLive/java")
+        sourceSets.getByName("pilot").kotlin.directories.addAll(listOf("src/sharedLive/java", "src/pilotDevice/standalone"))
         sourceSets.maybeCreate("testPilot").kotlin.directories.add("src/sharedLiveTest/java")
         sourceSets.maybeCreate("testPilot").kotlin.directories.add("src/pilotDeviceUnitTest/java")
         for (track in callPreviews) {
@@ -250,7 +263,7 @@ android {
         sourceSets.maybeCreate("androidTestPilot").kotlin.directories.add("src/pilotShadowAndroidTest/java")
     }
     // Reuse the four synthetic WAVs, without compiling any Lab classes.
-    sourceSets.getByName("pilot").assets.directories.add("src/lab/assets/exercise")
+    sourceSets.getByName("pilot").assets.directories.add("src/lab/assets")
 
     // Only the instrumentation APK sees the same synthetic contrasts as the JVM runner.
     sourceSets.getByName("androidTest").assets.directories.add("src/test/resources/build53/messages")
@@ -380,18 +393,19 @@ providers.gradleProperty("indicModels").orNull?.let { directory ->
 
 dependencies {
     if (onPhoneTest) {
-        add("standardImplementation", "com.github.MuntashirAkon:libadb-android:3.1.1")
-        add("standardImplementation", "org.conscrypt:conscrypt-android:2.5.3")
-        add("standardImplementation", "org.bouncycastle:bcprov-jdk15to18:1.81")
+        add("guardImplementation", "com.github.MuntashirAkon:libadb-android:3.1.1")
+        add("guardImplementation", "org.conscrypt:conscrypt-android:2.5.3")
+        add("guardImplementation", "org.bouncycastle:bcprov-jdk15to18:1.81")
     }
-    if (deviceCalls) {
-        add("pilotImplementation", "com.journeyapps:zxing-android-embedded:4.3.0")
-        add("pilotImplementation", "com.squareup.okhttp3:okhttp:5.1.0")
-        add("pilotImplementation", "com.squareup.okhttp3:okhttp-tls:5.1.0") {
+    if (deviceCalls || onPhoneTest) {
+        val calls = if (onPhoneTest) "guardImplementation" else "pilotImplementation"
+        add(calls, "com.journeyapps:zxing-android-embedded:4.3.0")
+        if (deviceCalls) add(calls, "com.squareup.okhttp3:okhttp:5.1.0")
+        add(calls, "com.squareup.okhttp3:okhttp-tls:5.1.0") {
             exclude(group = "com.squareup.okhttp3", module = "okhttp-jvm")
         }
-        add("pilotImplementation", "androidx.core:core-telecom:1.1.0")
-        add("pilotImplementation", "io.github.webrtc-sdk:android:150.7871.10")
+        add(calls, "androidx.core:core-telecom:1.1.0")
+        add(calls, "io.github.webrtc-sdk:android:150.7871.10")
     }
     add("guardImplementation", "com.squareup.okhttp3:okhttp:5.1.0")
     ocrArtifact(libs.tesseract)

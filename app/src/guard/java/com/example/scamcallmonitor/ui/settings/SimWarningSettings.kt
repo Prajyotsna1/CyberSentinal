@@ -52,14 +52,14 @@ internal fun SimWarningSettings(controlsReady: Boolean, compact: Boolean = false
         Text(title, style = MaterialTheme.typography.titleLarge)
         Text(status, style = MaterialTheme.typography.titleSmall, color = if (ready) CsColors.Safe else CsColors.TextSecondary)
         if (!supported) return@Column
-        Text(t("Guard warns you if a payment, authenticator or remote support app opens during a SIM call. No need to open Guard. An alert alone doesn’t prove fraud.",
-            "सिम कॉल में भुगतान, ऑथेंटिकेटर या रिमोट सपोर्ट ऐप खुले तो चेतावनी मिलती है। Guard खोलना नहीं पड़ता। चेतावनी धोखे का सबूत नहीं है।",
-            "सिम कॉलवर पेमेंट, ऑथेंटिकेटर किंवा रिमोट सपोर्ट ॲप उघडल्यास सूचना मिळते. Guard उघडण्याची गरज नाही. सूचना म्हणजे फसवणुकीचा पुरावा नाही.",
-            "SIM call par payment, authenticator ya remote support app khulne par alert milega. Guard kholna nahin padta. Alert se fraud prove nahin hota."))
-        Text(t("Usage access can reveal your app history. Guard asks only about the apps below during a single connected call. It can’t hear the call or read screens or codes. It saves and sends none of these events.",
-            "उपयोग का ऐक्सेस ऐप का इतिहास दिखा सकता है। Guard सिर्फ़ एक जुड़ी कॉल के दौरान नीचे के ऐप खुलने की जानकारी माँगता है। यह कॉल, स्क्रीन या कोड नहीं पढ़ता। यह जानकारी न सहेजी जाती है, न भेजी जाती है।",
-            "वापराच्या ॲक्सेसमुळे ॲपचा इतिहास दिसू शकतो. Guard एकच कॉल जोडलेला असताना खालील ॲप उघडल्याची माहिती मागते. कॉल ऐकत नाही, स्क्रीन किंवा कोड वाचत नाही. माहिती साठवत किंवा पाठवत नाही.",
-            "Usage access se app history dikh sakti hai. Guard ek connected call par sirf neeche ke apps khulne ki jaankari maangta hai. Call nahin sunta, screen ya code nahin padhta. Ye jaankari save ya send nahin hoti."),
+        Text(t("When a payment, authenticator or remote support app opens during a SIM call, you can get a warning even with CyberSentinel closed. An alert alone doesn’t prove fraud.",
+            "सिम कॉल में भुगतान, ऑथेंटिकेटर या रिमोट सपोर्ट ऐप खुले तो CyberSentinel बंद होने पर भी चेतावनी मिल सकती है। चेतावनी धोखे का सबूत नहीं है।",
+            "सिम कॉलवर पेमेंट, ऑथेंटिकेटर किंवा रिमोट सपोर्ट ॲप उघडल्यास CyberSentinel बंद असतानाही सूचना मिळू शकते. सूचना म्हणजे फसवणुकीचा पुरावा नाही.",
+            "SIM call par payment, authenticator ya remote support app khulne par CyberSentinel band hone par bhi alert mil sakta hai. Alert se fraud prove nahin hota."))
+        Text(t("Usage access can reveal your app history. During one connected call, app warnings check openings of the apps below. They use no call audio, screen contents or codes and don’t save or send these events.",
+            "उपयोग का ऐक्सेस ऐप का इतिहास दिखा सकता है। ऐप चेतावनी एक जुड़ी कॉल के दौरान नीचे दिए ऐप खुलने की जाँच करती है। इसमें कॉल की आवाज़, स्क्रीन या कोड का इस्तेमाल नहीं होता और जानकारी सहेजी या भेजी नहीं जाती।",
+            "वापराच्या ॲक्सेसमुळे ॲपचा इतिहास दिसू शकतो. ॲप सूचना एक कॉल जोडलेला असताना खालील ॲप उघडले का ते तपासतात. कॉलचा आवाज, स्क्रीन किंवा कोड वापरले जात नाहीत आणि ही माहिती साठवली किंवा पाठवली जात नाही.",
+            "Usage access se app history dikh sakti hai. App warnings ek connected call par neeche ke apps khulne par check karti hain. Call audio, screen ya code use nahin hote aur ye events save ya send nahin hote."),
             style = MaterialTheme.typography.bodyMedium, color = CsColors.TextSecondary)
         Text("Google Pay · PhonePe · Paytm · BHIM · YONO SBI · iMobile · Axis Mobile · AnyDesk · TeamViewer QuickSupport / Host · Google / Microsoft Authenticator",
             style = MaterialTheme.typography.bodySmall, color = CsColors.TextSecondary)

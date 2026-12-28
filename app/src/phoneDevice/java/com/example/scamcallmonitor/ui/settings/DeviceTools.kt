@@ -47,10 +47,10 @@ internal fun DeviceTools(guard: Boolean = false) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (guard) {
                 Text(strings.copyFor("SIM call controls", "सिम कॉल नियंत्रण", "सिम कॉल नियंत्रण", "SIM call controls"), style = MaterialTheme.typography.titleLarge)
-                Text(strings.copyFor("As your default phone, Guard replaces your call screen and warns automatically if carrier verification fails. It can’t hear SIM calls.",
-                    "डिफ़ॉल्ट फ़ोन बनने पर Guard आपकी कॉल स्क्रीन बदलता है और नेटवर्क सत्यापन विफल होने पर चेतावनी देता है। यह सिम कॉल नहीं सुन सकता।",
-                    "डीफॉल्ट फोन म्हणून Guard कॉल स्क्रीन बदलते आणि नेटवर्क पडताळणी अयशस्वी झाल्यास सूचना देते. ते सिम कॉल ऐकू शकत नाही.",
-                    "Default phone banne par Guard call screen badlega aur carrier verification fail hone par alert dega. SIM call sun nahin sakta."))
+                Text(strings.copyFor("As your default phone, CyberSentinel handles your call screen and warns if carrier verification fails.",
+                    "डिफ़ॉल्ट फ़ोन बनने पर CyberSentinel आपकी कॉल स्क्रीन संभालता है और नेटवर्क सत्यापन विफल होने पर चेतावनी देता है।",
+                    "डीफॉल्ट फोन म्हणून CyberSentinel कॉल स्क्रीन हाताळते आणि नेटवर्क पडताळणी अयशस्वी झाल्यास सूचना देते.",
+                    "Default phone banne par CyberSentinel call screen sambhalega aur carrier verification fail hone par alert dega."))
             } else {
                 Text(strings.copyFor("Device test · Real calls", "डिवाइस परीक्षण · असली कॉल", "फोन चाचणी · खरे कॉल", "Device test · Asli calls"), style = MaterialTheme.typography.titleLarge)
                 Text(strings.copyFor("Selecting this test app as your default phone replaces incoming and ongoing call controls. Use a test phone only. Call audio is unavailable.",

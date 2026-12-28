@@ -23,11 +23,11 @@ internal class FixtureCall(scope: CoroutineScope) {
     private var whisper = false
 
     private fun read(file: String): Samples =
-        ScamCallApplication.instance.assets.open(file).use(AudioFile::read)
+        ScamCallApplication.instance.assets.open("exercise/$file").use(AudioFile::read)
 
     private fun transcribe(file: String): String {
         val app = ScamCallApplication.instance
-        return app.assets.open(file).use {
+        return app.assets.open("exercise/$file").use {
             val draft = app.speech.read(it, "en")
             require(!draft.incomplete)
             draft.reviewedText()

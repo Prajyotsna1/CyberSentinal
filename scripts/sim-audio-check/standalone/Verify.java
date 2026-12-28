@@ -1,6 +1,7 @@
 package dev.cybersentinel.test;
 import android.app.*;
 import android.content.*;
+import android.content.pm.*;
 import android.media.*;
 import android.os.*;
 import java.lang.reflect.*;
@@ -60,8 +61,42 @@ public class Verify extends Instrumentation {
       runOnMainSync(a::finish);
       verifyRememberedPairing(ctx);
       b.putBoolean("remembered-pairing-roundtrip-and-delete",true);
+      if(ctx.getPackageManager().getPackageInfo(ctx.getPackageName(),0).getLongVersionCode()>=59) {
+        verifyCombinedApp(ctx);
+        b.putBoolean("combined-components-and-pilot-screens",true);
+      }
     }catch(Throwable e){b.putString("error",e.getClass().getName());b.putString("at",e.getStackTrace()[0].toString());}
     finish(Activity.RESULT_OK,b);
+  }
+
+  private void verifyCombinedApp(Context ctx) throws Exception {
+    String app="com.example.scamcallmonitor.";
+    PackageManager pm=ctx.getPackageManager();
+    for(String[] service : new String[][]{
+        {"screening.IncomingScreeningService","android.permission.BIND_SCREENING_SERVICE"},
+        {"phone.PhoneService","android.permission.BIND_INCALL_SERVICE"}
+    }) {
+      ServiceInfo info=pm.getServiceInfo(new ComponentName(ctx,app+service[0]),0);
+      if(!info.exported || !service[1].equals(info.permission))throw new AssertionError(service[0]);
+    }
+    ServiceInfo peer=pm.getServiceInfo(new ComponentName(ctx,app+"pilot.PeerService"),0);
+    if(peer.exported || (peer.getForegroundServiceType() & ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)==0) {
+      throw new AssertionError("Pilot service");
+    }
+    for(String activity : new String[]{"pilot.PeerActivity","pilot.SpeakerActivity"}) {
+      ComponentName component=new ComponentName(ctx,app+activity);
+      if(pm.getActivityInfo(component,0).exported)throw new AssertionError(activity);
+      Activity screen=startActivitySync(new Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+      waitForIdleSync();
+      if(screen.isFinishing())throw new AssertionError(activity);
+      runOnMainSync(screen::finish);
+      waitForIdleSync();
+    }
+    for(String asset : new String[]{"tiny.bin","scrcpy-server","exercise/demand.wav"}) {
+      try(InputStream source=ctx.getAssets().open(asset)){
+        if(source.read()<0)throw new AssertionError(asset);
+      }
+    }
   }
 
   private void verifyRememberedPairing(Context ctx) throws Exception {

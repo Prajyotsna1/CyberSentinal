@@ -42,7 +42,10 @@ internal suspend fun localReadiness(context: Context, config: Connection?, targe
         val rulesPermit = config == null || runCatching {
             ScreeningStore(context).update().permitAnalysis(config.number, target)
         }.getOrDefault(false)
-        val model = runCatching { ScamCallApplication.instance.speech.current() }.getOrNull()
+        val model = runCatching {
+            val speech = ScamCallApplication.instance.speech
+            if (speech.included(SpeechModel.Tiny)) SpeechModel.Tiny else speech.current()
+        }.getOrNull()
         val grants = listOf(android.Manifest.permission.CALL_PHONE, android.Manifest.permission.READ_PHONE_STATE)
             .all { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
         GatewayReadiness(config != null, phone, alerts, model, rulesPermit, grants)

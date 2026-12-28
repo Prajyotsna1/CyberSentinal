@@ -33,7 +33,7 @@ class PeerDeviceTest {
     @Test fun syntheticCallDetectsOnlyAfterCalibration() {
         if (mode != "consent") return
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
-        val near = assets.open("near.wav").use(AudioFile::read)
+        val near = assets.open("exercise/near.wav").use(AudioFile::read)
         runBlocking(Dispatchers.Main) {
             var matches = 0
             var retries = 0
@@ -43,7 +43,7 @@ class PeerDeviceTest {
                 result = alert
             }
             suspend fun play(name: String) {
-                val remote = assets.open(name).use(AudioFile::read)
+                val remote = assets.open("exercise/$name").use(AudioFile::read)
                 try {
                     for (first in 0 until remote.count step 1600) {
                         val local = ByteBuffer.allocate(3200).order(ByteOrder.LITTLE_ENDIAN)
@@ -99,7 +99,7 @@ class PeerDeviceTest {
             "far.wav" to SECOND_PHRASE)
         for ((name, phrase) in clips) {
             val context = if (name == "near-repeat.wav") instrumentation.context else instrumentation.targetContext
-            val audio = context.assets.open(name).use(AudioFile::read)
+            val audio = context.assets.open(if (name == "near-repeat.wav") name else "exercise/$name").use(AudioFile::read)
             val samples = audio.data.copyOf(audio.count)
             try {
                 assertEquals(phrase.lowercase().trimEnd('.'),

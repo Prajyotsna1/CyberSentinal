@@ -115,7 +115,7 @@ The four fixed English WAV files under `app/src/lab/assets/exercise/` were gener
 
 Pilot Device also uses [ZXing Android Embedded 4.3.0](https://github.com/journeyapps/zxing-android-embedded) for optional camera scanning, ZXing Core for invitation codes, [OkHttp and OkHttp TLS 5.1.0](https://github.com/square/okhttp) for ephemeral TLS credentials and [Okio](https://github.com/square/okio). These packages use Apache License 2.0.
 
-The [Build 47 Pilot](docs/M4_M5_BUILD47.md) uses [AndroidX Core-Telecom](https://developer.android.com/develop/connectivity/telecom/voip-app/telecom) 1.1.0 and [WebRTC Android SDK](https://github.com/webrtc-sdk/android) 150.7871.10. The latter packages the native arm64 WebRTC library. Its Maven distribution declares BSD 3-Clause. Review the upstream [WebRTC license](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) and third-party component notices before any external distribution. These dependencies are confined to the opt-in Pilot debug build.
+The [Build 47 Pilot](docs/M4_M5_BUILD47.md) and combined OnPhone 4 build use [AndroidX Core-Telecom](https://developer.android.com/develop/connectivity/telecom/voip-app/telecom) 1.1.0 and [WebRTC Android SDK](https://github.com/webrtc-sdk/android) 150.7871.10. The latter packages the native arm64 WebRTC library. Its Maven distribution declares BSD 3-Clause. Review the upstream [WebRTC license](https://webrtc.googlesource.com/src/+/refs/heads/main/LICENSE) and third-party component notices before any external distribution.
 
 ## Guard and the optional voice gateway
 

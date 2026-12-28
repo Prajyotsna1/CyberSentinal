@@ -9,7 +9,7 @@ import com.example.scamcallmonitor.pilot.SpeakerActivity
 import com.example.scamcallmonitor.ui.LocalStrings
 
 @Composable
-internal fun DeviceTools() {
+internal fun PilotDeviceTools() {
     val context = LocalContext.current
     GlowButton(LocalStrings.current.copyFor("Wi-Fi call", "वाई-फ़ाई कॉल",
         "वाय-फाय कॉल", "Wi-Fi call"),

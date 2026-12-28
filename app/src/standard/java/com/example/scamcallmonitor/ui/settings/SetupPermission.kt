@@ -14,14 +14,7 @@ internal fun SettingsScreen(monitor: TestMonitor, testControls: @Composable () -
 }
 
 @Composable
-internal fun CallProtectionRows() {
-    if (com.example.scamcallmonitor.BuildConfig.APPLICATION_ID == "dev.cybersentinel.transcript") {
-        val context = androidx.compose.ui.platform.LocalContext.current
-        androidx.compose.material3.OutlinedButton(onClick = {
-            context.startActivity(android.content.Intent().setClassName(context, "dev.cybersentinel.transcript.PairActivity"))
-        }) { androidx.compose.material3.Text("Live SIM scam detection") }
-    } else com.example.scamcallmonitor.ui.ManualCallLine()
-}
+internal fun CallProtectionRows() = com.example.scamcallmonitor.ui.ManualCallLine()
 
 // Manual checks have no runtime permissions. Call exercises manage access only when used.
 @Composable

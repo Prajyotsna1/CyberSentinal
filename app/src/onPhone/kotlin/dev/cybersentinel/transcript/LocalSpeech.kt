@@ -1,15 +1,12 @@
 package dev.cybersentinel.transcript
 
-import android.content.Context
+import com.example.scamcallmonitor.ScamCallApplication
 import com.example.scamcallmonitor.detection.check.*
 import com.example.scamcallmonitor.media.*
 import com.example.scamcallmonitor.pilot.IncompleteSpeech
 import com.example.scamcallmonitor.pilot.SpeechWindows
 import com.example.scamcallmonitor.pilot.voiced
 import com.example.scamcallmonitor.pilot.withdrawsConsent
-import java.io.File
-import java.security.MessageDigest
-import java.security.DigestInputStream
 import java.util.concurrent.ArrayBlockingQueue
 import kotlin.concurrent.thread
 
@@ -19,7 +16,7 @@ internal class LocalSpeech(private val screen: TestScreen) {
     @Volatile private var closed = false
     private val worker = thread(name = "local English test") {
         try {
-            FileSpeech.Model(prepare(screen.applicationContext), SpeechModel.Tiny).use { model ->
+            ScamCallApplication.instance.speech.openTiny().use { model ->
                 if (closed) return@thread
                 screen.runOnUiThread { if (!closed) screen.modelReady() }
                 val windows = SpeechWindows()
@@ -100,27 +97,4 @@ internal class LocalSpeech(private val screen: TestScreen) {
         while (true) (frames.poll() ?: break).fill(0)
     }
 
-    companion object {
-        @Synchronized private fun prepare(ctx: Context): File {
-            val model = File(ctx.noBackupFilesDir, "test-tiny.bin")
-            val expected = SpeechModel.Tiny
-            val digest = MessageDigest.getInstance("SHA-256")
-            if (!model.exists()) {
-                val staging = File(model.parentFile, "test-tiny.tmp")
-                try {
-                    ctx.assets.open("tiny.bin").use { source -> staging.outputStream().use { source.copyTo(it) } }
-                    check(staging.renameTo(model))
-                } finally { staging.delete() }
-            }
-            DigestInputStream(model.inputStream(), digest).use { stream ->
-                val block = ByteArray(65536)
-                while (stream.read(block) != -1) Unit
-            }
-            if (model.length() != expected.bytes || digest.digest().joinToString("") { "%02x".format(it) } != expected.sha) {
-                model.delete()
-                error("Unexpected speech model")
-            }
-            return model
-        }
-    }
 }

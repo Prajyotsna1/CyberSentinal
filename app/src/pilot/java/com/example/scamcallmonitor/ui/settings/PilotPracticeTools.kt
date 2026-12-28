@@ -18,7 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun CallTools() {
+internal fun PilotPracticeTools() {
     val strings = LocalStrings.current
     val s = remember(strings) { PilotStrings(strings) }
     PreviewPanel(s.title, s.note) {

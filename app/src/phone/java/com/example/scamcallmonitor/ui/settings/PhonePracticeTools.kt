@@ -8,7 +8,7 @@ import com.example.scamcallmonitor.phone.PhoneStrings
 import com.example.scamcallmonitor.ui.LocalStrings
 
 @Composable
-internal fun CallTools() {
+internal fun PhonePracticeTools() {
     val strings = LocalStrings.current
     val s = remember(strings) { PhoneStrings(strings) }
     val context = LocalContext.current

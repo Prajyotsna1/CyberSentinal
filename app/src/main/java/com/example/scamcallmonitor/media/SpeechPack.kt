@@ -52,7 +52,11 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
     private fun active(model: SpeechModel) = root.resolve(model.language ?: "model")
     private val bundled by lazy { assets.list("").orEmpty().toSet() }
 
-    fun included(model: SpeechModel) = model.language != null && model.fileName in bundled
+    fun included(model: SpeechModel) = when (model) {
+        SpeechModel.Tiny -> "tiny.bin" in bundled
+        SpeechModel.Base -> false
+        else -> model.fileName in bundled
+    }
 
     private fun specialist(language: String) = when (language) {
         "hi", "hi-Latn" -> SpeechModel.Hindi
@@ -93,18 +97,37 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
 
     @Synchronized fun current(slot: SpeechModel = SpeechModel.Tiny): SpeechModel? {
         pending.delete()
-        if (included(slot)) return slot
+        if (slot.language != null && included(slot)) return slot
         val file = active(slot)
         val model = SpeechModel.entries.firstOrNull { it.language == slot.language && it.bytes == file.length() }
-            ?: return null
-        return model.takeIf { file.inputStream().use { verify(model, it) } }
+        return model?.takeIf { file.inputStream().use { verify(model, it) } }
+            ?: SpeechModel.Tiny.takeIf { slot.language == null && included(it) }
     }
 
     // Hold the same lock as install/remove through authentication AND native loading.
     @Synchronized fun openTiny(): FileSpeech.Model {
-        require(current() == SpeechModel.Tiny)
+        require(included(SpeechModel.Tiny) || current() == SpeechModel.Tiny)
         checkInterrupted()
-        return FileSpeech.Model(active(SpeechModel.Tiny), SpeechModel.Tiny)
+        return FileSpeech.Model(
+            if (included(SpeechModel.Tiny)) bundledTiny() else active(SpeechModel.Tiny), SpeechModel.Tiny
+        )
+    }
+
+    private fun bundledTiny(): File {
+        val model = SpeechModel.Tiny
+        // Reuse the private cache from earlier OnPhone installs.
+        val file = requireNotNull(root.parentFile).resolve("test-tiny.bin")
+        if (file.isFile && file.inputStream().use { verify(model, it) }) return file
+        val staging = file.resolveSibling("test-tiny.tmp")
+        try {
+            check(assets.open("tiny.bin").use { source ->
+                staging.outputStream().use { verify(model, source, it) }
+            }) { "Bundled speech model failed verification" }
+            Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            return file
+        } finally {
+            staging.delete()
+        }
     }
 
     @Synchronized fun available(language: String): Boolean =
@@ -132,7 +155,7 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
 
     @Synchronized fun remove(slot: SpeechModel): Boolean {
         val file = active(slot)
-        val removed = !included(slot) && (!file.exists() || file.delete())
+        val removed = (slot.language == null || !included(slot)) && (!file.exists() || file.delete())
         if (removed) revision.value++
         return removed
     }
@@ -154,7 +177,8 @@ internal class SpeechPack(private val root: File, private val assets: AssetManag
             val draft = local ?: run {
                 val model = base ?: requireNotNull(current())
                 require(required == null || required == model)
-                FileSpeech.read(active(model), model, audio, language, assets)
+                val file = if (model == SpeechModel.Tiny && included(model)) bundledTiny() else active(model)
+                FileSpeech.read(file, model, audio, language, assets)
             }
             if (mixed) Hinglish.format(draft) else draft
         } finally {

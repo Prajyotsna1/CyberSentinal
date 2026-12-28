@@ -3,15 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-standard-arm64.apk"><img src="docs/launch/download.svg" alt="Download the Standard preview APK" height="56"></a>
+  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.4/CyberSentinel-OnPhone.apk"><img src="docs/launch/download.svg" alt="Download the combined OnPhone 4 APK" height="56"></a>
   &nbsp;
   <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-intro.mp4"><img src="docs/launch/play.svg" alt="Download the seven-second MP4 with sound" height="56"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk"><strong>Download OnPhone 3 APK · Live SIM scam detection</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.4/CyberSentinel-OnPhone.apk"><strong>Download OnPhone 4</strong></a> &nbsp;·&nbsp;
   <a href="#test-a-live-sim-call">Live SIM setup</a> &nbsp;·&nbsp;
-  <a href="#choose-your-apk">APKs</a> &nbsp;·&nbsp;
+  <a href="#install-onphone-4">Install</a> &nbsp;·&nbsp;
   <a href="#try-a-check">Try a check</a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
   <a href="https://github.com/Prajyotsna1/CyberSentinal/releases">Releases</a>
@@ -21,11 +21,25 @@
 
 ![The gold shield on first launch, the offline Home checker and a practice message asking for an OTP](docs/launch/screens.png)
 
+## Install OnPhone 4
+
+**[Download CyberSentinel-OnPhone.apk](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.4/CyberSentinel-OnPhone.apk)** · Android 12+ · ARM64 · 196 MiB · [Prerelease notes and checksum](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-onphone.4)
+
+Install just **OnPhone 4** for live SIM scam detection, Guard’s call screening and controls, Pilot’s Wi-Fi calling and speakerphone checks, and offline checks and practice. Choose **Update** over a matching OnPhone 3 installation to keep your transcripts and saved pairing.
+
+| Feature | Open |
+| --- | --- |
+| Live SIM scam detection | **Home → Live SIM scam detection** |
+| Guard screening and block rules | **System → Call protection** |
+| Guard phone controls and app warnings | **Home → Call setup** |
+| Pilot Wi-Fi calls and speakerphone checks | **Home → Wi-Fi and speakerphone checks** |
+| Offline message checks, QR checks and practice | **Home**, **Practice** and **System** |
+
+See the [one-app setup guide](SETUP_AND_TESTING_GUIDE.md#install-onphone-4) for the optional Android roles and permissions. A Wi-Fi call uses the same APK on both phones.
+
 ## Test a live SIM call
 
-**[Download CyberSentinel-OnPhone.apk](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk)** · Android 12+ · ARM64 · 180 MiB · [Prerelease notes and checksum](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-onphone.3)
-
-OnPhone 3 checks what the caller says during a SIM call. English transcription and scam detection run on the phone without Shizuku or a Gemini API key. Android Wireless debugging gives the app access to caller audio on compatible phones.
+English transcription and scam detection run on the phone without Shizuku or a Gemini API key. Android Wireless debugging gives the app access to caller audio on compatible phones.
 
 1. **Install or update.** Open the APK on your phone. Choose **Update** if you already have the matching OnPhone build. Uninstalling erases saved transcripts. Finish or skip the tour, then open **Home → Live SIM scam detection**.
 2. **Enable reminders** if you want a shortcut when you dial or answer. Tap **Enable call reminders** and allow Phone and Notifications. You can also start manually without these permissions.
@@ -37,19 +51,16 @@ OnPhone 3 checks what the caller says during a SIM call. English transcription a
 
 **After testing**, tap **Disconnect and forget pairing**, forget **CyberSentinel-local-test** in Android’s Wireless debugging settings and turn Wireless debugging off.
 
-An Android 16 emulator verified restoration and deletion of saved pairing, the consent gate and refusal to start while idle. A fresh Wireless debugging connection and caller speech on a physical SIM call remain unverified with OnPhone 3. See the [setup guide and test results](app/src/onPhone/README.md).
+An Android 16 emulator verified the in-place update, Guard’s call service, both Pilot screens, saved pairing storage and the SIM consent gate. A physical SIM speech check and an end-to-end two-phone Wi-Fi call remain unverified with OnPhone 4. See the [test results](app/src/onPhone/README.md#test-coverage).
 
-## Choose your APK
+## Earlier editions
 
-All three APKs target **Android 12 or newer** with a **64-bit ARM** processor. Standard and Connected are the [1.31.0 Preview 1](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1) editions. OnPhone is a separate development prerelease from `dec_month`.
+Standard and Connected are the [1.31.0 Preview 1](https://github.com/Prajyotsna1/CyberSentinal/releases/tag/v1.31.0-preview.1) editions. The standalone Guard and Pilot builds are available for development tests.
 
 | Download | Choose it for | Setup |
 | --- | --- | --- |
-| [**OnPhone APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/CyberSentinel-OnPhone.apk) | English caller transcription and scam warnings during a consented SIM call | [Pair on the phone and start each test](#test-a-live-sim-call) |
 | [**Standard APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-standard-arm64.apk) | Message checks, UPI QR review, practice and manual call help | No runtime permissions required |
 | [**Connected APK**](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-preview.1/CyberSentinel-1.31.0-connected-arm64.apk) | All Standard features plus local allow and block rules for eligible incoming numbers | Optional Android call-screening role, then a separate enable switch |
-
-The separate [Guard test build](SETUP_AND_TESTING_GUIDE.md#real-calls) can warn you automatically on one phone during ordinary SIM calls. On Android 15 or newer, opt in to alerts when a supported payment, authenticator or remote support app opens during a call. After setup, Guard works with its main screen closed. It checks these events locally without accessing the conversation. Guard also offers incoming number checks and manual phrase checks. The separate Pilot build supports Wi-Fi calls between two phones.
 
 Download the APK on your phone and open it with the Android package installer. The first screen opens in Hindi. Tap **हिं** at the top to change languages. You can finish the four-step tour without granting access. Use **System → Replay the tour** to see it again, or **System → Appearance** to switch from Dark to Light or Device.
 
@@ -59,7 +70,7 @@ Download the APK on your phone and open it with the Android package installer. T
 <details>
 <summary>Verify the downloads and signing certificates</summary>
 
-For OnPhone, download its [SHA256SUMS.txt](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.3/SHA256SUMS.txt) into the same folder as the APK. Use a separate folder for the other preview checksums.
+For OnPhone, download its [SHA256SUMS.txt](https://github.com/Prajyotsna1/CyberSentinal/releases/download/v1.31.0-onphone.4/SHA256SUMS.txt) into the same folder as the APK. Use a separate folder for the other preview checksums.
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt
@@ -102,7 +113,7 @@ For a payment example, save the [₹2,000 test QR](docs/evidence/qr-2000-test.pn
 
 Standard and Connected check text and files you choose. Neither reads your SMS inbox, listens to live calls or uploads your checks. Saved summaries expire after 30 days and can be deleted sooner. Opening a website, calling a number or sharing a report hands that action to another app.
 
-OnPhone uses network permission for pairing with the phone itself. Optional reminders use Phone and Notifications to detect call state and show a shortcut. The app does not read phone numbers or call history for reminders. During a consented test it processes the caller’s speech locally and saves encrypted text and warnings on the phone. It discards the audio. Use **View saved transcript → Delete all saved tests** to erase the transcripts.
+OnPhone uses network access for local pairing, Pilot Wi-Fi calls and an optional configured voice gateway. Call reminders use Phone and Notifications to show a shortcut based on call state. During a consented live SIM check, the app processes the caller’s speech locally, saves encrypted text and warnings and discards the audio. Use **View saved transcript → Delete all saved tests** to erase the transcripts.
 
 The checker can miss scams or flag legitimate messages. A result cannot verify a caller’s identity or prove that a payment is safe.
 

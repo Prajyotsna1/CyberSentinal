@@ -15,7 +15,7 @@ class SpeakerTest {
     @Test fun decodedDemandAndWithdrawal() {
         check(Build.HARDWARE in listOf("goldfish", "ranchu"))
         SpeakerReader().use { reader ->
-            val clip = context.assets.open("demand.wav").use(AudioFile::read)
+            val clip = context.assets.open("exercise/demand.wav").use(AudioFile::read)
             reader.prepare()
             val block = ShortArray(1600)
             try {

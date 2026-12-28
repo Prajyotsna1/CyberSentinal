@@ -82,7 +82,7 @@ class PilotValidationTest {
     @Test fun fixtureCapturePreservesPcmAndWaitsForCompletionBeforeReplay() {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         val voice = TestVoice(assets)
-        val clip = assets.open("near.wav").use(AudioFile::read)
+        val clip = assets.open("exercise/near.wav").use(AudioFile::read)
         val frame = ByteBuffer.allocateDirect(320).order(ByteOrder.LITTLE_ENDIAN)
         try {
             // Count actual frames sent, including silence before the first clip.
@@ -166,7 +166,7 @@ class PilotValidationTest {
         val assets = InstrumentationRegistry.getInstrumentation().targetContext.assets
         for (language in Spoken.entries) {
             val fixture = when (language) {
-                Spoken.EN -> "near.wav"
+                Spoken.EN -> "exercise/near.wav"
                 Spoken.HI, Spoken.MIXED -> "speech-hi.wav"
                 Spoken.MR -> "speech-mr.wav"
             }
