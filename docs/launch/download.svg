@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="168" height="56" viewBox="0 -4 168 56" role="img" aria-labelledby="title">
-  <title id="title">Download Standard APK</title>
+  <title id="title">Download OnPhone 4 APK</title>
   <defs>
     <linearGradient id="gold" x2="100%" y2="40%">
       <stop stop-color="#ffe688"/><stop offset="1" stop-color="#ffb627"/>
@@ -7,5 +7,5 @@
   </defs>
   <rect x=".5" y=".5" width="167" height="47" rx="23.5" fill="url(#gold)" stroke="#db9621"/>
   <path d="M30 14v13m-5-5 5 5 5-5M21 28v3q0 2 2 2h14q2 0 2-2v-3" stroke="#251704" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <text x="51" y="29" fill="#241805" font-family="Arial,DejaVu Sans,sans-serif" font-weight="bold" font-size="15">Preview APK</text>
+  <text x="51" y="29" fill="#241805" font-family="Arial,DejaVu Sans,sans-serif" font-weight="bold" font-size="15">OnPhone 4 APK</text>
 </svg>
